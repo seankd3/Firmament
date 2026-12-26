@@ -15,7 +15,7 @@ namespace Firmament
         Camera cam;
         CommandBuffer begin, lit, air, post, shadowCopy; Light sun;
         ComputeShader atm, clouds, comp, light, surf; ComputeShader[] all;
-        public static Vector4 LightP = new Vector4(1f, 1.25f, .9f, .0012f); // GI strength, AO power, GI history, night floor
+        public static Vector4 LightP = new Vector4(1f, 1.25f, .9f, .004f); // GI strength, AO power, GI history, night floor
         RenderTexture trans, ms, baseNoise, detail, weather, history, shadow, env, giHist, waves;
         ComputeBuffer exposure, ambient, sh;
         BodyModel model; CelestialBody body;
@@ -201,7 +201,7 @@ namespace Firmament
 
         void Noise(CommandBuffer c, ComputeShader cs, int k) { c.SetComputeTextureParam(cs, k, "_Base", baseNoise); c.SetComputeTextureParam(cs, k, "_Detail", detail); c.SetComputeTextureParam(cs, k, "_WeatherTex", weather); }
 
-        static readonly int Dir = Id("_FirmDirect"), Gi = Id("_FirmGi"), Gf = Id("_FirmGiF");
+        static readonly int Dir = Id("_FirmDirect"), Gi = Id("_FirmGi"), Gf = Id("_FirmGiF"), Class = Id("_FirmClass");
 
         void BuildLight(int w, int h, int lw, int lh)
         {
@@ -215,6 +215,9 @@ namespace Firmament
             var c = lit; c.Clear(); Temp(c, Src, w, h); Temp(c, Dir, w, h); Temp(c, Gi, lw, lh); Temp(c, Gf, lw, lh); Temp(c, Dst, w, h);
             int k = light.FindKernel("Env"); Luts(c, light, k); Noise(c, light, k); c.SetComputeTextureParam(light, k, "_Out", env); c.DispatchCompute(light, k, 16, 16, 1); c.GenerateMips(env);
             k = light.FindKernel("EnvSh"); c.SetComputeTextureParam(light, k, "_EnvTex", env); c.SetComputeBufferParam(light, k, "_ShOut", sh); c.DispatchCompute(light, k, 1, 1, 1);
+            c.GetTemporaryRT(Class, w, h, 0, FilterMode.Point, RenderTextureFormat.R8, RenderTextureReadWrite.Linear);
+            c.SetRenderTarget(Class, BuiltinRenderTextureType.CameraTarget); c.ClearRenderTarget(false, true, Color.clear);
+            var mask = Loader.Instance.Mask; if (mask != null) for (int i = 0; i < 4; i++) c.DrawProcedural(Matrix4x4.identity, mask, i, MeshTopology.Triangles, 3);
             c.Blit(Target, Src);
             k = GBuf(c, "Direct"); Luts(c, light, k); Noise(c, light, k); c.SetComputeTextureParam(light, k, "_Color", Src); c.SetComputeTextureParam(light, k, "_Shadow", shadow); c.SetComputeTextureParam(light, k, "_Out", Dir); c.DispatchCompute(light, k, Groups(w), Groups(h), 1);
             k = GBuf(c, "Gi"); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_Out", Gi); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1);
@@ -229,7 +232,7 @@ namespace Firmament
         int GBuf(CommandBuffer c, string kernel)
         {
             int k = light.FindKernel(kernel);
-            c.SetComputeTextureParam(light, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(light, k, "_G1", BuiltinRenderTextureType.GBuffer1); c.SetComputeTextureParam(light, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(light, k, "_DepthTex", Depth);
+            c.SetComputeTextureParam(light, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(light, k, "_G1", BuiltinRenderTextureType.GBuffer1); c.SetComputeTextureParam(light, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(light, k, "_DepthTex", Depth); c.SetComputeTextureParam(light, k, "_ClassTex", Class);
             return k;
         }
 

@@ -31,8 +31,8 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     float2 sl = (w1.xy + w2.yx * float2(-1, 1) * .8 + w3.yx * .5) * _WaveAmp; float var = max(0, w1.w - dot(w1.xy, w1.xy)) + .64 * max(0, w2.w - dot(w2.xy, w2.xy)) + .25 * max(0, w3.w - dot(w3.xy, w3.xy));
     float3 n = normalize(up - mul(ba * sl.x + bb * sl.y, (float3x3)_ToBody)); float rough = saturate(sqrt(.0012 + var * _WaveAmp * _WaveAmp * 1.6)), nv = max(dot(n, -dir), .02), F = .02 + .98 * pow(1 - nv, 5) / (1 + 14 * rough * rough);
     float3 r = reflect(dir, n); r = normalize(r + up * max(0, .02 - dot(r, up))); float3 refl = EnvAt(r, saturate(rough * 2.2) * 5);
-    float3 h = normalize(_SunDir - dir); float nh = saturate(dot(n, h)), a2 = pow(max(rough, .035), 2), d = nh * nh * (a2 - 1) + 1, nl = saturate(dot(n, _SunDir));
-    float3 spec = sunE * shade * min(a2 / (PI * d * d) * .25 / max(nl + nv, .1) * 2, 220) * nl * (.02 + .98 * pow(1 - saturate(dot(h, -dir)), 5));
+    float3 h = normalize(_SunDir - dir); float nh = saturate(dot(n, h)), a2 = pow(max(rough * rough * 2, .004), 2), d = nh * nh * (a2 - 1) + 1, nl = saturate(dot(n, _SunDir));
+    float3 spec = sunE * shade * min(a2 / (PI * d * d) * .5 / max(nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2), 1e-3), 220) * nl * smoothstep(0, .12, dot(up, _SunDir) + .03) * (.02 + .98 * pow(1 - saturate(dot(h, -dir)), 5));
     float path = depth / nv; float3 ab = exp(-_WaterAbs * path), body = _WaterDeep * (sunE * shade * saturate(dot(up, _SunDir)) + sky * PI) / PI;
     float crest = saturate(w1.z * 2.2 + w2.z * 2.6 - .1) * exp(-px * .02); body += _WaterDeep * float3(.7, 1.5, 1.2) * crest * sunE * shade * .1 * pow(saturate(dot(dir, _SunDir) * .5 + .5), 3);
     float foam = saturate((w1.z + w2.z * 1.2) * _WaveAmp * 2.4 - .62) * .8 + saturate(1 - depth * .55 + w1.z * 1.5) * saturate(depth * 6) * .7; foam *= exp(-px * .15);

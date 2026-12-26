@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -13,7 +14,8 @@ namespace Firmament
     {
         public static Loader Instance { get; private set; }
         public readonly Dictionary<string, ComputeShader> Shaders = new Dictionary<string, ComputeShader>();
-        AssetBundle bundle;
+        public Material Mask { get; private set; }
+        AssetBundle bundle, raster;
 
         /// <summary>Starts the renderer; development reloads call this on a freshly loaded assembly.</summary>
         public static void Boot() => new GameObject("Firmament").AddComponent<Loader>();
@@ -31,6 +33,9 @@ namespace Firmament
             bundle = AssetBundle.LoadFromFile(KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament.bundle");
             if (bundle == null) { Debug.LogError("[Firmament] Shader bundle missing; staying off"); enabled = false; return; }
             foreach (var cs in bundle.LoadAllAssets<ComputeShader>()) Shaders[cs.name] = cs;
+            raster = AssetBundle.LoadFromFile(KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament-raster.bundle");
+            var mask = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Mask");
+            if (mask != null && mask.isSupported) Mask = new Material(mask); else Debug.LogWarning("[Firmament] Surface mask unavailable; parts and ground share one material response");
             Debug.Log("[Firmament] Loaded " + Shaders.Count + " shader sets");
         }
 
@@ -45,7 +50,7 @@ namespace Firmament
         void OnDestroy()
         {
             foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
-            if (bundle != null) bundle.Unload(true);
+            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask);
             if (Instance == this) Instance = null;
         }
     }

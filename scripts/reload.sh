@@ -9,6 +9,7 @@ mkdir -p "$INST/GameData/Firmament/Shaders"
 cat > run/reload.csx <<X
 foreach (var a in AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("Firmament"))) a.GetType("Firmament.Loader")?.GetMethod("Shutdown")?.Invoke(null, null);
 System.IO.File.Copy(@"Z:$ROOT/GameData/Firmament/Shaders/firmament.bundle", KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament.bundle", true);
+System.IO.File.Copy(@"Z:$ROOT/GameData/Firmament/Shaders/firmament-raster.bundle", KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament-raster.bundle", true);
 var asm = System.Reflection.Assembly.Load(System.IO.File.ReadAllBytes(@"Z:$ROOT/run/hot/$N.dll"));
 asm.GetType("Firmament.Loader").GetMethod("Boot").Invoke(null, null);
 return asm.GetName().Name;

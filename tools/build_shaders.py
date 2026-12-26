@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Compiles shaders/*.compute with d3dcompiler (under Wine) and packs them into a Unity asset bundle, no Unity editor
 needed. Kernels are declared Unity style: `#pragma kernel Name`. Each file becomes one ComputeShader asset."""
-import copy, os, re, struct, subprocess, sys, tempfile, zlib
+import copy, hashlib, os, re, struct, subprocess, sys, tempfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import UnityPy
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import raster
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC, OUT = ROOT / "shaders", ROOT / "GameData/Firmament/Shaders/firmament.bundle"
@@ -65,12 +67,16 @@ def reflect(dx):
 
 
 def compile_kernel(job):
-    name, kernel, text, tmp = job
+    name, kernel, text, tmp, *prof = job; prof = prof[0] if prof else "cs_5_0"
+    # Unchanged kernels come from a cache keyed by their full source.
+    hit = ROOT / "run/shcache" / hashlib.sha256(((prof + "\n" if prof[:2] != "cs" else "") + kernel + "\n" + text).encode()).hexdigest()
+    if hit.exists(): return job, hit.read_bytes(), ""
     src, out = Path(tmp) / f"{name}.{kernel}.hlsl", Path(tmp) / f"{name}.{kernel}.dxbc"
     src.write_text(text)
-    p = subprocess.run(["wine", str(ROOT / "tools/hlslc/hlslc.exe"), f"Z:{src}", kernel, "cs_5_0", f"Z:{out}"], env=ENV, capture_output=True, text=True, errors="replace")
+    p = subprocess.run(["wine", str(ROOT / "tools/hlslc/hlslc.exe"), f"Z:{src}", kernel, prof, f"Z:{out}"], env=ENV, capture_output=True, text=True, errors="replace")
     msg = "\n".join(l for l in p.stderr.splitlines() if "error" in l and "MESA" not in l or (p.returncode and "hlsl" in l))
     if p.returncode or not out.exists(): return job, None, msg or p.stderr
+    hit.parent.mkdir(parents=True, exist_ok=True); part = hit.with_suffix(".part"); part.write_bytes(out.read_bytes()); part.replace(hit)
     return job, out.read_bytes(), msg
 
 
@@ -81,10 +87,17 @@ def main():
         kernels = [m[1] for l in lines if (m := re.match(r"\s*#pragma kernel (\w+)", l))]
         text = "\n".join(l for l in lines if not l.strip().startswith("#pragma kernel"))
         jobs += [(f.stem, k, text, tmp) for k in kernels]
+    raster_files = {f.name.split(".")[0]: "\n".join(inline(f)) for f in sorted(SRC.glob("*.shader.hlsl"))}
+    for stem, text in raster_files.items():
+        for key, prof in (("vs", "vs_5_0"), ("ps", "ps_5_0")):
+            jobs += [(stem, e, text, tmp, prof) for e in sorted({a[key] for _, a in raster.passes(text)[1]})]
     with ThreadPoolExecutor(3) as ex: results = list(ex.map(compile_kernel, jobs))
     bad = [(j[0], j[1], m) for j, d, m in results if d is None]
     for b in bad: print("FAIL", *b[:2], "\n", b[2][:1500])
     if bad: sys.exit(1)
+    stage = {(j[0], j[1]): d for j, d, _ in results if len(j) > 4}
+    results = [r for r in results if len(r[0]) == 4]
+    if stage: raster.pack(raster_files, stage, reflect, ROOT / "tools/template-raster.bundle", OUT.with_name("firmament-raster.bundle"))
     shaders = {}
     for (name, kernel, text, _), dx, _ in results:
         v = shaders.setdefault(name, dict(kernels=[], cbs={}))
