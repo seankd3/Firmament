@@ -9,6 +9,7 @@ namespace Firmament
         public Vector3 RayB = new Vector3(5.8e-6f, 13.56e-6f, 33.1e-6f), MieB = Vector3.one * 4e-6f, MieA = Vector3.one * .44e-6f, OzB = new Vector3(.65e-6f, 1.88e-6f, .085e-6f);
         public float RayH = 8000, MieH = 1200, MieG = .8f, OzC = 25000, OzW = 15000;
         public Vector3 Ground = Vector3.one * .15f, CloudTint = Vector3.one;
+        public Vector3 WaterDeep = new Vector3(.012f, .055f, .085f), WaterAbs = new Vector3(.5f, .13f, .085f);
         public float CloudBottom, CloudTop, CloudCover, CloudDensity;
         public double Radius, AtmH;
 
@@ -24,9 +25,10 @@ namespace Firmament
             m.RayB *= k * Mathf.Sqrt(p); m.MieB *= k * 1.1f; m.MieA *= k; m.OzB *= 25000 / m.OzC;
             switch (b.bodyName)
             {
-                case "Kerbin": m.Clouds(1500, 5200, .74f, .05f); break;
+                case "Kerbin": m.Clouds(1500, 5200, .72f, .055f); break;
                 case "Laythe": m.Clouds(1200, 4600, .62f, .05f); break;
                 case "Eve":
+                    m.WaterDeep = new Vector3(.06f, .03f, .08f); m.WaterAbs = new Vector3(.3f, .5f, .22f);
                     m.RayB = new Vector3(14e-6f, 7e-6f, 15e-6f) * k; m.MieB = new Vector3(26e-6f, 17e-6f, 27e-6f); m.MieA = new Vector3(2e-6f, 7e-6f, 2.4e-6f);
                     m.OzB = Vector3.zero; m.MieH = m.RayH * .7f; m.Ground = new Vector3(.2f, .12f, .24f); m.CloudTint = new Vector3(.93f, .76f, .97f); m.Clouds(9000, 15000, .75f, .03f); break;
                 case "Duna":

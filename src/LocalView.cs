@@ -13,9 +13,9 @@ namespace Firmament
 
         Camera cam;
         CommandBuffer begin, lit, air, post, shadowCopy; Light sun;
-        ComputeShader atm, clouds, comp, light;
+        ComputeShader atm, clouds, comp, light, surf; ComputeShader[] all;
         public static Vector4 LightP = new Vector4(1f, 1.25f, .9f, .0012f); // GI strength, AO power, GI history, night floor
-        RenderTexture trans, ms, baseNoise, detail, weather, history, shadow, env, giHist;
+        RenderTexture trans, ms, baseNoise, detail, weather, history, shadow, env, giHist, waves;
         ComputeBuffer exposure, ambient, sh;
         BodyModel model; CelestialBody body;
         Matrix4x4 prevVp; Vector3d prevCamBody; QuaternionD prevRot; bool havePrev;
@@ -25,7 +25,8 @@ namespace Firmament
         void Awake()
         {
             cam = GetComponent<Camera>();
-            var s = Loader.Instance.Shaders; atm = s["atmosphere"]; clouds = s["clouds"]; comp = s["composite"]; light = s["lighting"];
+            var s = Loader.Instance.Shaders; atm = s["atmosphere"]; clouds = s["clouds"]; comp = s["composite"]; light = s["lighting"]; surf = s["surface"]; all = new[] { atm, clouds, comp, light, surf };
+            waves = Tex(512, 512, RenderTextureFormat.ARGBHalf, true); waves.wrapMode = TextureWrapMode.Repeat; waves.filterMode = FilterMode.Trilinear;
             trans = Tex(256, 128, RenderTextureFormat.ARGBHalf); ms = Tex(32, 32, RenderTextureFormat.ARGBHalf);
             weather = Tex(2048, 1024, RenderTextureFormat.ARGB32); weather.wrapModeU = TextureWrapMode.Repeat;
             env = Tex(128, 128, RenderTextureFormat.ARGBHalf, true); sh = new ComputeBuffer(4, 16); sh.SetData(new Vector4[4]);
@@ -61,7 +62,7 @@ namespace Firmament
             var proj = cam.nonJitteredProjectionMatrix; float tx = 1 / proj.m00, ty = 1 / proj.m11;
             Vector3 f = transform.forward, rx = transform.right * tx, ry = transform.up * ty;
             float n = cam.nearClipPlane, fr = cam.farClipPlane;
-            foreach (var cs in new[] { atm, clouds, comp, light })
+            foreach (var cs in all)
             {
                 cs.SetVector("_Size", Size(w, ht)); cs.SetVector("_Low", Size(lw, lh));
                 cs.SetVector("_ZP", new Vector4((fr - n) / (n * fr), 1 / fr));
@@ -72,11 +73,11 @@ namespace Firmament
                 cs.SetVector("_AmbUp", ambUp); cs.SetVector("_AmbHz", ambHz);
                 Bind(cs);
             }
-            light.SetVector("_LightP", LightP); light.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
+            light.SetVector("_LightP", LightP); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
             clouds.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, model.CloudCover, model.CloudDensity));
             clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, 0, 160000)); clouds.SetVector("_CloudTint", model.CloudTint);
-            light.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, model.CloudCover, model.CloudDensity));
-            double wind = Planetarium.GetUniversalTime() * 6 % 11000000; foreach (var cs in new[] { clouds, light }) cs.SetVector("_Wind", new Vector2((float)wind, (float)(wind * .3)));
+            foreach (var cs in new[] { light, surf }) cs.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, model.CloudCover, model.CloudDensity));
+            double wind = Planetarium.GetUniversalTime() * 6 % 11000000; foreach (var cs in new[] { clouds, light, surf }) cs.SetVector("_Wind", new Vector2((float)wind, (float)(wind * .3)));
             // Reproject through the planet-fixed frame so clouds stay put while the vessel and floating origin move.
             Vector3 move = prevRot * (camBody - prevCamBody);
             var world = Matrix4x4.TRS(move, prevRot * inv, Vector3.one); clouds.SetMatrix("_Reproj", prevVp * world);
@@ -85,6 +86,8 @@ namespace Firmament
             var v = FlightGlobals.ActiveVessel; bool fast = v != null && v.srfSpeed > 25; Vector3 camV = v != null ? transform.position - v.transform.position : Vector3.zero;
             light.SetMatrix("_Reproj", fast ? prevVp * Matrix4x4.Translate(camV - prevCamV) : prevVp * world); prevCamV = camV;
             prevVp = proj * view; prevRot = rot; prevCamBody = camBody; havePrev = true;
+            surf.SetVector("_WaterDeep", model.WaterDeep); surf.SetVector("_WaterAbs", model.WaterAbs); surf.SetFloat("_WaveAmp", 1); surf.SetFloat("_HasMap", planetTex != null ? 1 : 0); surf.SetFloat("_Time", Time.time % 3600);
+            comp.SetFloat("_SunAng", (float)(Planetarium.fetch.Sun.Radius / (Planetarium.fetch.Sun.position - (Vector3d)transform.position).magnitude) * .62f);
             comp.SetVector("_Grade", Grade); comp.SetFloat("_Dt", Mathf.Min(Time.unscaledDeltaTime, .25f)); comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
 
             LightScene(b, sun, (float)h);
@@ -116,6 +119,8 @@ namespace Firmament
             GraphicsSettings.SetShaderMode(BuiltinShaderType.DeferredReflections, BuiltinShaderMode.Disabled);
             Vector3 a = ambUp * .5f + ambHz * .3f + ambDn * .2f + sun * .35f * Mathf.Clamp01(1) + Vector3.one * .0016f;
             RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Gam(a); RenderSettings.fog = false;
+            if (Sun.Instance?.sunFlare != null) Sun.Instance.sunFlare.brightness = 0;
+            if (frame % 60 == 1) foreach (var o in FlightGlobals.Bodies) if (o == b || o == Planetarium.fetch.Sun) HideStock(o);
             if (reading || frame % 8 != 0) return;
             int k = atm.FindKernel("SkyAmbient"); atm.SetBuffer(k, "_AmbientOut", ambient); atm.SetTexture(k, "_TransLut", trans); atm.SetTexture(k, "_MsLut", ms); atm.Dispatch(k, 1, 1, 1);
             reading = true;
@@ -135,13 +140,19 @@ namespace Firmament
             model = BodyModel.For(b); Bind(atm);
             Run(atm, "Transmittance", "_Out", trans, 32, 16, 1);
             int k = atm.FindKernel("MultiScatter"); atm.SetTexture(k, "_TransLut", trans); Run(atm, "MultiScatter", "_Out", ms, 4, 4, 1);
-            foreach (var o in FlightGlobals.Bodies) HideStockAir(o);
+            foreach (var o in FlightGlobals.Bodies) HideStock(o);
+            var m = b.scaledBody != null ? b.scaledBody.GetComponent<Renderer>()?.sharedMaterial : null;
+            planetTex = m != null && m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null; planetNrm = m != null && m.HasProperty("_BumpMap") ? m.GetTexture("_BumpMap") : null;
         }
 
-        // The stock sky dome, rim glow and distance fog would be drawn a second time over ours.
-        static void HideStockAir(CelestialBody o)
+        Texture planetTex, planetNrm;
+
+        // The stock sky dome, rim glow, fog, sea and sun would be drawn a second time over ours.
+        static void HideStock(CelestialBody o)
         {
             if (o.afg != null && o.afg.GetComponent<Renderer>() is Renderer r) r.enabled = false;
+            if (o == Planetarium.fetch.Sun && o.scaledBody != null) foreach (var sr in o.scaledBody.GetComponentsInChildren<Renderer>()) sr.enabled = false;
+            if (o.ocean && o.pqsController != null) foreach (var sea in o.pqsController.ChildSpheres) foreach (var q in sea.GetComponentsInChildren<PQ>(true)) if (q.meshRenderer != null) q.meshRenderer.forceRenderingOff = true;
             if (o.pqsController?.surfaceMaterial != null) o.pqsController.surfaceMaterial.SetFloat("_globalDensity", 0);
             if (o.scaledBody != null && o.scaledBody.GetComponent<Renderer>() is Renderer s && s.sharedMaterial != null && s.sharedMaterial.HasProperty("_rimBlend")) { s.sharedMaterial.SetFloat("_rimBlend", 0); s.sharedMaterial.SetFloat("_rimPower", 50); }
         }
@@ -151,7 +162,7 @@ namespace Firmament
             cs.SetFloat("_R", (float)model.Radius); cs.SetFloat("_AtmH", Mathf.Max((float)model.AtmH, 1)); cs.SetFloat("_HasBody", model.AtmH > 0 ? 1 : 0);
             cs.SetVector("_RayB", model.AtmH > 0 ? model.RayB : Vector3.zero); cs.SetFloat("_RayHs", model.RayH);
             cs.SetVector("_MieB", model.AtmH > 0 ? model.MieB : Vector3.zero); cs.SetFloat("_MieHs", model.MieH); cs.SetVector("_MieA", model.AtmH > 0 ? model.MieA : Vector3.zero); cs.SetFloat("_MieG", model.MieG);
-            cs.SetVector("_OzB", model.AtmH > 0 ? model.OzB : Vector3.zero); cs.SetFloat("_OzC", model.OzC); cs.SetFloat("_OzW", model.OzW); cs.SetVector("_Ground", model.Ground);
+            cs.SetVector("_OzB", model.AtmH > 0 ? model.OzB : Vector3.zero); cs.SetFloat("_OzC", model.OzC); cs.SetFloat("_OzW", model.OzW); cs.SetVector("_Ground", model.Ground); cs.SetFloat("_Ocean", body.ocean ? 1 : 0);
         }
 
         static readonly RenderTargetIdentifier Depth = BuiltinRenderTextureType.ResolvedDepth, Target = BuiltinRenderTextureType.CameraTarget;
@@ -185,7 +196,10 @@ namespace Firmament
             k = GBuf(c, "Gi"); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_Out", Gi); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1);
             k = GBuf(c, "GiFilter"); c.SetComputeTextureParam(light, k, "_GiTex", Gi); c.SetComputeTextureParam(light, k, "_GiHist", giHist); c.SetComputeTextureParam(light, k, "_Out", Gf); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1); c.CopyTexture(Gf, giHist);
             k = GBuf(c, "Combine"); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_GiTex", Gf); c.SetComputeTextureParam(light, k, "_EnvTex", env); c.SetComputeBufferParam(light, k, "_Sh", sh); c.SetComputeTextureParam(light, k, "_Out", Dst); c.DispatchCompute(light, k, Groups(w), Groups(h), 1);
-            c.Blit(Dst, Target);
+            k = surf.FindKernel("Waves"); c.SetComputeTextureParam(surf, k, "_Out", waves); c.DispatchCompute(surf, k, 64, 64, 1); c.GenerateMips(waves);
+            k = surf.FindKernel("Surface"); Luts(c, surf, k); Noise(c, surf, k); c.SetComputeTextureParam(surf, k, "_Color", Dst); c.SetComputeTextureParam(surf, k, "_WaveTex", waves); c.SetComputeTextureParam(surf, k, "_EnvTex", env); c.SetComputeTextureParam(surf, k, "_DepthTex", Depth);
+            c.SetComputeTextureParam(surf, k, "_PlanetTex", planetTex != null ? planetTex : Texture2D.blackTexture); c.SetComputeTextureParam(surf, k, "_PlanetNrm", planetNrm != null ? planetNrm : Texture2D.grayTexture); c.SetComputeTextureParam(surf, k, "_Out", Src); c.DispatchCompute(surf, k, Groups(w), Groups(h), 1);
+            c.Blit(Src, Target);
         }
 
         int GBuf(CommandBuffer c, string kernel)
@@ -245,7 +259,7 @@ namespace Firmament
         {
             OnPostRender(); if (sun != null) sun.RemoveCommandBuffer(LightEvent.AfterScreenspaceMask, shadowCopy);
             if (cam != null) { cam.RemoveCommandBuffer(CameraEvent.BeforeGBuffer, begin); cam.RemoveCommandBuffer(CameraEvent.AfterLighting, lit); cam.RemoveCommandBuffer(CameraEvent.BeforeForwardAlpha, air); cam.RemoveCommandBuffer(CameraEvent.BeforeImageEffects, post); }
-            foreach (var t in new[] { trans, ms, baseNoise, detail, weather, history, shadow, env, giHist }) if (t != null) t.Release();
+            foreach (var t in new[] { trans, ms, baseNoise, detail, weather, history, shadow, env, giHist, waves }) if (t != null) t.Release();
             AsyncGPUReadback.WaitAllRequests(); exposure?.Release(); ambient?.Release(); sh?.Release(); begin?.Release(); lit?.Release(); shadowCopy?.Release(); air?.Release(); post?.Release();
         }
     }

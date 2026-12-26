@@ -15,7 +15,7 @@ float3 _OzB; float _OzC, _OzW;
 float3 _Ground;
 float4x4 _ToBody;    // world direction to planet-fixed direction
 float3 _BodyCam;     // unit planet-fixed camera direction
-float _Time, _Frame, _HasBody;
+float _Time, _Frame, _HasBody, _Ocean;
 Texture2D<float4> _TransLut, _MsLut;
 
 float2 PxToUv(uint2 p, float4 s) { return (p + 0.5) * s.zw; }

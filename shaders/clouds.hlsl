@@ -15,16 +15,17 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
     float shape = saturate(hf / .09) * saturate((top - hf) / (top * .55));
     if (shape <= 0) return 0;
     float3 q = bp + float3(_Wind.x, 0, _Wind.y);
-    float4 n = _Base.SampleLevel(sampler_LinearRepeat, q / 11000, 0);
-    float b = Remap(n.r, 1 - (n.g * .625 + n.b * .25 + n.a * .125), 1, .0, 1) * .5 + n.r * .75;
-    float d = saturate(Remap(b * shape, 1 - cov * .92, 1, 0, 1)) ;
-    // Beyond noise resolution the weather map carries the look.
-    d = lerp(d, shape * cov * cov * .55, saturate(lod));
+    float4 n = _Base.SampleLevel(sampler_LinearRepeat, q / 9200, 0);
+    float base = Remap(n.r, n.g * .625 + n.b * .25 + n.a * .125 - 1, 1, 0, 1);
+    // Two scales of the same volume break up repetition and give towers and gaps inside each system.
+    base = lerp(base, _Base.SampleLevel(sampler_LinearRepeat, q.zxy / 31000 + .37, 0).r, .3);
+    float d = Remap(base * shape, 1 - cov * .82, 1, 0, 1) * lerp(.4, 1, cov);
+    d = lerp(d, shape * smoothstep(.35, 1, cov) * .4, saturate(lod)); // beyond noise resolution the weather map carries the look
     if (detail && d > 0) {
-        float3 dn = _Detail.SampleLevel(sampler_LinearRepeat, q / 1300 + n.gba * .12, 0).rgb; float f = dn.r * .625 + dn.g * .25 + dn.b * .125;
-        f = lerp(f, 1 - f, saturate(hf * 7)); d = Remap(d, f * .38 * (1 - saturate(lod * 2)), 1, 0, 1);
+        float3 dn = _Detail.SampleLevel(sampler_LinearRepeat, q / 980 + n.gba * .2, 0).rgb; float f = dn.r * .625 + dn.g * .25 + dn.b * .125;
+        f = lerp(1 - f, f, saturate(hf * 6)); d = Remap(d, f * .45 * (1 - saturate(lod * 2)), 1, 0, 1);
     }
-    return d * _CloudA.w * lerp(.55, 1.25, hf);
+    return saturate(d * 1.9) * _CloudA.w * lerp(.6, 1.3, hf);
 }
 float SunOd(float3 bp, float3 sb, float h, float smu, float lod) {
     float od = 0, t = 0, st = 55, x;
