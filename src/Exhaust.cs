@@ -105,6 +105,7 @@ namespace Firmament
         void Hide(Part p)
         {
             foreach (var r in p.GetComponentsInChildren<ParticleSystemRenderer>(true)) if (!hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; }
+            foreach (var w in p.GetComponentsInChildren<Renderer>(true)) if (!hidden.ContainsKey(w) && w.sharedMaterial != null && w.sharedMaterial.shader.name.StartsWith("Waterfall/")) { hidden[w] = w.forceRenderingOff; w.forceRenderingOff = true; } // one exhaust, not two
             foreach (var l in p.GetComponentsInChildren<KSPParticleEmitter>(true)) { var r = l.GetComponent<Renderer>(); if (r != null && !hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; } }
         }
 

@@ -16,6 +16,7 @@ namespace Firmament
         public readonly Dictionary<string, ComputeShader> Shaders = new Dictionary<string, ComputeShader>();
         public Material Mask { get; private set; }
         public Material Grass { get; private set; }
+        public Material Stone { get; private set; }
         AssetBundle bundle, raster;
 
         /// <summary>Starts the renderer; development reloads call this on a freshly loaded assembly.</summary>
@@ -36,6 +37,7 @@ namespace Firmament
             foreach (var cs in bundle.LoadAllAssets<ComputeShader>()) Shaders[cs.name] = cs;
             raster = AssetBundle.LoadFromFile(KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament-raster.bundle");
             var blade = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Grass"); if (blade != null && blade.isSupported) Grass = new Material(blade); else Debug.LogWarning("[Firmament] Grass shader unavailable");
+            var stone = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Stone"); if (stone != null && stone.isSupported) Stone = new Material(stone); else Debug.LogWarning("[Firmament] Stone shader unavailable");
             gameObject.AddComponent<OptionsWindow>();
             var mask = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Mask");
             if (mask != null && mask.isSupported) Mask = new Material(mask); else Debug.LogWarning("[Firmament] Surface mask unavailable; parts and ground share one material response");
@@ -45,15 +47,20 @@ namespace Firmament
         // Scene cameras come and go, so attach whenever one shows up without a view.
         void LateUpdate()
         {
-            if (HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER) return;
+            if (HighLogic.LoadedSceneIsEditor) { ImagePass.Assign(Camera.main); return; }
+            if (HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER) { ImagePass.Assign(null); return; }
+            // In the cockpit the interior is drawn last, over the world, and both must share one exposure.
+            bool map = MapView.MapIsEnabled; Camera world = null, inside = null;
+            foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
+            ImagePass.Assign(map ? null : inside != null ? inside : world);
             foreach (var cam in Camera.allCameras)
                 if (cam.name == "Camera 00" && cam.GetComponent<LocalView>() == null) cam.gameObject.AddComponent<LocalView>();
         }
 
         void OnDestroy()
         {
-            foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
-            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass);
+            ImagePass.Assign(null); foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
+            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass); if (Stone != null) Destroy(Stone);
             if (Instance == this) Instance = null;
         }
     }
