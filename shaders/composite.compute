@@ -1,0 +1,63 @@
+#pragma kernel Compose
+#pragma kernel ExposureKernel
+#pragma kernel BloomDown
+#pragma kernel BloomUp
+#pragma kernel Final
+#include "common.hlsl"
+Texture2D<float4> _Color, _Cloud, _Src, _Bloom, _WeatherTex; Texture2D<float> _DepthTex; Texture2D<float4> _GNorm;
+RWTexture2D<float4> _Out; RWStructuredBuffer<float> _Exposure;
+float4 _Grade; // exposure bias, bloom, vignette, saturation
+float4 _SrcSize; float _Dt, _SunVis, _FirstMip;
+
+// Edge-aware upsample of the low-res clouds so rockets keep crisp outlines against them.
+float4 CloudAt(float2 uv, float z) {
+    float2 p = uv * _Low.xy - .5; int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0, e = EyeDepth(max(z, 0));
+    for (int i = 0; i < 4; i++) { int2 o = int2(i & 1, i >> 1), q = clamp(b + o, 0, int2(_Low.xy) - 1); float dz = _DepthTex.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0); float2 w2 = lerp(1 - f, f, o);
+        float w = w2.x * w2.y * (abs(EyeDepth(max(dz, 0)) - e) < e * .1 + 1 ? 1 : .002) + 1e-6; s += _Cloud[q] * w; ws += w; }
+    return s / ws;
+}
+[numthreads(8,8,1)] void Compose(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = ToLin(_Color[id.xy].rgb), ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
+    float mu = dot(dir, _Up); bool sky = z <= 0; float t = sky ? 1e9 : EyeDepth(z) * len;
+    float2 g = HitSphere(_CamH, mu, 0); bool ground = g.x < g.y && g.x > 0; if (sky && ground) t = g.x;
+    float3 L, T; Scatter(dir, 0, t, sky ? 24 : 14, Ign(id.xy, _Frame), L, T);
+    if (sky && !ground) {
+        // The sun: limb-darkened disc, dimmed and reddened by the air in front of it.
+        float cs = dot(dir, _SunDir), r = acos(clamp(cs, -1, 1)) / .0085; if (r < 1) c += _SunE * 900 * pow(1 - r * r, .35) * _SunVis;
+    }
+    c = c * T + L;
+    float4 cl = CloudAt(uv, z); c = c * cl.a + cl.rgb;
+    _Out[id.xy] = float4(ToGam(c), 1);
+}
+// Meter the scene around the centre, in log space, and drift toward it like an eye.
+[numthreads(1,1,1)] void ExposureKernel(uint3 id : SV_DispatchThreadID) {
+    float s = 0, w = 0; for (int y = 0; y < 24; y++) for (int x = 0; x < 40; x++) { float2 uv = (float2(x, y) + .5) / float2(40, 24); float l = Lum(ToLin(_Color.SampleLevel(sampler_LinearClamp, uv, 0).rgb)); float2 d = uv - .5; float k = exp(-dot(d, d) * 3); s += log2(clamp(l, 1e-4, 8)) * k; w += k; }
+    float avg = exp2(s / w), target = clamp(.2 / pow(max(avg, 1e-4), .86), .35, 14), cur = _Exposure[0];
+    if (!(cur > 0) || cur > 100) cur = target;
+    _Exposure[0] = lerp(cur, target, 1 - exp(-_Dt * (target > cur ? 1.1 : 2.6)));
+}
+[numthreads(8,8,1)] void BloomDown(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Low), t = _SrcSize.zw; float3 s = 0; float ws = 0;
+    static const float3 K[13] = { {-2,-2,.03125},{0,-2,.0625},{2,-2,.03125},{-2,0,.0625},{0,0,.125},{2,0,.0625},{-2,2,.03125},{0,2,.0625},{2,2,.03125},{-1,-1,.125},{1,-1,.125},{-1,1,.125},{1,1,.125} };
+    for (int i = 0; i < 13; i++) { float3 c = _Src.SampleLevel(sampler_LinearClamp, uv + K[i].xy * t, 0).rgb; if (_FirstMip > 0) c = min(ToLin(c), 400); float w = K[i].z * (_FirstMip > 0 ? 1 / (1 + Lum(c) * .25) : 1); s += c * w; ws += w; }
+    _Out[id.xy] = float4(s / ws, 1);
+}
+[numthreads(8,8,1)] void BloomUp(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Low), t = _SrcSize.zw; float3 s = 0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += _Src.SampleLevel(sampler_LinearClamp, uv + float2(x, y) * t, 0).rgb * (2 - abs(x)) * (2 - abs(y)) / 16;
+    _Out[id.xy] = float4(lerp(_Bloom[id.xy].rgb, s, .62), 1);
+}
+// AgX: keeps hues believable as plumes and the sun blow out to white.
+float3 AgX(float3 c) {
+    c = mul(float3x3(.842479062253094, .0784335999999992, .0792237451477643, .0423282422610123, .878468636469772, .0791661274605434, .0423756549057051, .0784336, .879142973793104), c);
+    c = saturate((log2(max(c, 1e-10)) + 12.47393) / 16.5); float3 x = c, x2 = x * x, x4 = x2 * x2;
+    c = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232;
+    float l = Lum(c); c = pow(max(c, 0), 1.18); c = l + (c - l) * _Grade.w;
+    c = mul(float3x3(1.19687900512017, -.0980208811401368, -.0990297440797205, -.0528968517574562, 1.15190312990417, -.0989611768448433, -.0529716355144438, -.0980434501171241, 1.15107367264116), c);
+    return saturate(c);
+}
+[numthreads(8,8,1)] void Final(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Size); float3 c = ToLin(_Color[id.xy].rgb), b = _Bloom.SampleLevel(sampler_LinearClamp, uv, 0).rgb;
+    c = lerp(c, b, _Grade.y) * _Exposure[0] * _Grade.x; float2 d = uv - .5; c *= 1 - dot(d, d) * _Grade.z;
+    c = AgX(c); c += (Ign(id.xy, _Frame) - .5) / 255; _Out[id.xy] = float4(c, 1);
+}

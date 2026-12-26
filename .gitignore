@@ -1,0 +1,16 @@
+/vendor/
+/downloads/
+/instances/
+/run/
+/tools/py/
+/tools/dotnet11/
+/tools/patch/
+/tools/hlslc/*.dll
+/tools/hlslc/*.exe
+/tools/hlslc/*.lib
+/tools/hlslc/*.obj
+/src/bin/
+/src/obj/
+/GameData/Firmament/Plugins/*.dll
+/GameData/Firmament/Shaders/*.bundle
+__pycache__/

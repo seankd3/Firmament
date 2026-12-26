@@ -1,0 +1,61 @@
+using System;
+using UnityEngine;
+
+namespace Firmament
+{
+    /// <summary>Optical properties of a planet's air. Coefficients are per metre at sea level.</summary>
+    public class BodyModel
+    {
+        public Vector3 RayB = new Vector3(5.8e-6f, 13.56e-6f, 33.1e-6f), MieB = Vector3.one * 4e-6f, MieA = Vector3.one * .44e-6f, OzB = new Vector3(.65e-6f, 1.88e-6f, .085e-6f);
+        public float RayH = 8000, MieH = 1200, MieG = .8f, OzC = 25000, OzW = 15000;
+        public Vector3 Ground = Vector3.one * .15f, CloudTint = Vector3.one;
+        public float CloudBottom, CloudTop, CloudCover, CloudDensity;
+        public double Radius, AtmH;
+
+        public static BodyModel For(CelestialBody b)
+        {
+            var m = new BodyModel { Radius = b.Radius, AtmH = b.atmosphere ? b.atmosphereDepth : 0 };
+            if (!b.atmosphere) return m;
+            // Small planets have thin shells: keep Earth's vertical optical depth over the shorter scale height.
+            m.RayH = (float)(b.atmosphereDepth * .083); m.MieH = m.RayH * .2f;
+            m.OzC = (float)b.atmosphereDepth * .3f; m.OzW = m.OzC * .55f;
+            float k = 8000 / m.RayH;
+            float p = Mathf.Clamp((float)(b.atmospherePressureSeaLevel / 101.325), .05f, 5f);
+            m.RayB *= k * Mathf.Sqrt(p); m.MieB *= k * 1.1f; m.MieA *= k; m.OzB *= 25000 / m.OzC;
+            switch (b.bodyName)
+            {
+                case "Kerbin": m.Clouds(1500, 5200, .74f, .05f); break;
+                case "Laythe": m.Clouds(1200, 4600, .62f, .05f); break;
+                case "Eve":
+                    m.RayB = new Vector3(14e-6f, 7e-6f, 15e-6f) * k; m.MieB = new Vector3(26e-6f, 17e-6f, 27e-6f); m.MieA = new Vector3(2e-6f, 7e-6f, 2.4e-6f);
+                    m.OzB = Vector3.zero; m.MieH = m.RayH * .7f; m.Ground = new Vector3(.2f, .12f, .24f); m.CloudTint = new Vector3(.93f, .76f, .97f); m.Clouds(9000, 15000, .75f, .03f); break;
+                case "Duna":
+                    m.RayB = new Vector3(6e-6f, 4.6e-6f, 3.4e-6f) * k; m.MieB = new Vector3(20e-6f, 13e-6f, 8e-6f); m.MieA = new Vector3(1.2e-6f, 3e-6f, 6e-6f);
+                    m.OzB = Vector3.zero; m.MieH = m.RayH * .8f; m.MieG = .72f; m.Ground = new Vector3(.32f, .14f, .07f); break;
+                case "Jool":
+                    m.RayB = new Vector3(5e-6f, 12e-6f, 5e-6f); m.MieB = new Vector3(3e-6f, 5e-6f, 2e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
+            }
+            return m;
+        }
+
+        void Clouds(float bottom, float top, float cover, float density) { CloudBottom = bottom; CloudTop = top; CloudCover = cover; CloudDensity = density; }
+
+        /// <summary>Sunlight colour reaching a height, matching the shader's transmittance table.</summary>
+        public Vector3 SunAt(double h, double mu)
+        {
+            if (AtmH <= 0) return Vector3.one;
+            h = Math.Max(h, 0); double r0 = Radius + h, hor = -Math.Sqrt(Math.Max(0, 1 - Math.Pow(Radius / r0, 2)));
+            float vis = Mathf.SmoothStep(0, 1, (float)((mu - hor + .006) / .012));
+            if (vis <= 0) return Vector3.zero;
+            double b = r0 * mu, d = b * b - r0 * r0 + (Radius + AtmH) * (Radius + AtmH), far = -b + Math.Sqrt(Math.Max(d, 0));
+            if (far <= 0) return Vector3.one * vis;
+            Vector3 od = Vector3.zero; float dt = (float)(far / 32);
+            for (int i = 0; i < 32; i++)
+            {
+                double t = (i + .5) * dt, hh = Math.Max(0, Math.Sqrt(r0 * r0 + 2 * b * t + t * t) - Radius);
+                od += (RayB * Mathf.Exp((float)(-hh / RayH)) + (MieB + MieA) * Mathf.Exp((float)(-hh / MieH)) + OzB * Mathf.Max(0, 1 - Mathf.Abs((float)hh - OzC) / OzW)) * dt;
+            }
+            return new Vector3(Mathf.Exp(-od.x), Mathf.Exp(-od.y), Mathf.Exp(-od.z)) * vis;
+        }
+    }
+}

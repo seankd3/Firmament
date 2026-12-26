@@ -1,0 +1,11 @@
+LIBRARY kernel32.dll
+EXPORTS
+CreateFileA
+ReadFile
+WriteFile
+GetFileSize
+CloseHandle
+GetCommandLineA
+VirtualAlloc
+ExitProcess
+GetStdHandle

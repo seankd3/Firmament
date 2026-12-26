@@ -1,0 +1,87 @@
+#pragma kernel BaseNoise
+#pragma kernel DetailNoise
+#pragma kernel Weather
+#pragma kernel March
+#pragma kernel Resolve
+#include "common.hlsl"
+#include "clouds.hlsl"
+RWTexture3D<float4> _Out3; RWTexture2D<float4> _Out; RWTexture2D<float> _OutDist;
+Texture2D<float4> _Cloud, _History; Texture2D<float> _DepthTex, _CloudDist;
+float4x4 _Reproj; // current camera-relative position to previous clip space
+
+[numthreads(4,4,4)] void BaseNoise(uint3 id : SV_DispatchThreadID) {
+    float3 p = (id + .5) / 128.0;
+    float w1 = WorleyFbm(p * 4, 4), w2 = WorleyFbm(p * 8, 8), w3 = WorleyFbm(p * 16, 16);
+    float pf = saturate(PerlinFbm(p * 4, 4, 6) * 1.3 + .5);
+    _Out3[id] = float4(Remap(pf, 1 - w1, 1, 0, 1) * .55 + pf * w1 * .45, w1, w2, w3);
+}
+[numthreads(4,4,4)] void DetailNoise(uint3 id : SV_DispatchThreadID) {
+    float3 p = (id + .5) / 32.0; _Out3[id] = float4(WorleyFbm(p * 2, 2), WorleyFbm(p * 4, 4), WorleyFbm(p * 8, 8), 1);
+}
+float Fbm3(float3 p, int o) { float a = .5, s = 0; for (int i = 0; i < o; i++) { s += a * Perlin(p, 4096); p = p * 2.03 + 11.7; a *= .5; } return s; }
+// Planet weather in latitude and longitude: r = coverage, g = cloud type (0 flat, 1 towering), b = cirrus.
+[numthreads(8,8,1)] void Weather(uint3 id : SV_DispatchThreadID) {
+    float2 uv = (id.xy + .5) / float2(2048, 1024); float lon = (uv.x * 2 - 1) * PI, lat = (uv.y - .5) * PI;
+    float3 d = float3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon)) + 0;
+    float3 q = d * 3 + 100; float3 w = float3(Fbm3(q, 4), Fbm3(q + 31, 4), Fbm3(q + 67, 4));
+    // Cyclones: twist the sampling direction around a few storm centres.
+    float storm = 0; float3 s = d;
+    for (int i = 0; i < 9; i++) {
+        float3 h = Hash3(float3(i, i * 2.7 + 1, 5)); float la = (h.x > .5 ? 1 : -1) * (.35 + h.y * .75), lo = h.z * 2 * PI;
+        float3 c = float3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo)); float r = acos(clamp(dot(s, c), -1, 1)) / (.13 + .14 * h.y);
+        if (r < 1.6) { float an = 5.5 * exp(-r * 2.2) * sign(la) * (1 - r / 1.6); float sn, cn; sincos(an, sn, cn); s = s * cn + cross(c, s) * sn + c * dot(c, s) * (1 - cn); storm = max(storm, exp(-r * r * 3.5) * smoothstep(.02, .1, r)); }
+    }
+    float n = Fbm3(s * 5 + w * 1.1 + 200, 7), fine = Fbm3(s * 26 + w * 3 + 300, 6), arms = Fbm3(s * float3(9, 14, 9) + w * 1.6 + 400, 5);
+    float band = .5 + .5 * cos(lat * 6); // wet equator and mid latitudes, drier tropics
+    float cov = saturate(.47 + n * 1.25 + fine * .55 + arms * .5 + (band - .5) * .16 + storm * .38);
+    float type = saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6 + storm * .3);
+    float cir = saturate(Fbm3(s * float3(4, 10, 4) + w * 2.5 + 600, 7) * 2.2 + .12 + storm * .3);
+    _Out[id.xy] = float4(cov, type, cir, 1);
+}
+[numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0);
+    float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
+    float mu = dot(dir, _Up), cs = dot(dir, _SunDir), tMax = z <= 0 ? 1e9 : EyeDepth(z) * len;
+    float2 g = HitSphere(_CamH, mu, 0); if (g.x < g.y && g.x > 0) tMax = min(tMax, max(g.x, z <= 0 ? 0 : tMax));
+    float2 lo = HitSphere(_CamH, mu, _CloudA.x), hi = HitSphere(_CamH, mu, _CloudA.y);
+    _Out[id.xy] = float4(0, 0, 0, 1); _OutDist[id.xy] = 0;
+    if (hi.x > hi.y || hi.y <= 0) return;
+    float t0, t1; bool inLo = lo.x < lo.y;
+    if (_CamH < _CloudA.x) { t0 = lo.y; t1 = hi.y; }
+    else if (_CamH > _CloudA.y) { t0 = hi.x; t1 = inLo && lo.x > 0 ? lo.x : hi.y; }
+    else { t0 = 0; t1 = inLo && lo.x > 0 ? lo.x : hi.y; }
+    if (_CamH <= _CloudA.y) t1 = min(t1, t0 + _CloudB.w);
+    t1 = min(t1, tMax); if (t1 <= t0 || t0 < 0) return;
+    float jit = Ign(id.xy, _Frame); int steps = (int)(_CloudB.x * lerp(1.6, 1, saturate(abs(mu) * 3)));
+    float3 sb = mul((float3x3)_ToBody, _SunDir), db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH);
+    float sunUp = dot(_SunDir, _Up), phase = max(PhaseHG(cs, .78) * .55, PhaseHG(cs, -.18) * .9 + PhaseHG(cs, .35) * .35);
+    float span = t1 - t0, dt = span / steps, t = t0 + dt * jit, T = 1, wd = 0, ws = 0; float3 L = 0;
+    int empty = 0;
+    for (int i = 0; i < steps && T > .008; i++, t += dt) {
+        float h = HeightAt(_CamH, mu, t), lod = saturate((t - 60000) / 240000) , hf; float3 bp = cb + db * t;
+        float d = Density(bp, h, lod, t < 60000, hf);
+        if (d <= 0) continue;
+        float smu = ((_R + _CamH) * sunUp + t * cs) / (_R + h), od = SunOd(bp, sb, h, smu, lod);
+        float3 sun = SunTrans(h, smu) * _SunE, S = 0; float a = 1, b = 1, c = 1;
+        // Wrenninge multiple-scattering octaves: light diffuses deeper with less direction.
+        for (int k = 0; k < 4; k++) { S += sun * b * lerp(.0795775, phase, c) * exp(-od * a); a *= .38; b *= .58; c *= .5; }
+        S *= 1 - .65 * exp(-d * 260) * saturate(.5 - cs * .5); // darker edges facing away from the sun
+        float day = saturate(Lum(SunTrans(h, smu)) * 2);
+        S += lerp(_AmbHz * .55, _AmbUp * 1.1, hf) * .28 * lerp(.35, 1, saturate(1 - d * 30));
+        float st = exp(-d * dt); L += T * (1 - st) * S * _CloudTint * .98; wd += T * (1 - st) * t; ws += T * (1 - st); T *= st;
+    }
+    if (ws <= 1e-4) return;
+    float dist = wd / ws; float3 aL, aT; Scatter(dir, 0, dist, 8, .5, aL, aT);
+    T = saturate((T - .008) / .992);
+    _Out[id.xy] = float4(L * aT + aL * (1 - T), T); _OutDist[id.xy] = dist;
+}
+[numthreads(8,8,1)] void Resolve(uint3 id : SV_DispatchThreadID) {
+    float4 c = _Cloud[id.xy], mn = c, mx = c, m1 = 0, m2 = 0; float dist = _CloudDist[id.xy];
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { int2 q = clamp(int2(id.xy) + int2(x, y), 0, int2(_Low.xy) - 1); float4 s = _Cloud[q]; m1 += s; m2 += s * s; dist = max(dist, _CloudDist[q]); }
+    m1 /= 9; m2 = sqrt(max(m2 / 9 - m1 * m1, 0));
+    float2 uv = PxToUv(id.xy, _Low); float3 ray = normalize(Ray(uv));
+    float4 pc = mul(_Reproj, float4(ray * (dist > 0 ? dist : 50000), 1)); float2 pu = pc.xy / pc.w * .5 + .5;
+    float w = pc.w > 0 && all(pu > 0) && all(pu < 1) ? _CloudB.y : 0;
+    float4 h = _History.SampleLevel(sampler_LinearClamp, pu, 0); h = clamp(h, m1 - m2 * 1.6, m1 + m2 * 1.6);
+    _Out[id.xy] = max(lerp(c, h, w), 0);
+}

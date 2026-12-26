@@ -1,0 +1,57 @@
+#pragma kernel Transmittance
+#pragma kernel MultiScatter
+#pragma kernel SkyAmbient
+#include "common.hlsl"
+RWTexture2D<float4> _Out;
+RWStructuredBuffer<float4> _AmbientOut;
+
+float InvMu(float x, float h) {
+    float hor = -sqrt(max(0, 1 - pow(_R / (_R + h), 2)));
+    float s = 2 * x - 1;
+    return s > 0 ? hor + s * s * (1 - hor) : hor - s * s * (1 + hor);
+}
+[numthreads(8,8,1)] void Transmittance(uint3 id : SV_DispatchThreadID) {
+    float2 uv = (id.xy + .5) / float2(256, 128);
+    float h = uv.y * uv.y * _AtmH, mu = InvMu(uv.x, h);
+    float2 g = HitSphere(h, mu, 0), a = HitSphere(h, mu, _AtmH);
+    // Soft terminator: fade across the sun's disc instead of a hard planet edge.
+    float hor = -sqrt(max(0, 1 - pow(_R / (_R + h), 2)));
+    float vis = smoothstep(-.006, .006, mu - hor);
+    float3 od = 0; float dt = a.y / 48;
+    for (int i = 0; i < 48; i++) { float3 x, y, e; Medium(HeightAt(h, mu, (i + .5) * dt), x, y, e); od += e * dt; }
+    _Out[id.xy] = float4(exp(-od) * vis, 1);
+}
+[numthreads(8,8,1)] void MultiScatter(uint3 id : SV_DispatchThreadID) {
+    float2 uv = (id.xy + .5) / 32.0;
+    float smu = uv.x * 2 - 1, h = max(uv.y * uv.y * _AtmH, 10);
+    float3 sun = float3(sqrt(1 - smu * smu), smu, 0), L2 = 0, F = 0;
+    for (int i = 0; i < 64; i++) {
+        float z = 1 - (2 * i + 1) / 64.0, ph = i * 2.39996323, s = sqrt(1 - z * z);
+        float3 d = float3(s * cos(ph), z, s * sin(ph));
+        float2 g = HitSphere(h, d.y, 0), a = HitSphere(h, d.y, _AtmH);
+        bool hit = g.x < g.y && g.x > 0; float t1 = hit ? g.x : a.y, dt = t1 / 20;
+        float3 T = 1; float cs = dot(d, sun);
+        for (int j = 0; j < 20; j++) {
+            float t = (j + .5) * dt, hh = HeightAt(h, d.y, t), m = ((_R + h) * smu + t * cs) / (_R + hh);
+            float3 sR, sM, e; Medium(hh, sR, sM, e);
+            float3 st = exp(-e * dt), S = sR + sM, w = T * (1 - st) / max(e, 1e-9);
+            L2 += w * S * SunTrans(hh, m) / (4 * PI); F += w * S; T *= st;
+        }
+        if (hit) { float m = ((_R + h) * smu + t1 * cs) / _R; L2 += T * _Ground / PI * saturate(m) * SunTrans(0, m); }
+    }
+    L2 /= 64; F /= 64;
+    _Out[id.xy] = float4(L2 / (1 - min(F, .95)), 1);
+}
+// Sky light arriving from above, the horizon and below; read back asynchronously for forward-lit objects.
+[numthreads(1,1,1)] void SkyAmbient(uint3 id : SV_DispatchThreadID) {
+    float3 a = normalize(cross(_Up, abs(_Up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), b = cross(_Up, a);
+    float3 up = 0, hz = 0;
+    for (int i = 0; i < 16; i++) {
+        float ph = i * 2.39996323, z = sqrt((i + .5) / 16); float3 d = _Up * z + (a * cos(ph) + b * sin(ph)) * sqrt(1 - z * z), L, T;
+        Scatter(d, 0, 1e9, 16, .5, L, T); up += L / 16;
+        d = normalize(_Up * .12 + a * cos(ph) + b * sin(ph)); Scatter(d, 0, 1e9, 16, .5, L, T); hz += L / 16;
+    }
+    float sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm);
+    _AmbientOut[0] = float4(up, 1); _AmbientOut[1] = float4(hz, 1);
+    _AmbientOut[2] = float4(_Ground * (up + sun * saturate(sm) * _SunE / PI), 1); _AmbientOut[3] = float4(sun, 1);
+}
