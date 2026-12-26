@@ -34,7 +34,7 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
             float3 aT = exp(-(_RayB * _RayHs + _MieB * _MieHs) * min(1 / max(abs(mu), .06), 14)); c = c * tr + S * aT + L * (1 - tr) * (1 - aT); // haze in front of the cloud replaces the light it removes
         }
     }
-    _Out[id.xy] = float4(c + _LightP.w * float3(.8, .9, 1.15), 1);
+    _Out[id.xy] = float4(c, 1);
 }
 [numthreads(1,1,1)] void EnvSh(uint3 id : SV_DispatchThreadID) {
     float4 s[4] = { (float4)0, (float4)0, (float4)0, (float4)0 };
@@ -43,7 +43,7 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
         s[0] += float4(c, 1) * w; s[1] += float4(c * d.x, 0) * w; s[2] += float4(c * d.y, 0) * w; s[3] += float4(c * d.z, 0) * w; }
     for (int i = 0; i < 4; i++) _ShOut[i] = s[i] / s[0].w;
 }
-float3 ShIrr(float3 n) { return max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].rgb * n.y + _Sh[3].rgb * n.z), _Sh[0].rgb * .15); } // mean radiance over the hemisphere
+float3 ShIrr(float3 n) { return _LightP.w * float3(.8, .9, 1.15) + max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].rgb * n.y + _Sh[3].rgb * n.z), _Sh[0].rgb * .15); } // mean radiance over the hemisphere
 
 // Ground relief from solid noise fixed to the planet, so it has no seams or stretching and needs no texture maps.
 float Relief(float3 b, float fine, float mid) {
@@ -89,10 +89,11 @@ float Contact(float3 p, float3 n, float z, float jit) {
     if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(e, 1); return; } // sky, or depth-only cutouts with no surface
     Surf s = Load(id.xy, uv, z); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
-    if (nl > 0 && sh > 0) { sh *= CloudShadow(s.p, h, smu); if (s.z < 600) sh *= Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)); }
+    if (nl > 0 && sh > 0) { sh *= CloudShadow(s.p, h, smu); if (s.z < 600 && _ClassTex[id.xy] < .9) sh *= Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)); }
     float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;
     if (abs(_ClassTex[id.xy] - 1) < .1) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.9, 1, .4) * sh * SunTrans(max(h, 0), smu) * _SunE * .3; // sun glowing through grass
     for (int i = 0; i < _PlumeCount; i++) for (int j = 0; j < 2; j++) { float3 at, li = PlumeLamp(_Plumes[i], j, at); float3 v = at - s.p; float d2 = dot(v, v) + _Plumes[i].radius * _Plumes[i].radius; if (d2 > 9e4) continue; float pl; float3 b = Brdf(s, v / sqrt(d2), pl); lit += min(b, 4) * pl * li / d2; }
+    if (_PlasmaB.w > .001) { float3 v = _PlasmaA.xyz - _PlasmaB.xyz * _PlasmaC.x * 1.4 - s.p; float d2 = dot(v, v) + _PlasmaA.w * _PlasmaA.w * .5, pl; float3 b = Brdf(s, normalize(v), pl); lit += min(b, 4) * pl * PlasmaColor(.4) * _PlasmaB.w * 14 * _PlasmaA.w * _PlasmaA.w / d2; }
     _Out[id.xy] = float4(lit, sh);
 }
 // Visibility-bitmask light transport: each slice tracks which 32nds of the hemisphere are covered, so thin parts
@@ -126,7 +127,7 @@ float4 GiAt(float2 uv, float z, float3 n) {
 }
 [numthreads(8,8,1)] void Combine(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(ToGam(c), 1); return; }
-    Surf s = Load(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v));
+    Surf s = Load(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
     float3 multi = max(ao, ((ao * (2.0404 * s.alb - .3324) - 4.7951 * s.alb + .6417) * ao + 2.7552 * s.alb + .6903) * ao); // bounces brighten pale crevices
     c += s.alb * (ShIrr(s.n) * multi + g.rgb * _LightP.x);
     float3 r = reflect(-s.v, s.n); r = normalize(lerp(r, s.n, s.rough * s.rough * .6)); float lod = s.rough * (1.7 - .7 * s.rough) * 6; float3 env = _EnvTex.SampleLevel(sampler_LinearClamp, OctEnc(r), lod).rgb;

@@ -7,7 +7,7 @@ V GrassV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     Blade b = _Blades[i]; float2 K[7] = { {-1,0},{1,0},{-.8,.4},{.8,.4},{-.5,.75},{.5,.75},{0,1} }; uint X[15] = { 0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6 }; float2 k = K[X[v]]; float s, c; sincos(b.turn, s, c);
     float3 a = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), d = cross(b.up, a), side = a * c + d * s, fwd = cross(side, b.up); float gust = sin(_GrassWind.w * 1.7 + dot(b.root, _GrassWind.xyz) * .55) * .5 + sin(_GrassWind.w * 4.3 + b.turn * 5) * .18;
     float bend = k.y * k.y; float3 p = b.root + b.up * k.y * b.height * (1 - bend * .12) + side * k.x * b.width + (fwd * (.32 + .2 * s) + _GrassWind.xyz * gust * .35) * bend * b.height;
-    V o; o.pos = mul(_GrassVP, float4(p, 1)); o.n = normalize(b.up * 1.4 + fwd * .5 + side * k.x * .45); o.c = b.tint * lerp(.5, 1.18, k.y); o.h = k.y; return o;
+    V o; o.pos = mul(_GrassVP, float4(p, 1)); o.n = normalize(b.up * 1.4 + fwd * .5 + side * k.x * .45); o.c = b.tint * lerp(.8, 1.25, k.y); o.h = k.y; return o;
 }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
-G GrassP(V i) { G g; g.a = float4(i.c, lerp(.45, 1, i.h)); g.b = float4(.16, .17, .13, .42); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g; }
+G GrassP(V i) { G g; g.a = float4(i.c, lerp(.7, 1, i.h)); g.b = float4(.16, .17, .13, .42); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g; }

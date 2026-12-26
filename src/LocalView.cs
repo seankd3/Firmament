@@ -8,7 +8,7 @@ namespace Firmament
     /// <summary>Renders the air, clouds and final image for the camera that draws the vessel and terrain.</summary>
     public class LocalView : MonoBehaviour
     {
-        const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 180000;
+        const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 260000;
         static Options O => Options.Now;
         float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
         readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims; CommandBuffer lawn; ComputeShader fx, grass;
@@ -105,7 +105,7 @@ namespace Firmament
             Vector4 Tile(double n) => new Vector4((float)(camBody.x / n - Math.Floor(camBody.x / n)), (float)(camBody.y / n - Math.Floor(camBody.y / n)), (float)(camBody.z / n - Math.Floor(camBody.z / n)), 0);
             light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail ? 1 : 0);
             bool flight = HighLogic.LoadedScene == GameScenes.FLIGHT; if (flight && O.Exhaust) fire.Update(b, centre, rot, transform.position, (Vector3)up); else fire.PlumeCount = fire.PuffCount = 0;
-            foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); } fx.SetFloat("_Clock", Time.time % 600);
+            foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600);
             // Cells must keep their identity as the camera moves, so the origin wraps far outside the range of the grass.
             const double wrap = 5570.56; grass.SetVector("_GrassOrg", new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)));
             grass.SetVector("_GrassP", new Vector4(O.GrassRange, MaxBlades, .2f, Mathf.Lerp(.45f, 1, O.Quality))); comp.SetFloat("_Dt", Mathf.Min(Time.unscaledDeltaTime, .25f)); comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
@@ -254,7 +254,7 @@ namespace Firmament
             var m = Loader.Instance.Grass; if (!O.Grass || m == null || !b.atmosphere || alt > 20000) return;
             Classify(c, Class2, w, h);
             int k = grass.FindKernel("Begin"); c.SetComputeBufferParam(grass, k, "_Args", bladeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
-            k = grass.FindKernel("Plant"); c.SetComputeBufferParam(grass, k, "_Args", bladeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.SetComputeBufferParam(grass, k, "_Blades", blades); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w / 2), Groups(h / 2), 1);
+            k = grass.FindKernel("Plant"); c.SetComputeBufferParam(grass, k, "_Args", bladeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.SetComputeBufferParam(grass, k, "_Blades", blades); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w), Groups(h), 1);
             var side = Vector3.Cross(transform.position - (Vector3)b.position, Vector3.up).normalized; m.SetMatrix("_GrassVP", vp); m.SetBuffer("_Blades", blades); m.SetVector("_GrassWind", new Vector4(side.x, side.y, side.z, Time.time % 600));
             c.SetRenderTarget(new RenderTargetIdentifier[] { BuiltinRenderTextureType.GBuffer0, BuiltinRenderTextureType.GBuffer1, BuiltinRenderTextureType.GBuffer2, depth }, BuiltinRenderTextureType.CameraTarget);
             c.DrawProceduralIndirect(Matrix4x4.identity, m, 0, MeshTopology.Triangles, bladeArgs, 0); c.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
@@ -287,7 +287,7 @@ namespace Firmament
             int q = comp.FindKernel("Compose"); Luts(c, comp, q);
             c.SetComputeTextureParam(comp, q, "_Color", Src); c.SetComputeTextureParam(comp, q, "_Cloud", Cr); c.SetComputeTextureParam(comp, q, "_DepthTex", depth); c.SetComputeTextureParam(comp, q, "_Out", Dst);
             c.DispatchCompute(comp, q, Groups(w), Groups(h), 1);
-            if (fire.PlumeCount + fire.PuffCount == 0) { c.Blit(Dst, Target); return; }
+            if (fire.PlumeCount + fire.PuffCount == 0 && fire.PlasmaB.w <= 0) { c.Blit(Dst, Target); return; }
             Temp(c, Fire, lw, lh); q = fx.FindKernel("Volumes"); Luts(c, fx, q); c.SetComputeTextureParam(fx, q, "_Base", baseNoise); c.SetComputeTextureParam(fx, q, "_Detail", detail); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeBufferParam(fx, q, "_Plumes", fire.Plumes); c.SetComputeBufferParam(fx, q, "_Puffs", fire.Puffs); c.SetComputeBufferParam(fx, q, "_Sh", sh); c.SetComputeTextureParam(fx, q, "_Out", Fire); c.DispatchCompute(fx, q, Groups(lw), Groups(lh), 1);
             q = fx.FindKernel("Blend"); c.SetComputeTextureParam(fx, q, "_Color", Dst); c.SetComputeTextureParam(fx, q, "_Vol", Fire); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeTextureParam(fx, q, "_Out", Src); c.DispatchCompute(fx, q, Groups(w), Groups(h), 1); c.Blit(Src, Target);
         }

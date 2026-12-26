@@ -17,7 +17,20 @@ namespace Firmament
         readonly Plume[] plumes = new Plume[MaxPlumes]; readonly Puff[] puffs = new Puff[MaxPuffs];
         readonly List<Smoke> smoke = new List<Smoke>(); readonly Dictionary<Renderer, bool> hidden = new Dictionary<Renderer, bool>();
         readonly System.Random rnd = new System.Random(7); float nextScan, spawnDue, trailDue;
-        CelestialBody body;
+        CelestialBody body; int stockAero = -1; float padScan;
+        public Vector4 PlasmaA, PlasmaB, PlasmaC;
+
+        // Stock already works out how hard the air is hitting; only its picture is replaced.
+        void Entry(Vector3 cam)
+        {
+            PlasmaB = Vector4.zero; var v = FlightGlobals.ActiveVessel; if (v == null) return;
+            if (stockAero < 0) { stockAero = GameSettings.AERO_FX_QUALITY; GameSettings.AERO_FX_QUALITY = 0; }
+            Vector3 vel = v.srf_velocity; if (vel.magnitude < 200) return;
+            double rho = v.atmDensity; float heat = Mathf.Clamp01((vel.magnitude - 1000) / 700), flux = (float)(rho * Math.Pow(vel.magnitude / 1000, 3)), power = Mathf.Clamp01(flux * 9) * heat + Mathf.Clamp01((float)(rho * .9)) * Mathf.Clamp01(1 - Mathf.Abs((float)v.mach - 1.15f) * 3.2f) * .06f;
+            if (power < .003f) return;
+            Vector3 flow = -vel.normalized, c = v.CoM; float side = .4f, nose = .4f; foreach (var p in v.parts) { Vector3 q = p.transform.position - c; float along = Vector3.Dot(q, flow); side = Mathf.Max(side, (q - flow * along).magnitude + .7f); nose = Mathf.Max(nose, -along + .9f); }
+            PlasmaA = new Vector4(c.x - cam.x, c.y - cam.y, c.z - cam.z, side); PlasmaB = new Vector4(flow.x, flow.y, flow.z, power); PlasmaC = new Vector4(nose, (nose + side) * Mathf.Lerp(3, 9, heat), heat, Time.time % 100);
+        }
 
         struct Look { public Vector3 Core, Edge; public float Power, Length, Soot, Diamonds; }
 
@@ -36,7 +49,8 @@ namespace Firmament
         public void Update(CelestialBody b, Vector3d centre, QuaternionD rot, Vector3 cam, Vector3 up)
         {
             if (b != body) { smoke.Clear(); body = b; }
-            PlumeCount = 0; float dt = Mathf.Min(Time.deltaTime, .1f); bool scan = Time.unscaledTime > nextScan; if (scan) nextScan = Time.unscaledTime + .5f;
+            Entry(cam); PlumeCount = 0; float dt = Mathf.Min(Time.deltaTime, .1f); bool scan = Time.unscaledTime > nextScan; if (scan) nextScan = Time.unscaledTime + .5f;
+            if (Time.unscaledTime > padScan) { padScan = Time.unscaledTime + 5; foreach (var r in UnityEngine.Object.FindObjectsOfType<ParticleSystemRenderer>()) if (r.name.StartsWith("PadSmoke") && !hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; } }
             spawnDue += dt; trailDue += dt; bool blast = spawnDue > .09f, trail = trailDue > .16f; if (blast) spawnDue = 0; if (trail) trailDue = 0; bool usedTrail = false, usedBlast = false;
             QuaternionD inv = QuaternionD.Inverse(rot);
             foreach (var v in FlightGlobals.VesselsLoaded)
@@ -94,6 +108,6 @@ namespace Firmament
             foreach (var l in p.GetComponentsInChildren<KSPParticleEmitter>(true)) { var r = l.GetComponent<Renderer>(); if (r != null && !hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; } }
         }
 
-        public void Release() { foreach (var h in hidden) if (h.Key != null) h.Key.forceRenderingOff = h.Value; hidden.Clear(); Plumes.Release(); Puffs.Release(); }
+        public void Release() { foreach (var h in hidden) if (h.Key != null) h.Key.forceRenderingOff = h.Value; hidden.Clear(); if (stockAero >= 0) GameSettings.AERO_FX_QUALITY = stockAero; Plumes.Release(); Puffs.Release(); }
     }
 }
