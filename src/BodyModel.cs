@@ -9,7 +9,7 @@ namespace Firmament
         public Vector3 RayB = new Vector3(5.8e-6f, 13.56e-6f, 33.1e-6f), MieB = Vector3.one * 4e-6f, MieA = Vector3.one * .44e-6f, OzB = new Vector3(.65e-6f, 1.88e-6f, .085e-6f);
         public float RayH = 8000, MieH = 1200, MieG = .8f, OzC = 25000, OzW = 15000;
         public Vector3 Ground = Vector3.one * .15f, CloudTint = Vector3.one;
-        public Vector3 WaterDeep = new Vector3(.012f, .055f, .085f), WaterAbs = new Vector3(.5f, .13f, .085f);
+        public Vector3 WaterDeep = new Vector3(.006f, .034f, .062f), WaterAbs = new Vector3(.5f, .13f, .085f);
         public float CloudBottom, CloudTop, CloudCover, CloudDensity;
         public double Radius, AtmH;
 

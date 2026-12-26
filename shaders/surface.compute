@@ -5,7 +5,7 @@
 #include "common.hlsl"
 #include "clouds.hlsl"
 Texture2D<float4> _Color, _WaveTex, _EnvTex, _PlanetTex, _PlanetNrm; Texture2D<float> _DepthTex;
-StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float2 _Proj; float3 _WaterDeep, _WaterAbs; float _WaveAmp, _HasMap;
+StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float2 _Proj; float3 _WaterDeep, _WaterAbs; float _WaveAmp, _HasMap, _MapWidth; float4 _WaveOrg[3]; float3 _WaveU, _WaveV; // wave tile origins under the camera, wrapped in double
 
 // A tile of sea: 56 waves with whole-number wavelengths so it repeats exactly. xy = slope, z = height, w = squared slope.
 [numthreads(8,8,1)] void Waves(uint3 id : SV_DispatchThreadID) {
@@ -25,8 +25,8 @@ float CloudShade(float3 bp, float3 sb, float smu, bool far) {
 }
 float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float depth, float3 sunE, float shade, float3 sky) {
     float3 bp = mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH), a = normalize(cross(up, abs(up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), b = cross(up, a);
-    float3 bu = normalize(bp), ba = normalize(cross(bu, float3(0,1,0))), bb = cross(bu, ba); float2 q = float2(atan2(bu.z, bu.x), asin(bu.y)) * _R; // steady planet-fixed wave coordinates
-    float2 q2 = frac(q / 96), q3 = frac(float2(q.y, -q.x) / 341), q4 = frac(q.yx / 1733); float px = dist * 2 / (_Proj.y * _Size.y) / max(.06, abs(dot(dir, up)));
+    float3 bu = normalize(bp), ba = normalize(cross(bu, float3(0,1,0))), bb = cross(bu, ba); float2 q = float2(dot(p, _WaveU), dot(p, _WaveV)); // metres east and north of the camera
+    float2 q2 = q / 96 + _WaveOrg[0].xy, q3 = float2(q.y, -q.x) / 341 + _WaveOrg[1].xy, q4 = float2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 1733 + _WaveOrg[2].xy; float px = dist * 2 / (_Proj.y * _Size.y) / max(.06, abs(dot(dir, up)));
     float4 w1 = _WaveTex.SampleLevel(sampler_LinearRepeat, q2, log2(max(px * 512 / 96, 1))), w2 = _WaveTex.SampleLevel(sampler_LinearRepeat, q3, log2(max(px * 512 / 341, 1))), w3 = _WaveTex.SampleLevel(sampler_LinearRepeat, q4, log2(max(px * 512 / 1733, 1)));
     float2 sl = (w1.xy + w2.yx * float2(-1, 1) * .8 + w3.yx * .5) * _WaveAmp; float var = max(0, w1.w - dot(w1.xy, w1.xy)) + .64 * max(0, w2.w - dot(w2.xy, w2.xy)) + .25 * max(0, w3.w - dot(w3.xy, w3.xy));
     float3 n = normalize(up - mul(ba * sl.x + bb * sl.y, (float3x3)_ToBody)); float rough = saturate(sqrt(.0012 + var * _WaveAmp * _WaveAmp * 1.6)), nv = max(dot(n, -dir), .02), F = .02 + .98 * pow(1 - nv, 5) / (1 + 14 * rough * rough);
@@ -44,15 +44,15 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     float3 p = dir * g.x, up = normalize(p + _Up * (_R + _CamH)), sb = mul((float3x3)_ToBody, _SunDir), bp = mul((float3x3)_ToBody, up) * _R; float smu = dot(up, _SunDir); bool far = z <= 0;
     float3 sunE = SunTrans(0, smu) * _SunE, sky = MultiScat(0, smu) * _SunE * 1.6 + .0006; float shade = CloudShade(bp, sb, smu, g.x > 90000);
     if (!far) { // Bend the view of the bottom, but never sample something standing in front of the water.
-        float depth = t - g.x; float2 wob = _WaveTex.SampleLevel(sampler_LinearRepeat, float2(atan2(bp.z, bp.x), asin(bp.y / _R)) * _R / 96, 2).xy * saturate(depth * .3) * .05 * saturate(30 / g.x); float2 u2 = saturate(uv + wob); float z2 = _DepthTex.SampleLevel(sampler_PointClamp, u2, 0); if (z2 > 0 && EyeDepth(z2) * len < g.x) u2 = uv;
-        c.rgb = ToGam(Water(p, dir, up, g.x, ToLin(_Color.SampleLevel(sampler_LinearClamp, u2, 0).rgb), depth * max(-mu, .05), sunE, shade, sky)); _Out[id.xy] = c; return; }
+        float depth = t - g.x; float2 wob = _WaveTex.SampleLevel(sampler_LinearRepeat, float2(dot(p, _WaveU), dot(p, _WaveV)) / 96 + _WaveOrg[0].xy, 2).xy * saturate(depth * .3) * .05 * saturate(30 / g.x); float2 u2 = saturate(uv + wob); float z2 = _DepthTex.SampleLevel(sampler_PointClamp, u2, 0); if (z2 > 0 && EyeDepth(z2) * len < g.x) u2 = uv;
+        c.rgb = ToGam(Water(p, dir, up, g.x, ToLin(_Color.SampleLevel(sampler_LinearClamp, u2, 0).rgb) * saturate(1 - depth / 60), depth * max(-mu, .05), sunE, shade, sky)); _Out[id.xy] = c; return; }
     if (_HasMap <= 0) return;
-    float3 d = normalize(bp); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5); float px = g.x * 2 / (_Proj.y * _Size.y) / max(-dot(dir, up), .05), lod = max(0, log2(px * 8192 / (2 * PI * _R)) - .4);
-    float4 a = _PlanetTex.SampleLevel(sampler_LinearRepeat, m, lod), nm = _PlanetNrm.SampleLevel(sampler_LinearRepeat, m, lod); float2 s = float2(nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e);
+    float3 d = normalize(bp); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5); float px = g.x * 2 / (_Proj.y * _Size.y) / max(-dot(dir, up), .05), lod = max(0, log2(px * _MapWidth / (2 * PI * _R)) - .4);
+    float4 a = _PlanetTex.SampleLevel(sampler_LinearRepeat, m, lod), nm = _PlanetNrm.SampleLevel(sampler_LinearRepeat, m, lod); /* DXT5nm or BC5 */ float2 s = float2(nm.r * nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e);
     float3 n = normalize(mul(d + (-e * s.x + no * s.y) * 1.5, (float3x3)_ToBody)); float3 alb = ToLin(a.rgb); float sea = _Ocean * smoothstep(.12, .4, a.a);
     // Break up texels close to the surface with detail the map cannot hold.
     float dt = Perlin(bp / 900, 4096) * .5 + Perlin(bp / 260, 4096) * .3; alb *= 1 + dt * .55 * saturate(1 - px / 700) * (1 - sea);
     float3 land = alb * (sunE * shade * saturate(dot(n, _SunDir)) * saturate(smu * 12 + .6) + sky * PI) / PI;
-    if (sea > 0) land = lerp(land, Water(p, dir, up, g.x, alb * .4 * (sunE * shade * saturate(smu)) / PI, 40, sunE, shade, sky), sea);
+    if (sea > 0) land = lerp(land, Water(p, dir, up, g.x, 0, 60, sunE, shade, sky), sea);
     _Out[id.xy] = float4(ToGam(land), c.a);
 }

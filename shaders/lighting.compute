@@ -46,7 +46,11 @@ float3 ShIrr(float3 n) { return max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
-    float4 a = _G0[px], b = _G1[px]; s.n = normalize(_G2[px].xyz * 2 - 1); s.alb = ToLin(a.rgb); s.occ = a.a; s.f0 = max(ToLin(b.rgb), .02); s.rough = clamp(1 - b.a, .06, 1); s.alb *= 1 - max(s.f0.r, max(s.f0.g, s.f0.b)); return s;
+    float4 a = _G0[px], b = _G1[px]; s.n = normalize(_G2[px].xyz * 2 - 1); s.occ = a.a; s.f0 = max(ToLin(b.rgb), .02);
+    // The G-buffer's albedo already had its specular share removed, in gamma space: undo that, then conserve energy in linear.
+    float keep = 1 - max(b.r, max(b.g, b.b)); s.alb = ToLin(saturate(a.rgb / max(keep, .08))) * (1 - max(s.f0.r, max(s.f0.g, s.f0.b)));
+    // KSP's shininess converts to very matte surfaces; ground is left alone, so follow the planet's up vector and distance.
+    float r = clamp(1 - b.a, .05, 1); s.rough = pow(r, lerp(1.7, 1, saturate(s.z / 900))); return s;
 }
 float3 Brdf(Surf s, float3 l, out float nl) {
     nl = saturate(dot(s.n, l)); if (nl <= 0) return 0; float3 h = normalize(l + s.v); float nv = abs(dot(s.n, s.v)) + 1e-4, nh = saturate(dot(s.n, h)), vh = saturate(dot(s.v, h));
@@ -68,7 +72,7 @@ float Contact(float3 p, float3 n, float z, float jit) {
 }
 [numthreads(8,8,1)] void Direct(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 e = ToLin(_Color[id.xy].rgb);
-    if (z <= 0) { _Out[id.xy] = float4(e, 1); return; }
+    if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(e, 1); return; } // sky, or depth-only cutouts with no surface
     Surf s = Load(id.xy, uv, z); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
     if (nl > 0 && sh > 0) { sh *= CloudShadow(s.p, h, smu); if (s.z < 600) sh *= Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)); }
@@ -104,7 +108,7 @@ float4 GiAt(float2 uv, float z, float3 n) {
     return s / ws;
 }
 [numthreads(8,8,1)] void Combine(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0) { _Out[id.xy] = float4(ToGam(c), 1); return; }
+    float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(ToGam(c), 1); return; }
     Surf s = Load(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v));
     float3 multi = max(ao, ((ao * (2.0404 * s.alb - .3324) - 4.7951 * s.alb + .6417) * ao + 2.7552 * s.alb + .6903) * ao); // bounces brighten pale crevices
     c += s.alb * (ShIrr(s.n) * multi + g.rgb * _LightP.x);
