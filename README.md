@@ -3,13 +3,18 @@
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
 Targets KSP Retooled 1.13 on Direct3D 11 and currently needs Deferred. GPL-3.0. Early development, not ready to play.
 
-## Works today
+## Seen working in game
 Physical sky and haze, 3D clouds with ground shadows, a sea with depth, planet surface from orbit, physically based
-sun and sky light with bounced light and contact shadows, bloom, automatic exposure and film colour.
+sun and sky light with bounced light and contact shadows, bloom, automatic exposure, film colour, raymarched engine
+exhaust that lights its surroundings, launch smoke, ground relief, early grass (still specked with dark blades).
 
-## Not done
-Engine plumes, reentry, grass and rocks, terrain detail, other planets' air seen from afar, cockpit and editor views,
-settings screen, automatic quality, DLSS testing, any real performance measurement, testing with other mods.
+## Written, not yet seen in game
+Reentry plasma, the settings window (Ctrl+Alt+F), automatic quality, the latest grass colour.
+
+## Not started
+Rocks and trees, cockpit and editor views, better part materials, other planets checked, DLSS checked, reading
+Waterfall, EVE and Scatterer configs, tests with other mods. GPU cost is unmeasured: `scripts/gpucost.sh` gave nonsense
+on a loaded machine and needs a quiet one.
 
 ## Develop
 - `tools/build_shaders.py` compiles HLSL and writes Unity bundles without the Unity editor.
