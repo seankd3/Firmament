@@ -15,6 +15,7 @@ namespace Firmament
         public static Loader Instance { get; private set; }
         public readonly Dictionary<string, ComputeShader> Shaders = new Dictionary<string, ComputeShader>();
         public Material Mask { get; private set; }
+        public Material Grass { get; private set; }
         AssetBundle bundle, raster;
 
         /// <summary>Starts the renderer; development reloads call this on a freshly loaded assembly.</summary>
@@ -34,6 +35,8 @@ namespace Firmament
             if (bundle == null) { Debug.LogError("[Firmament] Shader bundle missing; staying off"); enabled = false; return; }
             foreach (var cs in bundle.LoadAllAssets<ComputeShader>()) Shaders[cs.name] = cs;
             raster = AssetBundle.LoadFromFile(KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament-raster.bundle");
+            var blade = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Grass"); if (blade != null && blade.isSupported) Grass = new Material(blade); else Debug.LogWarning("[Firmament] Grass shader unavailable");
+            gameObject.AddComponent<OptionsWindow>();
             var mask = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Mask");
             if (mask != null && mask.isSupported) Mask = new Material(mask); else Debug.LogWarning("[Firmament] Surface mask unavailable; parts and ground share one material response");
             Debug.Log("[Firmament] Loaded " + Shaders.Count + " shader sets");
@@ -50,7 +53,7 @@ namespace Firmament
         void OnDestroy()
         {
             foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
-            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask);
+            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass);
             if (Instance == this) Instance = null;
         }
     }

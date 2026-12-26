@@ -7,6 +7,8 @@
 #pragma kernel Combine
 #include "common.hlsl"
 #include "clouds.hlsl"
+#include "fx.hlsl"
+float4 _DetOrg[3]; float _DetailOn; // camera position inside each ground-detail tile, wrapped in double
 Texture2D<float4> _G0, _G1, _G2, _Color, _DirectTex, _GiTex, _GiHist, _EnvTex; Texture2D<float> _DepthTex, _Shadow, _ClassTex;
 RWTexture2D<float4> _Out; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
 float4x4 _Reproj, _ViewRot; float2 _Proj; float4 _LightP; // GI strength, AO power, history, minimum ambient
@@ -43,6 +45,11 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
 }
 float3 ShIrr(float3 n) { return max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].rgb * n.y + _Sh[3].rgb * n.z), _Sh[0].rgb * .15); } // mean radiance over the hemisphere
 
+// Ground relief from solid noise fixed to the planet, so it has no seams or stretching and needs no texture maps.
+float Relief(float3 b, float fine, float mid) {
+    float h = _Base.SampleLevel(sampler_LinearRepeat, b / 61 + _DetOrg[2].xyz, 0).g * .35;
+    if (mid > 0) h += _Base.SampleLevel(sampler_LinearRepeat, b / 9.7 + _DetOrg[1].xyz, 0).r * .3 * mid; if (fine > 0) h += _Detail.SampleLevel(sampler_LinearRepeat, b / 1.3 + _DetOrg[0].xyz, 0).g * .1 * fine; return h;
+}
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
@@ -50,7 +57,14 @@ Surf Load(uint2 px, float2 uv, float z) {
     // The G-buffer's albedo already had its specular share removed, in gamma space: undo that, then conserve energy in linear.
     float keep = 1 - max(b.r, max(b.g, b.b)); s.alb = ToLin(saturate(a.rgb / max(keep, .08))) * (1 - max(s.f0.r, max(s.f0.g, s.f0.b)));
     // KSP's shininess converts to very matte paint and metal, so tighten it on parts only; the ground should stay dull.
-    bool part = abs(_ClassTex[px] - .25) < .1; s.rough = pow(clamp(1 - b.a, .05, 1), part ? 1.8 : 1); return s;
+    bool part = abs(_ClassTex[px] - .25) < .1; s.rough = pow(clamp(1 - b.a, .05, 1), part ? 1.8 : 1);
+    bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
+    if (_DetailOn > 0 && s.z < 1500 && (abs(cl - .5) < .1 || (abs(cl - .75) < .1 && green))) {
+        float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);
+        float e = fine > 0 ? .035 : mid > 0 ? .25 : 1.5, h = Relief(bp, fine, mid), hx = Relief(bp + ax * e, fine, mid), hy = Relief(bp + ay * e, fine, mid); float amt = lerp(1, .45, saturate(s.z / 700));
+        s.n = normalize(s.n - mul(ax * (hx - h) + ay * (hy - h), (float3x3)_ToBody) / e * (green ? .55 : .9) * amt); float v = h / .6 - .5; s.alb *= clamp(1 + v * 1.1 * amt, .45, 1.7); s.alb *= lerp(1, green ? float3(1.12, .98, .72) : float3(1.08, .98, .88), saturate(v * 1.6 + .2) * amt); s.occ *= saturate(.65 + h * .75);
+    }
+    return s;
 }
 float3 Brdf(Surf s, float3 l, out float nl) {
     nl = saturate(dot(s.n, l)); if (nl <= 0) return 0; float3 h = normalize(l + s.v); float nv = abs(dot(s.n, s.v)) + 1e-4, nh = saturate(dot(s.n, h)), vh = saturate(dot(s.v, h));
@@ -76,7 +90,10 @@ float Contact(float3 p, float3 n, float z, float jit) {
     Surf s = Load(id.xy, uv, z); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
     if (nl > 0 && sh > 0) { sh *= CloudShadow(s.p, h, smu); if (s.z < 600) sh *= Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)); }
-    _Out[id.xy] = float4(e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE, sh);
+    float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;
+    if (abs(_ClassTex[id.xy] - 1) < .1) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.9, 1, .4) * sh * SunTrans(max(h, 0), smu) * _SunE * .3; // sun glowing through grass
+    for (int i = 0; i < _PlumeCount; i++) for (int j = 0; j < 2; j++) { float3 at, li = PlumeLamp(_Plumes[i], j, at); float3 v = at - s.p; float d2 = dot(v, v) + _Plumes[i].radius * _Plumes[i].radius; if (d2 > 9e4) continue; float pl; float3 b = Brdf(s, v / sqrt(d2), pl); lit += min(b, 4) * pl * li / d2; }
+    _Out[id.xy] = float4(lit, sh);
 }
 // Visibility-bitmask light transport: each slice tracks which 32nds of the hemisphere are covered, so thin parts
 // let light past, and newly covered sectors return the light of whatever covers them.

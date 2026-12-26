@@ -1,0 +1,21 @@
+// Grass grown from what the camera sees: every visible patch of green ground claims a cell fixed to the planet and
+// plants the blades that belong there. Nothing is stored for ground out of view, and no terrain data is needed.
+#pragma kernel Begin
+#pragma kernel Plant
+#include "common.hlsl"
+#include "grass.hlsl"
+RWStructuredBuffer<Blade> _Blades; RWStructuredBuffer<uint> _Args, _Claims; Texture2D<float4> _G0, _G2; Texture2D<float> _DepthTex, _ClassTex; float3 _GrassOrg; float4 _GrassP; // cell origin; range, max blades, height, density
+float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return (v & 0xFFFFFF) / 16777216.0; }
+[numthreads(64,1,1)] void Begin(uint3 id : SV_DispatchThreadID) { _Claims[id.x] = 0; if (id.x == 0) { _Args[0] = 15; _Args[1] = 0; _Args[2] = 0; _Args[3] = 0; } }
+[numthreads(8,8,1)] void Plant(uint3 id : SV_DispatchThreadID) {
+    uint2 px = id.xy * 2 + uint2(Ign(id.xy, _Frame) * 2, Ign(id.yx, _Frame) * 2); if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px], cl = _ClassTex[px]; if (z <= 0 || cl < .4 || cl > .9) return;
+    float eye = EyeDepth(z); if (eye > _GrassP.x) return; float3 g = _G0[px].rgb; if (g.g < g.r * 1.04 || g.g < g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); if (dot(n, _Up) < .72) return;
+    float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg; // cells double in size with distance so each still covers a few pixels
+    float lod = max(0, floor(log2(eye / 7))), cell = .085 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
+    uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u, old; InterlockedCompareExchange(_Claims[slot], 0u, tag, old); if (old != 0) return;
+    float fade = saturate((_GrassP.x - eye) / (_GrassP.x * .35)); if (r.x > _GrassP.w * lerp(.35, 1, fade)) return;
+    uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
+    // Slide the root to the cell's own spot, staying on the pixel's ground plane.
+    float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody); spot -= n * dot(spot - p, n); if (length(spot - p) > cell * 1.5) spot = p;
+    Blade o; o.root = spot; o.up = normalize(lerp(_Up, n, .35) + (mul(r2 - .5, (float3x3)_ToBody)) * .55); o.height = _GrassP.z * (.45 + r.y * .9) * lerp(.2, 1, fade); o.turn = r.z * 6.283; o.width = .0055 * exp2(lod * .85) * (.7 + r.x); o.tint = g * (.75 + r.y * .55) + float3(.06, .035, 0) * (r2.x > .8 ? 1 : 0); _Blades[i] = o;
+}
