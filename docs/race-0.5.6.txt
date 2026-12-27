@@ -1,0 +1,85 @@
+== round 1 retooled: UP
+"quality fixed"
+load 18.92
+"retooled1_pad fps 27.2 29.5 22.7 | was vsync 1 cap 120 | 1920x1080 alt 96 sun 36"
+load 20.53
+"7 lit, alt 96"
+"retooled1_fire fps 23.9 12.6 18.7 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 37"
+load 21.61
+"retooled1_orb Kerbin alt 99940 ground 99940 angle 31 v 2246 rho 0.0000"
+"retooled1_orb down 0.71"
+"retooled1_orb fps 20.9 17.9 17.8 | was vsync 0 cap -1 | 1920x1080 alt 99939 sun 35"
+load 22.64
+429 MiB
+the game exited
+== round 1 classic: UP
+"none"
+load 21.83
+"classic1_pad fps 20.7 23.5 19.1 | was vsync 0 cap 120 | 1920x1080 alt 96 sun 36"
+load 22.11
+"7 lit, alt 96"
+"classic1_fire fps 19.4 23.5 17.8 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 36"
+load 21.52
+"classic1_orb Kerbin alt 99940 ground 99940 angle 31 v 2246 rho 0.0000"
+"classic1_orb down 0.71"
+"classic1_orb fps 16.9 18.3 21.9 | was vsync 0 cap -1 | 1920x1080 alt 99941 sun 33"
+load 21.06
+158 MiB
+the game exited
+== round 2 retooled: UP
+"quality fixed"
+load 21.96
+"retooled2_pad fps 25.0 23.2 16.1 | was vsync 1 cap 120 | 1920x1080 alt 96 sun 36"
+load 24.32
+"7 lit, alt 96"
+"retooled2_fire fps 26.8 29.9 23.4 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 37"
+load 23.04
+"retooled2_orb Kerbin alt 99940 ground 99940 angle 31 v 2246 rho 0.0000"
+"retooled2_orb down 0.71"
+"retooled2_orb fps 22.8 19.7 19.6 | was vsync 0 cap -1 | 1920x1080 alt 99939 sun 36"
+load 21.49
+351 MiB
+the game exited
+== round 2 classic: UP
+"none"
+load 26.81
+"classic2_pad fps 16.1 6.9 6.9 | was vsync 0 cap 120 | 1920x1080 alt 96 sun 36"
+load 27.38
+"7 lit, alt 96"
+"classic2_fire fps 10.4 8.3 13.4 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 36"
+load 31.90
+"classic2_orb Kerbin alt 99940 ground 99940 angle 30 v 2246 rho 0.0000"
+"classic2_orb down 0.71"
+"classic2_orb fps 15.3 10.3 12.7 | was vsync 0 cap -1 | 1920x1080 alt 99941 sun 32"
+load 30.67
+180 MiB
+the game exited
+== round 3 retooled: UP
+"quality fixed"
+load 22.79
+"retooled3_pad fps 13.7 13.9 15.8 | was vsync 1 cap 120 | 1920x1080 alt 96 sun 36"
+load 23.63
+"7 lit, alt 96"
+"retooled3_fire fps 15.5 22.4 19.8 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 37"
+load 29.99
+"retooled3_orb Kerbin alt 99940 ground 99940 angle 31 v 2246 rho 0.0000"
+"retooled3_orb down 0.71"
+"retooled3_orb fps 14.4 10.4 9.7 | was vsync 0 cap -1 | 1920x1080 alt 99939 sun 35"
+load 33.29
+352 MiB
+the game exited
+== round 3 classic: UP
+"none"
+load 22.24
+"classic3_pad fps 24.1 21.6 21.4 | was vsync 0 cap 120 | 1920x1080 alt 96 sun 36"
+load 24.09
+"7 lit, alt 96"
+"classic3_fire fps 21.0 22.5 17.7 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 36"
+load 22.44
+"classic3_orb Kerbin alt 99940 ground 99940 angle 31 v 2246 rho 0.0000"
+"classic3_orb down 0.71"
+"classic3_orb fps 17.2 19.0 15.2 | was vsync 0 cap -1 | 1920x1080 alt 99941 sun 32"
+load 24.16
+160 MiB
+the game exited
+DONE

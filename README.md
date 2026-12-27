@@ -51,6 +51,8 @@ engines lit 45.3 and 45.9, orbit 44.8 and 34.5 (orbit two rounds to one). Raw ou
 Firmament 0.5.4, three rounds at load 8 to 18, same measure, ours against rivals: pad 95.9 and 77.2 (two rounds of three),
 engines lit 84.7 and 58.5 (all three), orbit 61.0 and 54.1 (two of three). Raw output: `docs/race-0.5.4.txt`. Ground level
 pictures: `docs/versus-ground.jpg`.
+A 0.5.6 race at load 19 to 33 is void: both games ran at about 20 frames a second (`docs/race-0.5.6.txt`). `scripts/both.sh`
+now waits for a load under 7 before starting each game.
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
