@@ -8,7 +8,7 @@ namespace Firmament
     {
         public static Options Now = Load();
         [Persistent] public bool Clouds = true, Grass = true, Stones = true, Trees = true, GroundDetail = true, Exhaust = true, AutoQuality = true, Smooth = true;
-        [Persistent] public float Exposure = 1, Bloom = .06f, Saturation = 1.12f, Vignette = .55f, CloudCover = 1, GrassRange = 60, Target = 60;
+        [Persistent] public float Exposure = 1, Bloom = .06f, Saturation = 1.14f, Vignette = .55f, CloudCover = 1, GrassRange = 60, Target = 60;
         [Persistent] public float Quality = .75f; // 0 fastest, 1 best
 
         static string PathOf => KSPUtil.ApplicationRootPath + "GameData/Firmament/PluginData/options.cfg";

@@ -93,7 +93,7 @@ namespace Firmament
             }
             light.SetVector("_LightP", LightP); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
             clouds.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));
-            clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, Veil, 160000)); clouds.SetVector("_CloudTint", model.CloudTint);
+            clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, Veil, 160000)); clouds.SetVector("_CloudTint", model.CloudTint); light.SetVector("_CloudTint", model.CloudTint);
             foreach (var cs in new[] { light, surf }) cs.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));
             double wind = Planetarium.GetUniversalTime() * 6 % 11000000; foreach (var cs in new[] { clouds, light, surf }) cs.SetVector("_Wind", new Vector2((float)wind, (float)(wind * .3)));
             // Reproject through the planet-fixed frame so clouds stay put while the vessel and floating origin move.
@@ -280,7 +280,7 @@ namespace Firmament
             k = GBuf(c, "Gi"); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_Out", Gi); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1);
             k = GBuf(c, "GiFilter"); c.SetComputeTextureParam(light, k, "_GiTex", Gi); c.SetComputeTextureParam(light, k, "_GiHist", giHist); c.SetComputeTextureParam(light, k, "_Out", Gf); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1); c.CopyTexture(Gf, giHist);
             k = GBuf(c, "Combine"); c.SetComputeTextureParam(light, k, "_S0", S0); c.SetComputeTextureParam(light, k, "_S1", S1); c.SetComputeTextureParam(light, k, "_S2", S2); Noise(c, light, k); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_GiTex", Gf); c.SetComputeTextureParam(light, k, "_EnvTex", env); c.SetComputeBufferParam(light, k, "_Sh", sh); c.SetComputeTextureParam(light, k, "_Out", Dst); c.DispatchCompute(light, k, Groups(w), Groups(h), 1);
-            if (body.ocean && frame % 2 == 1) { k = surf.FindKernel("Waves"); c.SetComputeTextureParam(surf, k, "_Out", waves); c.DispatchCompute(surf, k, 64, 64, 1); c.GenerateMips(waves); }
+            if (body.ocean && frame % (altitude > 8000 ? 32 : 2) == 1) { k = surf.FindKernel("Waves"); c.SetComputeTextureParam(surf, k, "_Out", waves); c.DispatchCompute(surf, k, 64, 64, 1); c.GenerateMips(waves); }
             k = surf.FindKernel("Surface"); Luts(c, surf, k); Noise(c, surf, k); c.SetComputeTextureParam(surf, k, "_Color", Dst); c.SetComputeTextureParam(surf, k, "_WaveTex", waves); c.SetComputeTextureParam(surf, k, "_EnvTex", env); c.SetComputeTextureParam(surf, k, "_DepthTex", depth);
             c.SetComputeTextureParam(surf, k, "_PlanetTex", planetTex != null ? planetTex : Texture2D.blackTexture); c.SetComputeTextureParam(surf, k, "_PlanetNrm", planetNrm != null ? planetNrm : Texture2D.grayTexture); c.SetComputeTextureParam(surf, k, "_Out", Src); c.DispatchCompute(surf, k, Groups(w), Groups(h), 1);
             c.Blit(Src, Target);

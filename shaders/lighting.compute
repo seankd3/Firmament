@@ -31,7 +31,7 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
         if (t1 > t0 && t0 >= 0 && t0 < 400000) {
             float3 sb = mul((float3x3)_ToBody, _SunDir), db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH), S = 0; float dt = min(t1 - t0, 30000) / 10, tr = 1, x;
             for (int i = 0; i < 10; i++) { float tt = t0 + dt * (i + .5), h = HeightAt(_CamH, mu, tt); float3 bp = cb + db * tt; float d = Density(bp, h, .1, false, x); if (d <= 0) continue;
-                float m = ((_R + _CamH) * sunUp + tt * cs) / (_R + h), st = exp(-d * dt); S += tr * (1 - st) * (SunTrans(h, m) * _SunE * (.09 + .12 * PhaseHG(cs, .6)) + _AmbUp * .3); tr *= st; }
+                float m = ((_R + _CamH) * sunUp + tt * cs) / (_R + h), st = exp(-d * dt); S += tr * (1 - st) * (SunTrans(h, m) * _SunE * (_CamH < _CloudA.x ? .4 : 1) /* from below we see the shaded side */ * (.09 + .12 * PhaseHG(cs, .6)) + _AmbUp * .3) * _CloudTint; tr *= st; }
             float3 aT = exp(-(_RayB * _RayHs + _MieB * _MieHs) * min(1 / max(abs(mu), .06), 14)); c = c * tr + S * aT + L * (1 - tr) * (1 - aT); // haze in front of the cloud replaces the light it removes
         }
     }

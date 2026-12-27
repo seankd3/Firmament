@@ -21,8 +21,8 @@ StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float
 static float gJit = .5;
 float3 EnvAt(float3 d, float lod) { float3 n = d / (abs(d.x) + abs(d.y) + abs(d.z)); float2 p = n.y >= 0 ? n.xz : (1 - abs(n.zx)) * (n.xz >= 0 ? 1 : -1); return _EnvTex.SampleLevel(sampler_LinearClamp, p * .5 + .5, lod).rgb; }
 float CloudShade(float3 bp, float3 sb, float smu, bool far) {
-    if (_CloudA.z <= 0 || smu < .02) return 1; float od = 0, x; float t0 = HitSphere(0, smu, _CloudA.x).y, dt = min(HitSphere(0, smu, _CloudA.y).y - t0, 30000) / 4;
-    for (int i = 0; i < 4; i++) { float t = t0 + dt * (i + .5); od += Density(bp + sb * t, HeightAt(0, smu, t), far ? 1 : .15, false, x) * dt; } return lerp(.15, 1, exp(-od * .5));
+    if (_CloudA.z <= 0 || smu < .02) return 1; float od = 0, x; float t0 = HitSphere(0, smu, _CloudA.x).y, dt = min(HitSphere(0, smu, _CloudA.y).y - t0, 30000); int n = far ? 2 : 4; dt /= n;
+    for (int i = 0; i < n; i++) { float t = t0 + dt * (i + (far ? gJit : .5)); od += Density(bp + sb * t, HeightAt(0, smu, t), far ? 1 : .15, false, x) * dt; } return lerp(.15, 1, exp(-od * .5));
 }
 float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float depth, float3 sunE, float shade, float3 sky) {
     float3 bp = mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH), a = normalize(cross(up, abs(up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), b = cross(up, a);

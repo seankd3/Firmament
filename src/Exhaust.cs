@@ -80,7 +80,7 @@ namespace Firmament
             if (blasts > 0) for (int n = 0; n < 2; n++)
             {
                 float a = (float)rnd.NextDouble() * 6.283f, big = Mathf.Min(1.7f, Mathf.Sqrt(Mathf.Max(1, blastSum))); var side = Quaternion.AngleAxis(a * 57.3f, up) * Vector3.Cross(up, Math.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
-                Add(centre, inv, blastAt + side * 2 * big + up * 1.5f, side * (13 + 14 * (float)rnd.NextDouble()) * (.4f + blastPower) + up * 1.6f, (2.4f + 2 * blastRadius) * big, (3.6f + 2.5f * blastPower) * big, .24f * (.3f + blastPower), 6 + 4 * (float)rnd.NextDouble(), 1);
+                Add(centre, inv, blastAt + side * 2 * big + up * 1.5f, side * (13 + 14 * (float)rnd.NextDouble()) * (.4f + blastPower) + up * 1.6f, (2.4f + 2 * blastRadius) * big, (3.6f + 2.5f * blastPower) * big, .13f * (.3f + blastPower), 6 + 4 * (float)rnd.NextDouble(), 1);
             }
             if (!usedBlast) spawnDue = Mathf.Min(spawnDue, .2f); if (!usedTrail) trailDue = Mathf.Min(trailDue, .2f);
             Advance(centre, rot, cam, up, dt); Plumes.SetData(plumes, 0, 0, PlumeCount); Puffs.SetData(puffs, 0, 0, PuffCount);
