@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.5.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.6.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -16,8 +16,11 @@ other programs running throughout, 200 frames each way:
 - 0.3.1, launch pad, three runs: median 5 to 12 ms more with the mod.
 - 0.3.4, runway, four runs: median between 2 ms less and 3 ms more; best frames 2 to 5 ms more. Plants made no clear
   difference. One earlier run on the same view gave 36 ms more and is taken to be interference.
-- 0.3.4, runway at 3840x2160, one run only: median 17 ms more, best frames 23 ms more.
-An idle machine is still needed for firm figures.
+- 0.3.4 at 3840x2160 gave 17 ms more, but that is withdrawn: video memory was full (7 MB free, another program held
+  3.5 GB), so buffers sat in main memory. One 4K copy took 7.8 ms there against 0.12 at 1080p and 0.25 at 1440p.
+Graphics time of our own stages (`scripts/gpucost.sh`, each repeated 48 times, card otherwise nearly idle), launch pad at
+1920x1080: 0.3.5 gave 3.5 to 6.0 ms over six runs, 0.3.6 gave 3.1, 3.9 and 3.9. Light and sea take about half.
+4K with free video memory is unmeasured. An idle machine is still needed for firm figures.
 
 ## Comparison with other mods
 Launch pad, 1920x1080, five runs of 200 frames each, minutes apart under similar load (2026-12-27):

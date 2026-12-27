@@ -38,7 +38,7 @@ namespace Firmament
             weather = Tex(2048, 1024, RenderTextureFormat.ARGBHalf); weather.wrapModeU = TextureWrapMode.Repeat;
             env = Tex(128, 128, RenderTextureFormat.ARGBHalf, true); sh = new ComputeBuffer(4, 16); sh.SetData(new Vector4[4]);
             airL = Vol(48, 32, 32); airT = Vol(48, 32, 32); skyL = Tex(320, 180, RenderTextureFormat.ARGBHalf); skyT = Tex(320, 180, RenderTextureFormat.ARGBHalf);
-            treeShadow = new RenderTexture(2048, 2048, 24, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; treeShadow.Create();
+            treeShadow = new RenderTexture(2048, 2048, 16, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; treeShadow.Create();
             baseNoise = Vol(128); detail = Vol(32);
             Run(clouds, "BaseNoise", "_Out3", baseNoise, 32, 32, 32); Run(clouds, "DetailNoise", "_Out3", detail, 8, 8, 8); Run(clouds, "Weather", "_Out", weather, 256, 128, 1);
             ambient = new ComputeBuffer(4, 16); ambient.SetData(new Vector4[4]);
@@ -264,7 +264,7 @@ namespace Firmament
                 shadowCopy.Clear(); shadowCopy.Blit(BuiltinRenderTextureType.CurrentActive, shadow);
             }
             begin.Clear(); begin.SetRenderTarget(shadow); begin.ClearRenderTarget(false, true, Color.white); begin.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
-            var c = lit; c.Clear(); Temp(c, Src, w, h); Temp(c, Dir, w, h); Temp(c, Gi, lw, lh); Temp(c, Gf, lw, lh); Temp(c, Dst, w, h);
+            var c = lit; c.Clear(); Temp(c, Src, w, h); Temp(c, Dir, w, h, RenderTextureFormat.RGB111110Float); /* half the memory; nobody sees it directly */ Temp(c, Gi, lw, lh); Temp(c, Gf, lw, lh); Temp(c, Dst, w, h);
             int k;
             if (frame % 4 == 1 || !havePrev) // the sky changes slowly; the shadows and bounces that use it do not wait for it
             {

@@ -43,7 +43,7 @@ namespace Firmament
 
         void Build(int w, int h)
         {
-            var c = buffer; c.Clear(); Temp(c, Src, w, h); Temp(c, Dst, w, h); c.Blit(Target, Src);
+            var c = buffer; c.Clear(); Temp(c, Src, w, h); c.GetTemporaryRT(Dst, w, h, 0, FilterMode.Bilinear, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear, 1, true); /* finished and dithered: eight bits hold it */ c.Blit(Target, Src);
             int k = comp.FindKernel("ExposureKernel"); c.SetComputeTextureParam(comp, k, "_Color", Src); c.SetComputeBufferParam(comp, k, "_Exposure", exposure); c.DispatchCompute(comp, k, 1, 1, 1);
             int d = comp.FindKernel("BloomDown"), u = comp.FindKernel("BloomUp"); var sz = new Vector2Int[Mips];
             for (int i = 0; i < Mips; i++)
