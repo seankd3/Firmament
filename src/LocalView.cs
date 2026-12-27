@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
 namespace Firmament
@@ -24,7 +25,7 @@ namespace Firmament
         Vector3 prevCamV; Vector3 ambUp, ambHz, ambDn; int frame; bool reading;
         const int Mips = 7;
 
-        const int Water = 1 << 4; bool hidWater; MonoBehaviour ssr; double lastUt, altitude;
+        const int Water = 1 << 4; bool hidWater; MonoBehaviour ssr; double lastUt, altitude; bool packWeather;
 
         void Awake()
         {
@@ -196,6 +197,8 @@ namespace Firmament
             model = BodyModel.For(b); Bind(atm);
             Run(atm, "Transmittance", "_Out", trans, 32, 16, 1);
             int k = atm.FindKernel("MultiScatter"); atm.SetTexture(k, "_TransLut", trans); Run(atm, "MultiScatter", "_Out", ms, 4, 4, 1);
+            if (model.CloudMap != null) { int w = clouds.FindKernel("WeatherFromMap"); clouds.SetTexture(w, "_PackMap", model.CloudMap); clouds.SetFloat("_PackAlpha", GraphicsFormatUtility.HasAlphaChannel(model.CloudMap.graphicsFormat) ? 1 : 0); Run(clouds, "WeatherFromMap", "_Out", weather, 256, 128, 1); packWeather = true; }
+            else if (packWeather) { Run(clouds, "Weather", "_Out", weather, 256, 128, 1); packWeather = false; }
             FindMaps(b); stock.Restore(); stock.Hide(b);
         }
 

@@ -1,6 +1,7 @@
 #pragma kernel BaseNoise
 #pragma kernel DetailNoise
 #pragma kernel Weather
+#pragma kernel WeatherFromMap
 #pragma kernel March
 #pragma kernel Resolve
 #include "common.hlsl"
@@ -38,6 +39,13 @@ float Fbm3(float3 p, int o) { float a = .5, s = 0; for (int i = 0; i < o; i++) {
     float cir = saturate(Fbm3(s * float3(4, 10, 4) + w * 2.5 + 600, 7) * 2.2 + .12 + storm * .3);
     _Out[id.xy] = float4(cov, type, cir, 1);
 }
+// A pack's own cloud map, with finer structure added where it runs out of detail.
+Texture2D<float4> _PackMap; float _PackAlpha;
+[numthreads(8,8,1)] void WeatherFromMap(uint3 id : SV_DispatchThreadID) {
+    float2 uv = (id.xy + .5) / float2(2048, 1024); float lon = (uv.x * 2 - 1) * PI, lat = (uv.y - .5) * PI; float3 d = float3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
+    float4 m = _PackMap.SampleLevel(sampler_LinearRepeat, float2(.75 - uv.x, uv.y), 0); float c = _PackAlpha > 0 ? m.a : Lum(m.rgb); float fine = Fbm3(d * 26 + 300, 6);
+    _Out[id.xy] = float4(saturate(c * .85 + fine * .5 * saturate(c * 3) + .08), saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6), 0, 1);
+}
 [numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0);
     float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
@@ -59,7 +67,7 @@ float Fbm3(float3 p, int o) { float a = .5, s = 0; for (int i = 0; i < o; i++) {
     int empty = 0;
     for (int i = 0; i < steps && T > .008; i++, t += dt) {
         float h = HeightAt(_CamH, mu, t), lod = saturate((t - 60000) / 240000) , hf; float3 bp = cb + db * t;
-        float d = Density(bp, h, lod, t < 60000, hf);
+        gFine = 1 - smoothstep(22000, 58000, t); float d = Density(bp, h, lod, t < 60000, hf);
         if (d <= 0) { if (++empty > 2) { t += dt; i++; } continue; } // clear air: stride
         if (empty > 2) { empty = 0; t -= dt * 1.5; i--; continue; } // just met a cloud mid-stride: step back and enter it finely
         empty = 0;

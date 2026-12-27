@@ -38,7 +38,26 @@ namespace Firmament
                 case "Jool":
                     m.RayB = new Vector3(5e-6f, 12e-6f, 5e-6f); m.MieB = new Vector3(3e-6f, 5e-6f, 2e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
             }
+            if (m.CloudCover <= 0) m.FromEve(b);
             return m;
+        }
+
+        public Texture CloudMap;
+
+        // Packs describe clouds for EVE as flat layers. We take the lowest real layer's height, colour and map, and give it depth.
+        void FromEve(CelestialBody b)
+        {
+            float best = float.MaxValue;
+            foreach (var root in GameDatabase.Instance.GetConfigNodes("EVE_CLOUDS")) foreach (var o in root.GetNodes("OBJECT"))
+            {
+                float alt = 0; var set = o.GetNode("settings"); string name = (o.GetValue("name") ?? "").ToLowerInvariant();
+                if (o.GetValue("body") != b.bodyName || set == null || !o.TryGetValue("altitude", ref alt) || alt <= 0 || alt >= best || alt > b.atmosphereDepth * .5 || name.Contains("lightning") || name.Contains("aurora")) continue;
+                best = alt; Vector4 c = Vector4.one * 255; if (!set.TryGetValue("_Color", ref c)) { Vector3 rgb = Vector3.one * 255; if (set.TryGetValue("_Color", ref rgb)) c = rgb; }
+                float top = Mathf.Max(c.x, Mathf.Max(c.y, c.z), 1); CloudTint = new Vector3(Mathf.Pow(c.x / top, 2.2f), Mathf.Pow(c.y / top, 2.2f), Mathf.Pow(c.z / top, 2.2f));
+                string map = set.GetValue("_MainTex") ?? set.GetNode("_MainTex")?.GetValue("value"); CloudMap = map != null ? GameDatabase.Instance.GetTexture(map, false) : null;
+                // EVE's six-sided maps cannot be read this way; without a map stay sparse rather than bury the planet.
+                Clouds(alt * .8f, alt * .8f + Mathf.Max(1500, alt * .55f), CloudMap != null ? .8f : .5f, .045f * Mathf.Clamp01(c.w / 255) * Mathf.Clamp(top / 255, .3f, 1));
+            }
         }
 
         // Planet packs often describe their air for Scatterer. Its coefficients are per kilometre and its heights in kilometres.

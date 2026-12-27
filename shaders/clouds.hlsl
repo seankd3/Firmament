@@ -4,6 +4,7 @@ Texture3D<float4> _Base, _Detail; Texture2D<float4> _WeatherTex;
 float4 _CloudA; // bottom, top, coverage, density
 float4 _CloudB; // steps, history weight, cirrus amount, max distance
 float3 _CloudTint; float3 _AmbUp, _AmbHz; float2 _Wind;
+static float gFine = 1; // how much fine cloud detail this distance can show
 float2 WeatherUv(float3 b) { return float2(atan2(b.z, b.x) / (2 * PI) + .5, asin(clamp(b.y, -1, 1)) / PI + .5); }
 
 float Density(float3 bp, float h, float lod, bool detail, out float hf) {
@@ -21,9 +22,9 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
     base = lerp(base, _Base.SampleLevel(sampler_LinearRepeat, q.zxy / 31000 + .37, 0).r, .3);
     float d = Remap(base * shape, 1 - cov * .82, 1, 0, 1) * lerp(.4, 1, cov);
     d = lerp(d, shape * smoothstep(.35, 1, cov) * .4, saturate(lod)); // beyond noise resolution the weather map carries the look
-    if (detail && d > 0) {
-        float3 dn = _Detail.SampleLevel(sampler_LinearRepeat, q / 980 + n.gba * .2, 0).rgb; float f = dn.r * .625 + dn.g * .25 + dn.b * .125;
-        f = lerp(1 - f, f, saturate(hf * 6)); d = Remap(d, f * .45 * (1 - saturate(lod * 2)), 1, 0, 1);
+    if (d > 0) { // without the fine noise its average still erodes the cloud, so nothing changes size where detail ends
+        float f = .5; if (detail && gFine > 0) { float3 dn = _Detail.SampleLevel(sampler_LinearRepeat, q / 980 + n.gba * .2, 0).rgb; f = dn.r * .625 + dn.g * .25 + dn.b * .125; f = lerp(.5, lerp(1 - f, f, saturate(hf * 6)), gFine); }
+        d = Remap(d, f * .45 * (1 - saturate(lod * 2)), 1, 0, 1);
     }
     return saturate(d * 1.9) * _CloudA.w * lerp(.6, 1.3, hf);
 }

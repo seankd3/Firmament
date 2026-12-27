@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.2.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.3.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -22,11 +22,20 @@ Version 0.3.1 adds 5 to 12 ms to the median frame at 1920x1080 on the launch pad
 - The installed premium clouds with that Scatterer draw a solid magenta screen on both Retooled and KSP 1.12.5.
 - A clean free stack from CKAN on KSP 1.12.5 (`instances/classic`) crashed while loading; cause unknown.
 
+## Planet packs
+Scatterer atmosphere settings load (checked against the stock config set). EVE layers give clouds their height and colour
+where Firmament has none of its own (checked on Duna). EVE's six-sided cloud maps are not read; those worlds get sparse
+generic clouds. Flat EVE maps are read by code that has not been tried.
+
+## Motion
+`scripts/motion.sh` measures flicker. Camera still, mean change out of 255: orbit 0.6, pad 1, lawn 2.1 (ground part),
+forest 3.5. Thin grass still shimmers while turning.
+
 ## Written, not checked
-Scatterer atmosphere settings for planet packs, standing down on Parallax ground, hiding Waterfall plumes.
+Standing down on Parallax ground, hiding Waterfall plumes.
 
 ## Not started
-EVE configs, Waterfall templates, running beside other visual mods.
+EVE cube maps, Waterfall templates, running beside other visual mods.
 
 ## Known faults
 Four errors from KSP's own terrain code while teleporting between worlds in tests; cause not established.
