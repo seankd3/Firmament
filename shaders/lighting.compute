@@ -53,6 +53,16 @@ float Relief(float3 b, float fine, float mid) {
     float h = _Base.SampleLevel(sampler_LinearRepeat, b / 61 + _DetOrg[2].xyz, 0).g * .35;
     if (mid > 0) h += _Base.SampleLevel(sampler_LinearRepeat, b / 9.7 + _DetOrg[1].xyz, 0).r * .3 * mid; if (fine > 0) h += _Detail.SampleLevel(sampler_LinearRepeat, b / 1.3 + _DetOrg[0].xyz, 0).g * .1 * fine; return h;
 }
+// Far below, the game's ground textures stretch into a checkerboard. The planet's own map takes over there.
+Texture2D<float4> _PlanetTex, _PlanetNrm; float _HasMap, _MapWidth;
+void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
+    float w = smoothstep(9000, 30000, z); if (_HasMap <= 0 || w <= 0) return; float3 d = normalize(mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH)); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5);
+    float px = z * 2 / (_Proj.y * _Size.y) / max(dot(normalize(-p), n), .15), lod = max(0, log2(px * _MapWidth / (2 * PI * _R)) - .4); float4 a = _PlanetTex.SampleLevel(sampler_LinearRepeat, m, lod), nm = _PlanetNrm.SampleLevel(sampler_LinearRepeat, m, lod);
+    float2 s = float2(nm.r * nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e); n = normalize(lerp(n, normalize(mul(d + (-e * s.x + no * s.y) * 1.5, (float3x3)_ToBody)), w)); // Rock the map is too coarse to hold: hills, ridges and rubble, each fading out where a pixel can no longer show it.
+    float3 b = d * _R; float3 k = saturate(1.6 - px / float3(2600, 700, 170)); float3 t0 = _Base.SampleLevel(sampler_LinearRepeat, b / 52000, 0).rga, t1 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 13000 + .3, 0).rga, t2 = _Base.SampleLevel(sampler_LinearRepeat, b.yzx / 3300 + .7, 0).rga;
+    float3 bump = mul((t0 - .45) * .34 * k.x + (t1 - .45) * .28 * k.y + (t2 - .45) * .2 * k.z, (float3x3)_ToBody); n = normalize(n + (bump - n * dot(bump, n)) * w);
+    float tone = (t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z; float3 mean = ToLin(_PlanetTex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), tint = lerp(mean, ToLin(a.rgb), .55); /* the map's patches are drawn for a distant eye and look like holes up close */ alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w);
+}
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
@@ -70,6 +80,7 @@ Surf Load(uint2 px, float2 uv, float z) {
         // Curved, detailed parts alias into sparkles: widen the highlight where neighbouring normals disagree.
         float3 nx = _G2[px + uint2(1, 0)].xyz * 2 - 1, ny = _G2[px + uint2(0, 1)].xyz * 2 - 1; float var = dot(nx - s.n, nx - s.n) + dot(ny - s.n, ny - s.n); float al = s.rough * s.rough; s.rough = sqrt(sqrt(saturate(al * al + min(var * .25, .04))));
     }
+    if (_HasBody <= 0 && abs(_ClassTex[px] - .5) < .1) FromMap(s.n, s.alb, s.p, s.z);
     bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
     if (_DetailOn > 0 && s.z < 1500 && (abs(cl - .5) < .1 || (abs(cl - .75) < .1 && green))) {
         float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);
