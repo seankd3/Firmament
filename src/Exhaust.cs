@@ -109,6 +109,8 @@ namespace Firmament
 
         void Add(Vector3d centre, QuaternionD inv, Vector3 at, Vector3 vel, float size, float grow, float thick, float life, float heat)
         {
+            // A rocket held down keeps blowing its own smoke away: once the pad is full, new puffs come thinner and leave faster.
+            float full = Mathf.Clamp01((smoke.Count - 16) / 40f); thick *= 1 - .72f * full; vel *= 1 + .9f * full; life *= 1 - .45f * full;
             if (smoke.Count >= MaxPuffs) smoke.RemoveAt(0);
             smoke.Add(new Smoke { Body = inv * ((Vector3d)at - centre), Vel = inv * vel, Size = size, Grow = grow, Thick = thick, Life = life, Heat = heat, Seed = (float)rnd.NextDouble() * 10 });
         }

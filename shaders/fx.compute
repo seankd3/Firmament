@@ -40,7 +40,7 @@ float PuffDensity(Puff f, float3 rel) {
     float n = _Base.SampleLevel(sampler_LinearRepeat, q * .55, 0).r * .55 + _Detail.SampleLevel(sampler_LinearRepeat, q * 1.6 + f.age * .01, 0).r * .3 + _Detail.SampleLevel(sampler_LinearRepeat, q * 5.1 - f.age * .03, 0).g * .15; float v = saturate((1 - d * d) * 1.75 + n * 2.3 - 1.95); return f.density * v * (.45 + v) * 1.1; // billows with real gaps, not an even fog
 }
 void Smoke(float3 dir, float tMax, float jit, inout float3 L, inout float T) {
-    int hit[14]; int n = 0; float a = 1e9, z = 0; for (int i = 0; i < _PuffCount && n < 14; i++) { float2 s = Sphere(_Puffs[i].pos, _Puffs[i].radius, dir); if (s.x < s.y && s.x < tMax) { hit[n++] = i; a = min(a, s.x); z = max(z, s.y); } }
+    int hit[48]; int n = 0; float a = 1e9, z = 0; for (int i = 0; i < _PuffCount && n < 48; i++) { float2 s = Sphere(_Puffs[i].pos, _Puffs[i].radius, dir); if (s.x < s.y && s.x < tMax && _Puffs[i].density > .002) { hit[n++] = i; a = min(a, s.x); z = max(z, s.y); } }
     if (n == 0) return; z = min(z, tMax); const int N = 30; float dt = (z - a) / N; if (dt <= 0) return; float ph = lerp(.0796, PhaseHG(dot(dir, _SunDir), .55), .6), sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm) * _SunE, amb = max(_Sh[0].rgb + _Sh[2].rgb * _Up.y, 0);
     for (int s = 0; s < N && T > .01; s++) {
         float3 p = dir * (a + dt * (s + jit)); float d = 0, od = 0, heat = 0; float3 grad = 0;
