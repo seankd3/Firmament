@@ -11,4 +11,4 @@ v.orbit.LAN += sg * Math.IEEERemainder($4 - a1, 360); v.orbit.Init(); v.orbit.Up
 var fc = FlightCamera.fetch; fc.setMode(FlightCamera.Modes.ORBITAL); await Wait.Frames(3); fc.setMode(FlightCamera.Modes.FREE); await Wait.Frames(3); fc.SetDistanceImmediate(${5:-38}f); fc.camHdg = ${6:-2.2}f; fc.camPitch = ${7:-0.12}f; await Wait.RealSeconds(${WAIT:-3});
 await Screenshot.Capture(@"Z:$ROOT/run/shots/$1.png"); return "$1 " + v.mainBody.bodyName + " alt " + v.altitude.ToString("0") + " ground " + v.heightFromTerrain.ToString("0") + " angle " + ang().ToString("0") + " v " + v.srf_velocity.magnitude.ToString("0") + " rho " + v.atmDensity.ToString("0.0000");
 X
-timeout 90 scripts/ksph run --instance $ROOT/instances/retooled run/w_$1.csx
+timeout 90 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/w_$1.csx

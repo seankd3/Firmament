@@ -7,4 +7,4 @@ if (v.situation == Vessel.Situations.PRELAUNCH || v.LandedOrSplashed) { v.Landed
 v.GoOnRails(); FlightGlobals.fetch.SetShipOrbit(b.flightGlobalsIndex, 0, r, 8, 0, ${2:-0}, 0, 0);
 await Wait.RealSeconds(5); return v.altitude + " " + v.situation;
 X
-timeout 60 scripts/ksph run --instance $ROOT/instances/retooled run/orbit.csx
+timeout 60 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/orbit.csx

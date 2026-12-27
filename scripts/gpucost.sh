@@ -15,4 +15,4 @@ foreach (var cam in Camera.allCameras) foreach (var (e, n) in new[] { (CameraEve
   cam.RemoveCommandBuffer(e, b); cam.AddCommandBuffer(e, b); double ms = (c - a) / N; sum += ms; res.Add(n + " " + ms.ToString("0.00")); }
 probe.Release(); Application.targetFrameRate = cap; return Screen.width + "x" + Screen.height + " ms: " + string.Join(", ", res) + ", total " + sum.ToString("0.00") + ", whole frame " + all.ToString("0.0");
 X
-timeout 280 scripts/ksph run --instance $ROOT/instances/retooled run/cost.csx
+timeout 280 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/cost.csx

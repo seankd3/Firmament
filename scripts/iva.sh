@@ -6,4 +6,4 @@ CameraManager.Instance.SetCameraIVA(); await Wait.RealSeconds(4); await Screensh
 var r = CameraManager.Instance.currentCameraMode + " cams " + string.Join(",", Camera.allCameras.Select(c => c.name + (c.GetComponents<MonoBehaviour>().Any(m => m.GetType().Name == "ImagePass") ? "*" : "")));
 CameraManager.Instance.SetCameraFlight(); await Wait.RealSeconds(1); return r;
 X
-timeout 60 scripts/ksph run --instance $ROOT/instances/retooled run/iva.csx
+timeout 60 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/iva.csx

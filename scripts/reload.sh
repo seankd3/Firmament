@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the plugin and shaders and swaps them into the running game.
 set -euo pipefail
-ROOT=$(cd "$(dirname "$0")/.." && pwd); INST=$ROOT/instances/retooled; N=Firmament_$(date +%s); cd "$ROOT"
+ROOT=$(cd "$(dirname "$0")/.." && pwd); INST=$ROOT/instances/${INST:-retooled}; N=Firmament_$(date +%s); cd "$ROOT"
 [ "${1:-}" = cs ] || tools/py/bin/python -I tools/build_shaders.py
 dotnet build src/Firmament.csproj -c Release -v q -nologo -p:AssemblyName=$N -o run/hot 2>&1 | grep -E 'error|Elapsed' | sort -u | head -20 || true
 [ -f run/hot/$N.dll ]

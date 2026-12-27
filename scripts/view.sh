@@ -18,4 +18,4 @@ await Screenshot.Capture(@"Z:$ROOT/run/shots/$1.png");
 int n = Time.frameCount; float t = Time.realtimeSinceStartup; await Wait.RealSeconds(1);
 return "$1 hour " + (hour() * 6).ToString("0.00") + " alt " + v.altitude.ToString("0") + " " + ((Time.frameCount - n) / (Time.realtimeSinceStartup - t)).ToString("0.0") + " fps";
 X
-timeout 90 scripts/ksph run --instance $ROOT/instances/retooled run/v_$1.csx
+timeout 90 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/v_$1.csx

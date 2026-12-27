@@ -10,4 +10,4 @@ await Screenshot.Capture(@"Z:$ROOT/run/shots/$1.png");
 int n = Time.frameCount; float t = Time.realtimeSinceStartup; await Wait.RealSeconds(2);
 return ((Time.frameCount - n) / (Time.realtimeSinceStartup - t)).ToString("0.0") + " fps";
 X
-timeout 60 scripts/ksph run --instance $ROOT/instances/retooled run/sh_$1.csx
+timeout 60 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/sh_$1.csx

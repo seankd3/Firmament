@@ -10,4 +10,4 @@ await Wait.GameSeconds($3); await Screenshot.Capture(@"Z:$ROOT/run/shots/$1.png"
 var on = v.parts.SelectMany(p => p.Modules.OfType<ModuleEngines>()).Where(e => e.finalThrust > 0).ToArray();
 return on.Length + " engines, alt " + v.altitude.ToString("0") + ", stage " + v.currentStage + ", " + string.Join(",", v.parts.SelectMany(p => p.GetComponentsInChildren<Renderer>()).Where(r => r is ParticleSystemRenderer).Take(4).Select(r => r.name + ":" + r.forceRenderingOff));
 X
-timeout 90 scripts/ksph run --instance $ROOT/instances/retooled run/b_$1.csx
+timeout 90 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/b_$1.csx

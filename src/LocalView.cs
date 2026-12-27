@@ -72,12 +72,14 @@ namespace Firmament
             int w = cam.pixelWidth, ht = cam.pixelHeight, lw = Mathf.CeilToInt(w * CloudScale), lh = Mathf.CeilToInt(ht * CloudScale);
             var proj = cam.nonJitteredProjectionMatrix; float tx = 1 / proj.m00, ty = 1 / proj.m11;
             Vector3 f = transform.forward, rx = transform.right * tx, ry = transform.up * ty;
+            // Upscalers shift the image by part of a pixel each frame; our rays must shift with it or edges shimmer.
+            var jit = cam.projectionMatrix; Vector3 rayO = f + rx * (jit.m02 - proj.m02 - 1) + ry * (jit.m12 - proj.m12 - 1);
             float n = cam.nearClipPlane, fr = cam.farClipPlane;
             foreach (var cs in all)
             {
                 cs.SetVector("_Size", Size(w, ht)); cs.SetVector("_Low", Size(lw, lh));
                 cs.SetVector("_ZP", new Vector4((fr - n) / (n * fr), 1 / fr));
-                cs.SetVector("_RayO", f - rx - ry); cs.SetVector("_RayX", rx * 2); cs.SetVector("_RayY", ry * 2);
+                cs.SetVector("_RayO", rayO); cs.SetVector("_RayX", rx * 2); cs.SetVector("_RayY", ry * 2);
                 cs.SetVector("_Up", (Vector3)up); cs.SetVector("_SunDir", (Vector3)toSun);
                 cs.SetFloat("_CamH", (float)h); cs.SetFloat("_SunE", SunE); cs.SetFloat("_Frame", frame); cs.SetFloat("_Time", Time.time);
                 cs.SetMatrix("_ToBody", Matrix4x4.Rotate(inv)); cs.SetVector("_BodyCam", (Vector3)(camBody / r));
