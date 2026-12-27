@@ -4,7 +4,7 @@
 #include "common.hlsl"
 #include "fx.hlsl"
 Texture3D<float4> _Base, _Detail; Texture2D<float4> _Color, _Vol, _Shallow; Texture2D<float> _DepthTex; StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out;
-float _Clock;
+float _Clock, _Shimmer;
 
 float2 Sphere(float3 c, float r, float3 d) { float b = dot(c, d), q = b * b - dot(c, c) + r * r; if (q < 0) return float2(1, -1); q = sqrt(q); return float2(max(b - q, 0), b + q); }
 
@@ -77,7 +77,7 @@ float2 Haze(float2 uv, out float near) {
         Plume p = _Plumes[i]; if (p.haze <= .01) continue; float b = dot(dir, p.dir), den = max(1 - b * b, .02), reach = p.length * 1.7, s = clamp((b * dot(p.pos, dir) - dot(p.pos, p.dir)) / den, 0, reach);
         float3 a = p.pos + p.dir * s; float t = dot(a, dir); if (t <= .3) continue; float r = length(a - dir * t), R = p.radius * 1.7 + s * (p.spread + .06), g = exp(-r * r / (R * R)) * (1 - s / reach) * p.haze; if (g < .01) continue;
         float3 q = (dir * t - p.dir * _Clock * (40 + 20 * p.power)) / (p.radius * 7) + p.seed; float2 n = _Detail.SampleLevel(sampler_LinearRepeat, q, 0).rg + _Detail.SampleLevel(sampler_LinearRepeat, q * 2.3 + .4, 0).gr * .5 - .75;
-        o += n * g * p.radius * .32 / (t * px); near = min(near, t);
+        o += n * g * p.radius * .32 * _Shimmer / (t * px); near = min(near, t);
     }
     return clamp(o, -14, 14);
 }

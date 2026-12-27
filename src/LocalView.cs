@@ -110,7 +110,7 @@ namespace Firmament
                         Vector4 Tile(double n) => new Vector4((float)(camBody.x / n - Math.Floor(camBody.x / n)), (float)(camBody.y / n - Math.Floor(camBody.y / n)), (float)(camBody.z / n - Math.Floor(camBody.z / n)), 0);
             light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail && !Loader.Instance.GroundTaken ? 1 : 0);
             bool flight = HighLogic.LoadedScene == GameScenes.FLIGHT; if (flight && O.Exhaust) fire.Update(b, centre, rot, transform.position, (Vector3)up); else fire.Off();
-            foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600); fx.SetVector("_SmokeAt", fire.SmokeAt);
+            foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600); fx.SetVector("_SmokeAt", fire.SmokeAt); fx.SetFloat("_Shimmer", O.Shimmer);
             // Cells must keep their identity as the camera moves, so the origin wraps far outside the range of the grass.
             const double wrap = 5570.56;
             // Remembered trees are stored relative to the wrapped origin and planet; when either changes they must be found again.
