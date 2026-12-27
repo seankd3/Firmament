@@ -54,11 +54,20 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag; float4 _C
     float3 p = Ray(PxToUv(px, _Size)) * eye; if (distance(p, _Clear.xyz) < _Clear.w) return; if (_Ocean > 0 && HeightAt(_CamH, dot(normalize(p), _Up), length(p)) < 6) return;
     float3 b = mul((float3x3)_ToBody, p) + _GrassOrg; const float cell = 10.88; int3 c = floor(b / cell); float3 r = Rnd((uint3)(c + 1048576)); float wood = Rnd((uint3)(floor(b / 261.12) + 65536)).x, copse = Rnd((uint3)(floor(b / 43.52) + 32768)).y;
     if (r.x > saturate(wood * 1.7 - .45) * saturate(copse * 1.6) + .012) return;
-    uint key = ((uint)c.x * 73856093u ^ (uint)c.y * 19349663u ^ (uint)c.z * 83492791u) | 1u, slot = (key >> 5) % SLOTS, old; InterlockedCompareExchange(_ForestTag[slot], 0u, key, old); if (old != 0) return;
+    uint key = ((uint)c.x * 73856093u ^ (uint)c.y * 19349663u ^ (uint)c.z * 83492791u) | 1u, slot = (key >> 5) % SLOTS, old; InterlockedCompareExchange(_ForestTag[slot], 0u, key, old);
+    if (old == key) {
+        // KSP sharpens its terrain as we approach, so a tree planted from afar can end up floating or buried: lower or raise it
+        // to the ground seen beside its trunk. Small differences are left alone so trees never tremble.
+        float3 upB = mul((float3x3)_ToBody, _Up), at = _Forest[slot].at, off = b - at, flat = off - upB * dot(off, upB); if (dot(flat, flat) > 9) return;
+        float3 nB = mul((float3x3)_ToBody, n); float rise = dot(off, nB) / max(dot(upB, nB), .5); if (abs(rise) > .35) _Forest[slot].at = at + upB * rise; return;
+    }
+    if (old != 0) return;
     Tree t; t.at = b; t.size = 6 + 9 * r.y * r.y + 2 * wood; t.seed = r.z; t.tint = g * float3(.42, .5, .38) * (.8 + .4 * r.y); _Forest[slot] = t;
 }
 [numthreads(64,1,1)] void Grove(uint3 id : SV_DispatchThreadID) {
     if (_ForestTag[id.x] == 0) return; Tree t = _Forest[id.x]; float3 p = mul(t.at - _GrassOrg, (float3x3)_ToBody); float d = length(p); if (d > _GrassP.x * 1.3) { _ForestTag[id.x] = 0; return; }
+    // If the view passes clean under the trunk, the ground has dropped away since this tree was planted: give up its place.
+    float4 q = mul(_SpotVP, float4(p, 1)); if (q.w > 1) { float2 u = float2(q.x, -q.y) / q.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z > 0 && (EyeDepth(z) - q.w) * d / q.w * abs(dot(p, _Up)) / d > 1.1) { _ForestTag[id.x] = 0; return; } } }
     if (d > 220 && dot(p, normalize(_RayO + (_RayX + _RayY) * .5)) < d * .35) return; float s = smoothstep(_GrassP.x * 1.25, _GrassP.x * .85, d); if (s <= .01) return;
     uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
     Blade o; o.root = p - _Up * .4; o.up = _Up; o.height = t.size * s; o.turn = t.seed * 6.283; o.width = t.seed; o.tint = t.tint; _Blades[i] = o;
