@@ -21,6 +21,8 @@ namespace Firmament
             var flare = Sun.Instance?.sunFlare; if (flare != null) { bool was = flare.enabled; Once(flare, () => flare.enabled = false, () => { if (flare != null) flare.enabled = was; }); }
         }
 
+        public void HideRim(CelestialBody b) { if (b.scaledBody != null && b.scaledBody.GetComponent<Renderer>() is Renderer s && s.sharedMaterial != null) Set(s.sharedMaterial, "_rimBlend", 0); }
+
         void Set(Material m, string name, float value)
         {
             if (!m.HasProperty(name)) return; float was = m.GetFloat(name);

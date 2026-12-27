@@ -24,11 +24,21 @@ RWTexture3D<float4> _AirLOut, _AirTOut; RWTexture2D<float4> _SkyLOut, _SkyTOut; 
     for (int k = 0; k < 32; k++) { float f = (k + 1) / 32.0, b = f * f * _AirFar; Scatter(ray, a, b, 2, .5, l, t); L += T * l; T *= t; _AirLOut[uint3(id.xy, k)] = float4(L, 1); _AirTOut[uint3(id.xy, k)] = float4(T, 1); a = b; }
 }
 [numthreads(8,8,1)] void AirSky(uint3 id : SV_DispatchThreadID) { float3 L, T; Scatter(normalize(Ray((id.xy + .5) / float2(320, 180))), 0, 1e9, 28, .5, L, T); _SkyLOut[id.xy] = float4(L, 1); _SkyTOut[id.xy] = float4(T, 1); }
+// Air on other worlds, in units of that world's radius. The long path along the limb is what makes the bright ring.
+float4 _FarPos[6], _FarAir[6], _FarSun[6]; int _FarCount; // centre and scale height; scattering per radius and strength; sun direction
+float3 FarAir(float3 c, float3 dir) {
+    for (int i = 0; i < _FarCount; i++) {
+        float3 p = _FarPos[i].xyz; float H = _FarPos[i].w, b = dot(p, dir); if (b <= 0) continue; float3 q = dir * b - p; float r = length(q), h = r - 1; if (h > H * 9) continue;
+        float3 n = q / max(r, 1e-4); float len; if (r < 1) { float cz = sqrt(1 - r * r); n = normalize(q - dir * cz); len = H / max(cz + .15 * sqrt(H) * exp(-cz * 6), .5 * sqrt(H)); } else len = sqrt(2 * PI * H) * exp(-h / H);
+        float mu = dot(n, _FarSun[i].xyz), lit = smoothstep(-.12, .22, mu), ph = PhaseR(dot(dir, _FarSun[i].xyz)) * 4 * PI; float3 od = _FarAir[i].rgb * len, red = exp(-_FarAir[i].rgb * H * 5 * saturate(.25 - mu) * 4); c = c * exp(-od) + (1 - exp(-od)) * red * lit * ph * _SunE * .11;
+    }
+    return c;
+}
 [numthreads(8,8,1)] void Compose(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = ToLin(_Color[id.xy].rgb), ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
     float mu = dot(dir, _Up); bool sky = z <= 0; float t = sky ? 1e9 : EyeDepth(z) * len;
     float2 g = HitSphere(_CamH, mu, 0); bool ground = g.x < g.y && g.x > 0; if (ground && (sky || _Ocean > 0)) t = min(t, g.x);
-    if (sky && !ground) c = pow(c, 1.25) * .55; // keep the galaxy a backdrop
+    if (sky && !ground) c = FarAir(pow(c, 1.25) * .55, dir); // keep the galaxy a backdrop
     float3 L, T;
     if (_LowAir > 0 && sky && !ground) { L = _SkyL.SampleLevel(sampler_LinearClamp, uv, 0).rgb; T = _SkyT.SampleLevel(sampler_LinearClamp, uv, 0).rgb; }
     else if (_LowAir > 0 && t < _AirFar) { float w = sqrt(t / _AirFar), k = w * 32, near = saturate(k); float3 c3 = float3(uv, max(k - .5, .5) / 32); L = _AirL.SampleLevel(sampler_LinearClamp, c3, 0).rgb * near * near; T = lerp(1, _AirT.SampleLevel(sampler_LinearClamp, c3, 0).rgb, near * near); }

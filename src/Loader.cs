@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: KSPAssembly("Firmament", 0, 2)]
+[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: KSPAssembly("Firmament", 0, 3)]
 
 namespace Firmament
 {
@@ -18,7 +18,7 @@ namespace Firmament
         public Material Grass { get; private set; }
         public Material Stone { get; private set; }
         public Material Tree { get; private set; }
-        AssetBundle bundle, raster;
+        AssetBundle bundle, raster; bool mapWas;
 
         /// <summary>Starts the renderer; development reloads call this on a freshly loaded assembly.</summary>
         public static void Boot() => new GameObject("Firmament").AddComponent<Loader>();
@@ -54,6 +54,7 @@ namespace Firmament
             // In the cockpit the interior is drawn last, over the world, and both must share one exposure.
             bool map = MapView.MapIsEnabled; Camera world = null, inside = null;
             foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
+            if (map != mapWas) { mapWas = map; foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) v.MapOpen(map); }
             ImagePass.Assign(map ? null : inside != null ? inside : world);
             foreach (var cam in Camera.allCameras)
                 if (cam.name == "Camera 00" && cam.GetComponent<LocalView>() == null) cam.gameObject.AddComponent<LocalView>();
