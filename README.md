@@ -50,7 +50,7 @@ engines lit 45.3 and 45.9, orbit 44.8 and 34.5 (orbit two rounds to one). Raw ou
 `docs/versus-0.5.3.jpg`, `docs/versus-kerbin.jpg`, `docs/versus-worlds.jpg` (rivals left; the last row of the first is ours alone).
 Firmament 0.5.4, three rounds at load 8 to 18, same measure, ours against rivals: pad 95.9 and 77.2 (two rounds of three),
 engines lit 84.7 and 58.5 (all three), orbit 61.0 and 54.1 (two of three). Raw output: `docs/race-0.5.4.txt`. Ground level
-pictures: `docs/versus-ground.jpg`.
+pictures: `docs/versus-ground.jpg`. Cockpit, parts, night launch: `docs/versus-close-0.5.7.jpg`.
 A 0.5.6 race at load 19 to 33 is void: both games ran at about 20 frames a second (`docs/race-0.5.6.txt`). `scripts/both.sh`
 now waits for a load under 7 before starting each game.
 **Best figures so far, 0.5.6, 1920x1080, three alternating rounds, sixteen samples a view.** Compared by the upper quartile,
