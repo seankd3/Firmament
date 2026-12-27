@@ -30,7 +30,7 @@ namespace Firmament
                 case "Laythe": m.Clouds(1200, 4600, .62f, .05f); break;
                 case "Eve":
                     m.WaterDeep = new Vector3(.06f, .03f, .08f); m.WaterAbs = new Vector3(.3f, .5f, .22f);
-                    m.RayB = new Vector3(14e-6f, 7e-6f, 15e-6f) * k; m.MieB = new Vector3(26e-6f, 17e-6f, 27e-6f); m.MieA = new Vector3(2e-6f, 7e-6f, 2.4e-6f);
+                    m.RayB = new Vector3(6.5e-6f, 2.6e-6f, 8.5e-6f) * k; m.MieB = new Vector3(9e-6f, 4.6e-6f, 10.5e-6f); m.MieA = new Vector3(2.4e-6f, 7e-6f, 1.8e-6f);
                     m.OzB = Vector3.zero; m.MieH = m.RayH * .7f; m.Ground = new Vector3(.2f, .12f, .24f); m.CloudTint = new Vector3(.93f, .76f, .97f); m.Clouds(9000, 15000, .75f, .03f); break;
                 case "Duna":
                     m.RayB = new Vector3(6e-6f, 4.6e-6f, 3.4e-6f) * k; m.MieB = new Vector3(20e-6f, 13e-6f, 8e-6f); m.MieA = new Vector3(1.2e-6f, 3e-6f, 6e-6f);
