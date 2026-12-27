@@ -23,8 +23,7 @@ namespace Firmament
         // Stock already works out how hard the air is hitting; only its picture is replaced.
         void Entry(Vector3 cam)
         {
-            PlasmaB = Vector4.zero; var v = FlightGlobals.ActiveVessel; if (v == null) return;
-            if (stockAero < 0) { stockAero = GameSettings.AERO_FX_QUALITY; GameSettings.AERO_FX_QUALITY = 0; }
+            PlasmaB = Vector4.zero; var v = FlightGlobals.ActiveVessel; StockEntry(v == null || v.srf_velocity.magnitude < 200); if (v == null) return;
             Vector3 vel = v.srf_velocity; if (vel.magnitude < 200) return;
             double rho = v.atmDensity; float heat = Mathf.Clamp01((vel.magnitude - 1000) / 700), flux = (float)(rho * Math.Pow(vel.magnitude / 1000, 3)), power = Mathf.Clamp01(flux * 9) * heat + Mathf.Clamp01((float)(rho * .9)) * Mathf.Clamp01(1 - Mathf.Abs((float)v.mach - 1.15f) * 3.2f) * .06f;
             if (power < .003f) return;
@@ -109,6 +108,21 @@ namespace Firmament
             foreach (var l in p.GetComponentsInChildren<KSPParticleEmitter>(true)) { var r = l.GetComponent<Renderer>(); if (r != null && !hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; } }
         }
 
-        public void Release() { foreach (var h in hidden) if (h.Key != null) h.Key.forceRenderingOff = h.Value; hidden.Clear(); if (stockAero >= 0) GameSettings.AERO_FX_QUALITY = stockAero; Plumes.Release(); Puffs.Release(); }
+        /// <summary>Stops drawing and gives the stock flames, smoke and entry glow back.</summary>
+        public void Off()
+        {
+            PlumeCount = PuffCount = 0; PlasmaB = Vector4.zero; smoke.Clear();
+            foreach (var h in hidden) if (h.Key != null) h.Key.forceRenderingOff = h.Value; hidden.Clear();
+            StockEntry(true);
+        }
+
+        // This is the player's own setting, and KSP may write it to disk, so it is only borrowed while our glow shows.
+        void StockEntry(bool show)
+        {
+            if (!show && stockAero < 0) { stockAero = GameSettings.AERO_FX_QUALITY; GameSettings.AERO_FX_QUALITY = 0; }
+            else if (show && stockAero >= 0) { GameSettings.AERO_FX_QUALITY = stockAero; stockAero = -1; }
+        }
+
+        public void Release() { Off(); Plumes.Release(); Puffs.Release(); }
     }
 }

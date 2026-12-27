@@ -1,5 +1,5 @@
 // Grass grown from what the camera sees: every visible patch of green ground claims a cell fixed to the planet and
-// plants the blades that belong there. Nothing is stored for ground out of view, and no terrain data is needed.
+// plants the blades that belong there. Cell sizes must divide the 5570.56 m origin wrap set in LocalView. Nothing is stored for ground out of view, and no terrain data is needed.
 #pragma kernel Begin
 #pragma kernel Plant
 #pragma kernel Scatter
@@ -12,7 +12,7 @@ float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v
     uint2 px = id.xy; if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px], cl = _ClassTex[px]; if (z <= 0 || cl < .4 || cl > .9) return;
     float eye = EyeDepth(z); if (eye > _GrassP.x) return; float3 g = _G0[px].rgb; if (g.g < g.r * 1.04 || g.g < g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); if (dot(n, _Up) < .72) return;
     float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg; // cells double in size with distance so each still covers a few pixels
-    float lod = max(0, floor(log2(eye / 9))), cell = .045 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
+    float lod = max(0, floor(log2(eye / 9))), cell = .0425 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
     uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u, old; InterlockedCompareExchange(_Claims[slot], 0u, tag, old); if (old != 0) return;
     float fade = saturate((_GrassP.x - eye) / (_GrassP.x * .35)); if (r.x > _GrassP.w * lerp(.35, 1, fade)) return;
     uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
@@ -25,7 +25,7 @@ float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v
     uint2 px = id.xy; if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px]; if (z <= 0 || abs(_ClassTex[px] - .5) > .1) return; float eye = EyeDepth(z); if (eye > _GrassP.x * 4) return;
     float3 g = _G0[px].rgb; if (g.g > g.r * 1.04 && g.g > g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg;
     if (HeightAt(_CamH, dot(normalize(p), _Up), length(p)) < 1.5 && _Ocean > 0) return;
-    float lod = max(0, floor(log2(eye / 14))), cell = .5 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 104729u), r2 = Rnd(key.yzx + 31u);
+    float lod = max(0, floor(log2(eye / 14))), cell = .68 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 104729u), r2 = Rnd(key.yzx + 31u);
     uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u, old; InterlockedCompareExchange(_Claims[slot], 0u, tag, old); if (old != 0) return;
     // Patches: stones gather in some places and leave others clear.
     float patch = Rnd((uint3)(floor(b / 23) + 65536)).x; if (r.x > .22 * patch * patch + .02) return; uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
