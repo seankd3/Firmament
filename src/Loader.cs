@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.5.6.0")]
-[assembly: KSPAssembly("Firmament", 0, 5, 6)]
+[assembly: AssemblyVersion("0.5.7.0")]
+[assembly: KSPAssembly("Firmament", 0, 5, 7)]
 
 namespace Firmament
 {
@@ -73,6 +73,7 @@ namespace Firmament
             // In the cockpit the interior is drawn last, over the world, and both must share one exposure.
             Camera world = null, inside = null;
             foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
+            if (inside != null && inside.actualRenderingPath == RenderingPath.DeferredShading && inside.GetComponent<Cabin>() == null) inside.gameObject.AddComponent<Cabin>();
             ImagePass.Assign(map ? null : inside != null ? inside : world);
             if (world != null && HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel != null) SeeClose(world);
             foreach (var cam in Camera.allCameras)
@@ -92,7 +93,7 @@ namespace Firmament
 
         void OnDestroy()
         {
-            SeeFar(); ImagePass.Assign(null); foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
+            SeeFar(); ImagePass.Assign(null); foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v); foreach (var v in Resources.FindObjectsOfTypeAll<Cabin>()) DestroyImmediate(v);
             if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass); if (Stone != null) Destroy(Stone); if (Tree != null) Destroy(Tree);
             if (Instance == this) Instance = null;
         }

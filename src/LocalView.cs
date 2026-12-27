@@ -91,7 +91,7 @@ namespace Firmament
                 cs.SetVector("_AmbUp", ambUp); cs.SetVector("_AmbHz", ambHz);
                 Bind(cs);
             }
-            light.SetVector("_LightP", LightP); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
+            light.SetVector("_LightP", LightP); light.SetFloat("_Reach", 1.6f); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
             clouds.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));
             clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, Veil, 160000)); clouds.SetVector("_CloudTint", model.CloudTint); light.SetVector("_CloudTint", model.CloudTint);
             foreach (var cs in new[] { light, surf }) cs.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));

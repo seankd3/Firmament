@@ -6,13 +6,15 @@
 #pragma kernel Gi
 #pragma kernel GiFilter
 #pragma kernel Combine
+#pragma kernel CabinIn
+#pragma kernel CabinOut
 #include "common.hlsl"
 #include "clouds.hlsl"
 #include "fx.hlsl"
 float4 _DetOrg[3]; float _DetailOn; // camera position inside each ground-detail tile, wrapped in double
 Texture2D<float4> _G0, _G1, _G2, _Color, _DirectTex, _GiTex, _GiHist, _EnvTex; Texture2D<float> _DepthTex, _Shadow, _ClassTex;
 RWTexture2D<float4> _Out; RWTexture2D<float4> _S0Out, _S1Out, _S2Out; RWTexture2D<float> _ShadeOut; Texture2D<float4> _S0, _S1, _S2; Texture2D<float> _ShadeTex; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
-Texture2D<float> _TreeShadow, _SceneZ; float4x4 _TreeVP; float _TreeShadowOn; float4x4 _Reproj, _ViewRot; float2 _Proj; float4 _LightP; // GI strength, AO power, history, minimum ambient
+Texture2D<float> _TreeShadow, _SceneZ; float4x4 _TreeVP; float _TreeShadowOn; float4x4 _Reproj, _ViewRot; float2 _Proj; float _Reach; float4 _LightP; // GI strength, AO power, history, minimum ambient
 #define ENV 128
 
 float2 OctEnc(float3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); float2 p = n.y >= 0 ? n.xz : (1 - abs(n.zx)) * (n.xz >= 0 ? 1 : -1); return p * .5 + .5; }
@@ -32,7 +34,7 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
             float3 sb = mul((float3x3)_ToBody, _SunDir), db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH), S = 0; float dt = min(t1 - t0, 30000) / 10, tr = 1, x;
             for (int i = 0; i < 10; i++) { float tt = t0 + dt * (i + .5), h = HeightAt(_CamH, mu, tt); float3 bp = cb + db * tt; float d = Density(bp, h, .1, false, x); if (d <= 0) continue;
                 float m = ((_R + _CamH) * sunUp + tt * cs) / (_R + h), st = exp(-d * dt); S += tr * (1 - st) * (SunTrans(h, m) * _SunE * (_CamH < _CloudA.x ? .4 : 1) /* from below we see the shaded side */ * (.09 + .12 * PhaseHG(cs, .6)) + _AmbUp * .3) * _CloudTint; tr *= st; }
-            float3 aT = exp(-(_RayB * _RayHs + (_MieB + _MieA) * _MieHs) * min(1 / max(abs(mu), .06), 14)); c = c * tr + S * aT + L * (1 - tr) * (1 - aT); // haze in front of the cloud replaces the light it removes
+            float3 aT = exp(-(_RayB * _RayHs + (_MieB + _MieA) * _MieHs) * min(1 / max(abs(mu), .06), 14)); c = c * tr + S * aT * .7 + L * (1 - tr) * (1 - aT * .5); // haze in front of the cloud replaces the light it removes
         }
     }
     _Out[id.xy] = float4(c, 1);
@@ -127,7 +129,7 @@ float TreeShade(float3 p, float3 n) {
 [numthreads(8,8,1)] void Gi(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low); int2 px = uv * _Size.xy; float dz = _DepthTex[px]; if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
     float z = EyeDepth(dz); float3 p = float3((uv * 2 - 1) / _Proj, 1) * z, v = -normalize(p), n = mul((float3x3)_ViewRot, normalize(_G2[px].xyz * 2 - 1));
-    float rad = clamp(z * .14, 1.6, 400), thick = rad * .12; float2 rUv = rad * _Proj * .5 / z; rUv = min(rUv, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
+    float rad = clamp(z * .14, _Reach, 400), thick = rad * .12; float2 rUv = rad * _Proj * .5 / z; rUv = min(rUv, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
     for (int s = 0; s < 2; s++) {
         float ph = (s + jit) * PI / 2; float2 om = float2(cos(ph), sin(ph)); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * acos(cn); uint occ = 0;
         for (int side = 0; side < 2; side++) { float dr = side ? 1 : -1;
@@ -159,4 +161,14 @@ float4 GiAt(float2 uv, float z, float3 n) {
     float3 r = reflect(-s.v, s.n); r = normalize(lerp(r, s.n, s.rough * s.rough * .6)); float lod = s.rough * (1.7 - .7 * s.rough) * 6; float3 env = _EnvTex.SampleLevel(sampler_LinearClamp, OctEnc(r), lod).rgb;
     float4 k = s.rough * float4(-1, -.0275, -.572, .022) + float4(1, .0425, 1.04, -.04); float a4 = min(k.x * k.x, exp2(-9.28 * nv)) * k.x + k.y; float2 ab = float2(-1.04, 1.04) * a4 + k.zw; float so = saturate(pow(nv + ao, exp2(-16 * s.rough - 1)) - 1 + ao);
     c += env * (s.f0 * ab.x + ab.y * (1 - .85 * s.rough)) * so; _Out[id.xy] = float4(ToGam(c), 1);
+}
+
+// The cockpit is lit by the game with flat fill light. These two steps wrap the same gather around it: corners darken where
+// light cannot reach, and bright panels and lamps colour what faces them.
+[numthreads(8,8,1)] void CabinIn(uint3 id : SV_DispatchThreadID) { _Out[id.xy] = float4(ToLin(_Color[id.xy].rgb), 1); }
+[numthreads(8,8,1)] void CabinOut(uint3 id : SV_DispatchThreadID) {
+    float4 raw = _Color[id.xy]; float z = _DepthTex[id.xy]; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = raw; return; }
+    float2 uv = PxToUv(id.xy, _Size); float3 c = ToLin(raw.rgb), alb = ToLin(_G0[id.xy].rgb), n = normalize(_G2[id.xy].xyz * 2 - 1); float4 g = GiAt(uv, EyeDepth(z), n);
+    float lit = saturate(Lum(c) / max(Lum(alb), .02) * .8 - .6), ao = pow(saturate(g.a * 1.12), 1.7); // sunlit patches and glowing dials keep their light
+    _Out[id.xy] = float4(ToGam(c * lerp(lerp(.12, 1.12, ao), 1, lit) + alb * g.rgb * 1.6), raw.a);
 }
