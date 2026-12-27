@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.3.4.0")]
-[assembly: KSPAssembly("Firmament", 0, 3, 4)]
+[assembly: AssemblyVersion("0.3.5.0")]
+[assembly: KSPAssembly("Firmament", 0, 3, 5)]
 
 namespace Firmament
 {
@@ -55,7 +55,7 @@ namespace Firmament
             var blade = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Grass"); if (blade != null && blade.isSupported) Grass = new Material(blade); else Debug.LogWarning("[Firmament] Grass shader unavailable");
             var stone = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Stone"); if (stone != null && stone.isSupported) Stone = new Material(stone); else Debug.LogWarning("[Firmament] Stone shader unavailable");
             var tree = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Tree"); if (tree != null && tree.isSupported) Tree = new Material(tree); else Debug.LogWarning("[Firmament] Tree shader unavailable");
-            gameObject.AddComponent<OptionsWindow>();
+            gameObject.AddComponent<OptionsWindow>(); gameObject.AddComponent<Smoothing>();
             var mask = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Mask");
             if (mask != null && mask.isSupported) Mask = new Material(mask); else Debug.LogWarning("[Firmament] Surface mask unavailable; parts and ground share one material response");
             Debug.Log("[Firmament] Loaded " + Shaders.Count + " shader sets");

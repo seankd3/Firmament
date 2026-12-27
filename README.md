@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.4.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.5.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -9,7 +9,6 @@ Sky, haze, 3D clouds with ground shadows, sea, planets from orbit (Kerbin, Eve, 
 light with bounces, engine exhaust and launch smoke that light the scene, reentry plasma, ground relief, grass, trees with shadows, stones, air on distant worlds, map view, part
 metal and glass, cockpit, hangar and Space Center views, settings window, automatic quality, clean install from zip.
 
-DLSS at half resolution on a 4K screen (Retooled's own setting), sharper than native 4K without it.
 
 ## Cost
 Alternating mod on and off within one run (`scripts/snippets/toggle.csx`), 1920x1080, quality 0.75, RTX 2060 Super,
@@ -25,7 +24,7 @@ Launch pad, 1920x1080, five runs of 200 frames each, minutes apart under similar
 - Scatterer 0.0878, EVE Redux 1.11.7, TUFX 1.1.1, Deferred 1.3.5 and Waterfall 0.11 on KSP 1.12.5 (`instances/classic`):
   medians 25.9, 33.4, 37.5, 42.0, 42.5 ms; best frame 13.8.
 - Firmament 0.3.4 on Retooled: medians 22.4, 36.3, 38.5, 40.1, 51.8 ms; best frame 12.7.
-That is a tie. It compares whole setups, so Retooled's own speed is part of ours. In the rivals' favour: no Parallax, and
+That is a tie, and a soft one: the machine's load drifts enough within an hour to double frame times. It compares whole setups, so Retooled's own speed is part of ours. In the rivals' favour: no Parallax, and
 Scatterer's ocean was off. Against them: under 100 MB of video memory was free. Ours had 369 MB.
 Orbit was measured too but the two views differed (night side against day side), so it is not reported as a result.
 4K, Parallax and the paid volumetric clouds have not been raced.
@@ -37,9 +36,11 @@ Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13)
 Scatterer atmosphere settings load. EVE layers give clouds height, colour and map where Firmament has none of its own.
 Six-sided maps are checked on Duna; flat maps follow the same rules but have not been seen in game.
 
-## Motion
-`scripts/motion.sh` measures flicker. Camera still, mean change out of 255: orbit 0.6, pad 1, lawn 1.5 (ground part),
-forest 3.5. Thin grass still shimmers while turning.
+## Motion and edges
+Players who never chose edge smoothing get Retooled's TAA (`src/Smoothing.cs`). `scripts/motion.sh` on the lawn, whole
+picture, camera still: 1.12 before, 0.16 after (mean change out of 255). Turning slowly, pixels changing by more than 12:
+10.9% before, 0.14% after. DLSS at 67% of 1080p drew dark dashes on the horizon and thin poles, cause unknown, so it is
+not the default; at 50% of 4K none were noticed.
 
 ## Written, not checked
 Standing down on Parallax ground, hiding Waterfall plumes.
