@@ -20,10 +20,18 @@ other programs running throughout, 200 frames each way:
 - 0.3.4, runway at 3840x2160, one run only: median 17 ms more, best frames 23 ms more.
 An idle machine is still needed for firm figures.
 
-## Comparison with other mods: not done
-- Scatterer 0.0878 on Retooled makes the NVIDIA driver fault (Xid 13) even with Firmament off.
-- The installed premium clouds with that Scatterer draw a solid magenta screen on both Retooled and KSP 1.12.5.
-- A clean free stack from CKAN on KSP 1.12.5 (`instances/classic`) crashed while loading; cause unknown.
+## Comparison with other mods
+Launch pad, 1920x1080, five runs of 200 frames each, minutes apart under similar load (2026-12-27):
+- Scatterer 0.0878, EVE Redux 1.11.7, TUFX 1.1.1, Deferred 1.3.5 and Waterfall 0.11 on KSP 1.12.5 (`instances/classic`):
+  medians 25.9, 33.4, 37.5, 42.0, 42.5 ms; best frame 13.8.
+- Firmament 0.3.4 on Retooled: medians 22.4, 36.3, 38.5, 40.1, 51.8 ms; best frame 12.7.
+That is a tie. It compares whole setups, so Retooled's own speed is part of ours. In the rivals' favour: no Parallax, and
+Scatterer's ocean was off. Against them: under 100 MB of video memory was free. Ours had 369 MB.
+Orbit was measured too but the two views differed (night side against day side), so it is not reported as a result.
+4K, Parallax and the paid volumetric clouds have not been raced.
+
+Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
+`useOceanShaders = False` it runs. KSPCommunityFixes waits for a first-run answer, which looks like a hang when unattended.
 
 ## Planet packs
 Scatterer atmosphere settings load. EVE layers give clouds height, colour and map where Firmament has none of its own.
