@@ -18,6 +18,7 @@ StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float
     }
     _Out[id.xy] = float4(o, dot(o.xy, o.xy));
 }
+static float gJit = .5;
 float3 EnvAt(float3 d, float lod) { float3 n = d / (abs(d.x) + abs(d.y) + abs(d.z)); float2 p = n.y >= 0 ? n.xz : (1 - abs(n.zx)) * (n.xz >= 0 ? 1 : -1); return _EnvTex.SampleLevel(sampler_LinearClamp, p * .5 + .5, lod).rgb; }
 float CloudShade(float3 bp, float3 sb, float smu, bool far) {
     if (_CloudA.z <= 0 || smu < .02) return 1; float od = 0, x; float t0 = HitSphere(0, smu, _CloudA.x).y, dt = min(HitSphere(0, smu, _CloudA.y).y - t0, 30000) / 4;
@@ -30,7 +31,8 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     float4 w1 = _WaveTex.SampleLevel(sampler_LinearRepeat, q2, log2(max(px * 512 / 96, 1))), w2 = _WaveTex.SampleLevel(sampler_LinearRepeat, q3, log2(max(px * 512 / 341, 1))), w3 = _WaveTex.SampleLevel(sampler_LinearRepeat, q4, log2(max(px * 512 / 1733, 1)));
     float2 sl = (w1.xy + w2.yx * float2(-1, 1) * .8 + w3.yx * .5) * _WaveAmp; float var = max(0, w1.w - dot(w1.xy, w1.xy)) + .64 * max(0, w2.w - dot(w2.xy, w2.xy)) + .25 * max(0, w3.w - dot(w3.xy, w3.xy));
     float3 n = normalize(up - mul(ba * sl.x + bb * sl.y, (float3x3)_ToBody)); float rough = saturate(sqrt(.0012 + var * _WaveAmp * _WaveAmp * 1.6)), nv = max(dot(n, -dir), .02), F = .02 + .98 * pow(1 - nv, 5) / (1 + 14 * rough * rough);
-    float3 r = reflect(dir, n); r = normalize(r + up * max(0, .02 - dot(r, up))); float3 refl = EnvAt(r, saturate(rough * 2.2) * 5);
+    float3 r = reflect(dir, n); r = normalize(r + up * max(0, .02 - dot(r, up))); // The sky map is small, and far water shows its texels as tiles: scatter the lookup by about one texel and let frames blend.
+    float lodR = saturate(rough * 2.2) * 5, spread = 2.4 * exp2(lodR) / 128; float j1 = frac(gJit + .5), j2 = frac(gJit * 7.31 + .13); float3 refl = EnvAt(normalize(r + (a * (gJit - .5) + b * (j1 - .5) + up * j2 * .5) * spread), lodR);
     float3 h = normalize(_SunDir - dir); float nh = saturate(dot(n, h)), a2 = pow(max(rough * rough * 2, .004), 2), d = nh * nh * (a2 - 1) + 1, nl = saturate(dot(n, _SunDir));
     float3 spec = sunE * shade * min(a2 / (PI * d * d) * .5 / max(nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2), 1e-3), 220) * nl * smoothstep(0, .12, dot(up, _SunDir) + .03) * (.02 + .98 * pow(1 - saturate(dot(h, -dir)), 5));
     float path = depth / nv; float3 ab = exp(-_WaterAbs * path), body = _WaterDeep * (sunE * shade * saturate(dot(up, _SunDir)) + sky * PI) / PI;
@@ -40,7 +42,7 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
 }
 [numthreads(8,8,1)] void Surface(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float4 c = _Color[id.xy]; float z = _DepthTex[id.xy]; float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len; float mu = dot(dir, _Up); float2 g = HitSphere(_CamH, mu, 0); float t = z <= 0 ? 1e9 : EyeDepth(z) * len;
-    _Out[id.xy] = c; if (_HasBody <= 0 && _HasMap <= 0) return; if (!(g.x < g.y && g.x > 0) || (z > 0 && (t <= g.x || _Ocean <= 0)) || _CamH <= .2) return;
+    gJit = Ign(id.xy, _Frame); _Out[id.xy] = c; if (_HasBody <= 0 && _HasMap <= 0) return; if (!(g.x < g.y && g.x > 0) || (z > 0 && (t <= g.x || _Ocean <= 0)) || _CamH <= .2) return;
     float3 p = dir * g.x, up = normalize(p + _Up * (_R + _CamH)), sb = mul((float3x3)_ToBody, _SunDir), bp = mul((float3x3)_ToBody, up) * _R; float smu = dot(up, _SunDir); bool far = z <= 0;
     float3 sunE = SunTrans(0, smu) * _SunE, sky = MultiScat(0, smu) * _SunE * 1.6 + .0006; float shade = CloudShade(bp, sb, smu, g.x > 90000);
     if (!far) { // Bend the view of the bottom, but never sample something standing in front of the water.
