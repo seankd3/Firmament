@@ -38,6 +38,9 @@ Orbit went to us both times; the pad was one round each. Other work on the machi
 whole setups, so Retooled's own speed is part of ours. In the rivals' favour: no Parallax, no Scatterer ocean. Against them:
 about 25 MB of video memory was free, ours had 127 to 346. An earlier reading of 30 fps for our orbit is withdrawn: the test
 script had broken the ship's orbit and the game was logging errors every frame.
+Firmament 0.5.0, three rounds later that morning with the machine far busier (load 14 to 24 on 8 threads): launch pad mean
+31.5 against 28.0 for the rivals, orbit mean 25.0 against 28.6. Runs of the same game ranged from 8 to 48, so this is a tie
+and shows only that a crowded processor hides the difference. Raw output: `docs/race-0.4.9.txt`, `docs/race-0.5.0.txt`.
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
