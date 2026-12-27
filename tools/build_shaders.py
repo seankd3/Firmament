@@ -94,6 +94,7 @@ def main():
     with ThreadPoolExecutor(3) as ex: results = list(ex.map(compile_kernel, jobs))
     bad = [(j[0], j[1], m) for j, d, m in results if d is None]
     for b in bad: print("FAIL", *b[:2], "\n", b[2][:1500])
+    if bad: raise SystemExit(1)
     if bad: sys.exit(1)
     stage = {(j[0], j[1]): d for j, d, _ in results if len(j) > 4}
     results = [r for r in results if len(r[0]) == 4]

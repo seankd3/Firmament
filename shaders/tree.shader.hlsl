@@ -3,30 +3,66 @@
 //@pass Shadow vs=TreeS ps=ShadowP ztest=4 zwrite=1 cull=0
 #include "grass.hlsl"
 StructuredBuffer<Blade> _Blades; float4x4 _GrassVP, _SunVP; float4 _GrassWind;
-struct V { float4 pos : SV_Position; float3 n : TEXCOORD0; float3 c : TEXCOORD1; float o : TEXCOORD2; float4 q : TEXCOORD3; };
-// A conifer: nine drooping tiers of branches with ragged rims over a trunk. 144 triangles of needles and 12 of bark.
-V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
-    Blade b = _Blades[i]; uint t = v / 3, k = v % 3; float3 a = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), d = cross(b.up, a), q, n; V r; float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012;
-    if (t < 144) {
-        uint tier = t / 16, s = t % 16; float f = tier / 9.0, top = lerp(.36, 1.02, f), low = lerp(.1, .86, f), rad = lerp(.25, .04, f) * (.85 + .3 * frac(b.width * 7 + tier * .37)), an = (s + (k == 2 ? 1 : 0)) * .3927 + tier * 1.3 + b.turn; uint edge = (s + (k == 2 ? 1 : 0)) & 1;
-        bool broad = frac(b.width * 13.7) > .5; if (broad) { float e = f * 2 - .9; rad = sqrt(saturate(1 - e * e)) * .33 * (.88 + .24 * frac(b.width * 5 + tier * .61)); low = .3 + f * .62; top = low + .2 + .1 * (1 - f); } // round-crowned, made of the same skirts
-        float sn, cs; sincos(an, sn, cs); if (k == 0) { q = float3(0, top, 0); n = float3(cs, 1, sn); r.o = .55; } else { float w = rad * (edge ? .68 : 1); q = float3(cs * w, low - (edge ? 0 : .035), sn * w); n = float3(cs, .45, sn); r.o = edge ? .6 : 1; }
-        r.c = b.tint * lerp(.62, 1.15, r.o) * lerp(.8, 1.15, f) * (broad ? float3(1.35, 1.25, .8) : 1);
-    } else {
-        uint s = (t - 144) / 2, h = (t - 144) & 1; float an = (s + (h ? (k == 0 ? 0 : 1) : (k == 1 ? 1 : 0))) * 1.0472, y = h ? (k == 1 ? 0 : 1) : (k == 2 ? 1 : 0); if (h && k == 0) y = 1; float sn, cs; sincos(an, sn, cs); q = float3(cs * lerp(.026, .012, y), y * .4, sn * lerp(.026, .012, y)); n = float3(cs, 0, sn); r.c = float3(.13, .105, .085); r.o = .6;
-    }
-    float3 w = b.root + (a * q.x + b.up * q.y + d * q.z) * b.height + _GrassWind.xyz * sway * q.y * q.y * b.height * 2; r.pos = mul(_GrassVP, float4(w, 1)); r.n = normalize(a * n.x + b.up * n.y + d * n.z); r.q = float4(q, t < 144 ? length(w) : -1); return r;
-}
-struct Sh { float4 pos : SV_Position; };
-Sh TreeS(uint v : SV_VertexID, uint i : SV_InstanceID) { Sh o; Blade b = _Blades[i]; V t = TreeV(v, i); float3 a = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), d = cross(b.up, a); o.pos = mul(_SunVP, float4(b.root + (a * t.q.x + b.up * t.q.y + d * t.q.z) * b.height, 1)); return o; }
-float ShadowP(Sh i) : SV_Target { return i.pos.z; }
+struct V { float4 pos : SV_Position; float3 n : TEXCOORD0; float3 c : TEXCOORD1; float4 u : TEXCOORD2; float2 o : TEXCOORD3; }; // u: card coordinates, kind, distance; o: shelter, seed
 float H(float2 p) { p = frac(p * float2(.1031, .1130)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x); }
 float N(float2 p) { float2 i = floor(p), f = p - i; f = f * f * (3 - 2 * f); return lerp(lerp(H(i), H(i + float2(1, 0)), f.x), lerp(H(i + float2(0, 1)), H(i + 1), f.x), f.y); }
+// Three kinds of tree, every one 200 triangles: cards of foliage on a trunk, cut to leaves in the pixel shader.
+// Kinds of card: 0 bark, 1 clump of leaves, 2 needle branch, 3 palm frond, 4 dark heart of a conifer.
+struct Leaf { float3 q, n; float2 uv; float kind, shade; float3 dye; };
+Leaf Part(uint t, uint k, float seed, uint species) {
+    static const float2 C[6] = { {-1,-1}, {1,-1}, {-1,1}, {-1,1}, {1,-1}, {1,1} }; Leaf l = (Leaf)0; bool done = false; l.n = float3(0, 1, 0); l.dye = 1; float2 c = C[(t & 1) * 3 + k]; uint m = t >> 1; float sn, cs; float r1 = H(float2(m + 1, seed * 91)), r2 = H(float2(m * 3 + 7, seed * 57)), r3 = H(float2(m * 5 + 2, seed * 33));
+    l.uv = c;
+    if (species == 1) { // round crown: six billows of leaves
+        if (m < 90) {
+            uint b = m % 6, j = m / 6; float3 mid = float3(0, .72, 0); float R = .2; if (b > 0) { float a = b * 1.2566 + seed * 6.283; sincos(a, sn, cs); float y = H(float2(b, seed * 13)); mid = float3(cs * (.17 + .06 * y), .47 + .2 * y, sn * (.17 + .06 * y)); R = .145 + .04 * H(float2(b + 9, seed * 7)); }
+            float y1 = 1 - 2 * (j + .5) / 15, w = sqrt(1 - y1 * y1); sincos(j * 2.39996 + b, sn, cs); float3 dir = float3(cs * w, y1, sn * w), at = mid + dir * R * (.65 + .35 * r1);
+            float3 f = normalize(dir * .45 + float3(r1, r2, r3) - .5), ax = normalize(cross(f, abs(f.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(f, ax); l.q = at + (ax * c.x + ay * c.y) * (.088 + .035 * r2); l.kind = 1;
+            l.n = normalize(dir * .8 + (at - float3(0, .52, 0)) * 2.2 + float3(0, .25, 0)); l.shade = saturate(.3 + .75 * length(at - float3(0, .5, 0)) / .33 * (.62 + .38 * dir.y)); l.dye = lerp(float3(.8, .85, .8), float3(1.25, 1.12, .8), r3 * .6 + saturate(dir.y) * .4); done = true;
+        }
+        if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.03, .014, y); l.q = float3(cs * w, y * .56, sn * w); l.n = float3(cs, 0, sn); l.shade = .75; done = true; }
+        if (!done && m < 10) { float a = (m - 6) * 1.7 + seed * 6.283; sincos(a, sn, cs); float y = c.y > 0; l.q = float3(cs * .17 * y, .3 + .24 * y, sn * .17 * y) + float3(-sn, .4, cs) * c.x * lerp(.011, .004, y); l.n = float3(-sn, .3, cs); l.shade = .6; done = true; } }
+    } else if (species == 2) { // palm
+        if (t < 120) {
+            uint fr = m / 5, s = m % 5; float a = fr * 2.39996 + seed * 6.283, y = (s + (c.y > 0)) / 5.0, rise = lerp(.75, -.25, frac(fr * .618 + seed)), len = .34 + .07 * H(float2(fr, seed * 5)); sincos(a, sn, cs); float3 out_ = float3(cs, 0, sn), side = float3(-sn, 0, cs); float bow = .11 * sin(seed * 9), x0 = bow;
+            l.q = float3(x0, .8, 0) + out_ * len * (y - .12 * y * y * (1 - rise)) + float3(0, len * (rise * y - (.75 + .35 * rise) * y * y), 0) + (side * .95 - float3(0, .32 * abs(c.x), 0)) * c.x * .062; l.uv = float2(c.x, y); l.n = normalize(float3(cs * .3, 1, sn * .3) + side * c.x * .35); l.kind = 3; l.shade = lerp(.55, 1, y) * lerp(.7, 1, saturate(rise + .4)); done = true;
+        }
+        if (!done) { m -= 60; if (m < 20) { uint s = m / 5, h = m % 5; sincos((h + (c.x > 0)) * 1.25664, sn, cs); float y = (s + (c.y > 0)) / 4.0, w = lerp(.022, .012, sqrt(y)); l.q = float3(cs * w + .11 * sin(seed * 9) * y * y, y * .81, sn * w); l.n = float3(cs, 0, sn); l.shade = .7 + .3 * frac(y * 8); l.dye = float3(1.35, 1.25, 1.1); done = true; } }
+    } else { // conifer: ninety drooping branches round a dark heart
+        if (m < 90) {
+            float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.26, .035, f) * (.78 + .42 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0));
+            l.q = float3(0, y, 0) + d * len * u + side * c.x * len * .44; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.38, 1, u) * lerp(.75, 1, f); l.dye = lerp(.85, 1.18, r3); done = true;
+        }
+        if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.024, .01, y); l.q = float3(cs * w, y * .4, sn * w); l.n = float3(cs, 0, sn); l.shade = .7; done = true; }
+        if (!done && m < 10) { uint s = t - 192; sincos((s + (k == 2)) * .7854, sn, cs); l.q = k == 0 ? float3(0, .93, 0) : float3(cs * .1, .15, sn * .1); l.n = float3(cs, .3, sn); l.kind = 4; l.shade = .4; done = true; } }
+    }
+    if (!done) l.kind = -1; return l;
+}
+void Frame(Blade b, out float3 a, out float3 d) { float3 e = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), g = cross(b.up, e); float s, c; sincos(b.turn, s, c); a = e * c + g * s; d = cross(a, b.up); }
+V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
+    Blade b = _Blades[i]; uint species = (uint)b.width; float seed = frac(b.width); Leaf l = Part(v / 3, v % 3, seed, species); V r = (V)0; float3 a = 0, d = 0; Frame(b, a, d);
+    float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012, flutter = l.kind > 0 && l.kind < 4 ? sin(_GrassWind.w * 3.1 + l.q.x * 40 + l.q.z * 33 + b.turn) * .0022 : 0;
+    float3 w = b.root + (a * l.q.x + b.up * (l.q.y + flutter) + d * l.q.z) * b.height + _GrassWind.xyz * sway * l.q.y * l.q.y * b.height * 2; r.pos = l.kind < 0 ? float4(0, 0, 0, 1) : mul(_GrassVP, float4(w, 1)); r.n = normalize(a * l.n.x + b.up * l.n.y + d * l.n.z);
+    r.c = l.kind == 0 ? (species == 2 ? float3(.3, .26, .21) : float3(.2, .165, .135)) * l.dye * l.shade : b.tint * l.dye * lerp(.5, 1.1, l.shade); r.u = float4(l.uv, l.kind, length(w)); r.o = float2(l.shade, seed + (v / 6) * .137); return r;
+}
+struct Sh { float4 pos : SV_Position; };
+Sh TreeS(uint v : SV_VertexID, uint i : SV_InstanceID) { // the sun map is too coarse for leaves, so cards shrink to let the right share of light through
+    Sh o; Blade b = _Blades[i]; Leaf l = Part(v / 3, v % 3, frac(b.width), (uint)b.width); float3 a = 0, d = 0; Frame(b, a, d); if (l.kind == 1) { l.q = lerp(float3(0, .56, 0), l.q, .94); if ((v / 6) % 5 < 2) l.kind = -1; } float4 at = mul(_SunVP, float4(b.root + (a * l.q.x + b.up * l.q.y + d * l.q.z) * b.height, 1)); o.pos = l.kind < 0 ? float4(0, 0, 0, 1) : at; return o; }
+float ShadowP(Sh i) : SV_Target { return i.pos.z; }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
-G TreeP(V i) {
-    G g;
-    if (i.q.w > 0) { // needles: sprays that hang down the tiers, ragged where a tier ends, melting into plain colour far away
-        float near = saturate(1.5 - i.q.w / 260), fine = saturate(1.4 - i.q.w / 70); float2 w2 = abs(i.n.xz) + .05; w2 /= w2.x + w2.y; float3 c = i.q.xyz + i.c.g * 9; // flat to each side, so nothing stretches round the cone
-        float s = (N(float2(c.z * 95, c.y * 42)) * w2.x + N(float2(c.x * 95, c.y * 42)) * w2.y) * .6 + (N(float2(c.z * 260, c.y * 120)) * w2.x + N(float2(c.x * 260, c.y * 120)) * w2.y) * lerp(.2, .4, fine) + lerp(.1, 0, fine); if (near > 0 && s < (i.o - .66) * 1.75 * near) discard;
-        i.c *= lerp(1, .5 + s * 1.05, near); i.o *= lerp(1, .55 + s * .6, near); i.n += (float3(s, N(c.xz * 130 + 40), 1 - s) - .5) * 1.1 * near;
-    } g.a = float4(i.c, i.o); g.b = float4(.1, .11, .09, .3); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g; }
+G TreeP(V i, bool face : SV_IsFrontFace) {
+    G g; float2 p = i.u.xy; float kind = i.u.z, near = saturate(1.7 - i.u.w / 130); bool crisp = H(i.pos.xy + 11) < near; float sd = i.o.y; float3 n = i.n;
+    if (kind > .5 && kind < 1.5) {
+        float r = length(p), rag = N(p * 3.1 + sd * 40); if (r + (rag - .5) * .7 > .92) discard;
+        if (crisp) { // two layers of leaves at odd angles, so no grid shows through
+            bool hit = false; for (int k = 0; k < 2 && !hit; k++) { float2 q = (k ? float2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8) * 5.3 : float2(p.x * .94 + p.y * .34, p.y * .94 - p.x * .34) * 6.1) + sd * 17 + k * 7.3; q.x += .5 * fmod(abs(floor(q.y)), 2); float2 id = floor(q), f = q - id - .5; float h = H(id + 3 + k * 31), s, c; sincos(h * 6.283, s, c); f += (float2(H(id + 5), H(id + 19)) - .5) * .42; f = float2(f.x * c + f.y * s, f.y * c - f.x * s) / float2(.6, .34); if (dot(f, f) < 1) { hit = true; i.c *= (k ? .62 : .82) + .4 * h + .12 * (1 - abs(f.y)); n += (float3(h, frac(h * 7), frac(h * 13)) - .5) * .7; } }
+            if (!hit) discard; }
+        else if (N(p * 5 + sd * 29) < .3) discard;
+    } else if (kind > 1.5 && kind < 2.5) {
+        float w = abs(p.x), full = (1 - p.y * .8) * saturate(p.y * 7 + .25); if (w > full * (.7 + .3 * N(float2(p.y * 23, sd * 50)))) discard;
+        if (crisp) { float s = frac(p.y * 10 - w * 3.2 + sd); if (w > .07 && s > .64) discard; i.c *= .78 + .5 * s; n += float3(s - .4, .2, p.x) * .3; }
+    } else if (kind > 2.5 && kind < 3.5) {
+        float w = abs(p.x), full = sqrt(saturate(sin(3.1416 * (p.y * .88 + .1)))); if (w > full) discard;
+        if (crisp) { float s = frac(p.y * 24 - w * 2.6 + sd); if (w > .06 && s > .66 - .25 * w) discard; i.c *= .8 + .4 * s + (w < .06 ? .25 : 0); }
+    } else if (kind < .5) i.c *= .7 + .6 * N(float2(atan2(i.n.z, i.n.x) * 6, i.u.y * 9 + sd * 30));
+    g.a = float4(i.c, lerp(.45, 1, i.o.x)); g.b = float4(.07, .075, .06, kind < .5 ? .1 : .18); g.c = float4(normalize(n) * .5 + .5, 1); g.d = i.pos.z; return g;
+}
