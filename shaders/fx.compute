@@ -1,3 +1,4 @@
+#pragma kernel SmokePass
 #pragma kernel Volumes
 #pragma kernel Blend
 #include "common.hlsl"
@@ -19,7 +20,9 @@ void Exhaust(Plume p, float3 dir, float tMax, float jit, inout float3 L, inout f
         float ragged = lerp(1, .55 + n * .75, saturate(u * 4)); float rr = r / (R * ragged), body = exp(-rr * rr * 2.6) * pow(saturate(1 - u), 1.6) / (1 + pow(x * p.spread / p.radius, lerp(1.6, 2.5, saturate(p.spread * 3)))); // gas thins with the square of its width
         // Shock diamonds: bright knots where over- or under-expanded gas squeezes back to the axis.
         float cell = p.radius * 2.7, k = x / cell; float knot = p.diamonds * exp(-r * r / (p.radius * p.radius * .16)) * pow(saturate(cos(k * 2 * PI) * .5 + .5), 7) * exp(-k * .27) * step(.5, k);
-        float3 c = lerp(p.core, p.edge, saturate(rr * .75 + u * .9)); float e = p.power * (body * (.6 + .8 * n2) + knot * 4.2) / p.radius;
+        // The shock itself: thin cones running from the rim to each knot and back out again.
+        float rc = p.radius * (k < .5 ? 1 : 1 - abs(2 * frac(k) - 1)), cone = p.diamonds * exp(-pow((r - rc) / (p.radius * .13), 2)) * exp(-k * .34) * saturate(k * 4);
+        float3 c = lerp(p.core, p.edge, saturate(rr * .75 + u * .9)); float e = p.power * (body * (.6 + .8 * n2) + knot * 4.2 + cone * .8) / p.radius;
         float soot = p.soot * body * .5 / p.radius; float st = exp(-soot * dt); L += T * c * e * dt; T *= st;
     }
 }
@@ -35,27 +38,53 @@ void Plasma(float3 dir, float tMax, float jit, inout float3 L) {
         L += PlasmaColor(u * 1.6 + abs(r - shell) / w * .45) * e * _PlasmaB.w * .4 * dt / R;
     }
 }
-float PuffDensity(Puff f, float3 rel) {
+float3 _SmokeAt; // the camera, measured from a nearby spot fixed to the ground
+float PuffDensity(Puff f, float3 rel, float fine) {
     float d = length(rel) / f.radius; if (d >= 1) return 0; float3 q = rel / (f.radius * 2.6) + f.seed * float3(1, 1.7, 2.3) + float3(0, -f.age * .02, 0);
-    float n = _Base.SampleLevel(sampler_LinearRepeat, q * .55, 0).r * .55 + _Detail.SampleLevel(sampler_LinearRepeat, q * 1.6 + f.age * .01, 0).r * .3 + _Detail.SampleLevel(sampler_LinearRepeat, q * 5.1 - f.age * .03, 0).g * .15; float v = saturate((1 - d * d) * 1.75 + n * 2.3 - 1.95); return f.density * v * (.45 + v) * 1.1; // billows with real gaps, not an even fog
+    float n = _Base.SampleLevel(sampler_LinearRepeat, q * .55, 0).r * .55 + fine; float v = saturate((1 - d * d) * 1.75 + n * 2.3 - 1.95); return f.density * v * (.45 + v) * 1.1; // billows with real gaps, not an even fog
 }
 void Smoke(float3 dir, float tMax, float jit, inout float3 L, inout float T) {
-    int hit[48]; int n = 0; float a = 1e9, z = 0; for (int i = 0; i < _PuffCount && n < 48; i++) { float2 s = Sphere(_Puffs[i].pos, _Puffs[i].radius, dir); if (s.x < s.y && s.x < tMax && _Puffs[i].density > .002) { hit[n++] = i; a = min(a, s.x); z = max(z, s.y); } }
-    if (n == 0) return; z = min(z, tMax); const int N = 30; float dt = (z - a) / N; if (dt <= 0) return; float ph = lerp(.0796, PhaseHG(dot(dir, _SunDir), .55), .6), sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm) * _SunE, amb = max(_Sh[0].rgb + _Sh[2].rgb * _Up.y, 0);
+    uint3 hit = 0; float a = 1e9, z = 0; for (int i = 0; i < min(_PuffCount, 72); i++) { float2 s = Sphere(_Puffs[i].pos, _Puffs[i].radius, dir); if (s.x < s.y && s.x < tMax && _Puffs[i].density > .002) { hit[i / 32u] |= 1u << (i & 31); a = min(a, s.x); z = max(z, s.y); } }
+    if (z <= 0) return; z = min(z, tMax); const int N = 26; float dt = (z - a) / N; if (dt <= 0) return; float ph = lerp(.0796, PhaseHG(dot(dir, _SunDir), .55), .6), sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm) * _SunE, amb = max(_Sh[0].rgb + _Sh[2].rgb * _Up.y, 0);
     for (int s = 0; s < N && T > .01; s++) {
-        float3 p = dir * (a + dt * (s + jit)); float d = 0, od = 0, heat = 0; float3 grad = 0;
-        for (int j = 0; j < n; j++) { Puff f = _Puffs[hit[j]]; float3 rel = p - f.pos; float q = PuffDensity(f, rel); d += q; heat += q * f.heat; float3 o = rel + _SunDir * f.radius * .45; od += f.density * saturate(1.15 - length(o) / f.radius) * f.radius * .7; }
+        float3 p = dir * (a + dt * (s + jit)); float d = 0, od = 0, heat = 0;
+        // Fine billows come from one field shared by every puff, so a thick bank costs no more texture reads than a thin one.
+        float3 fq = mul((float3x3)_ToBody, p) + _SmokeAt; float fine = _Detail.SampleLevel(sampler_LinearRepeat, fq / 11.3 + _Clock * .011, 0).r * .3 + _Detail.SampleLevel(sampler_LinearRepeat, fq.zxy / 3.7 - _Clock * .035, 0).g * .15;
+        for (uint g = 0; g < 3; g++) for (uint m = hit[g]; m != 0; m &= m - 1) { Puff f = _Puffs[g * 32 + firstbitlow(m)]; float3 rel = p - f.pos; if (dot(rel, rel) > f.radius * f.radius * 2.6) continue; float q = PuffDensity(f, rel, fine); d += q; heat += q * f.heat; float3 o = rel + _SunDir * f.radius * .45; od += f.density * saturate(1.15 - length(o) / f.radius) * f.radius * .7; }
         d *= saturate((tMax - a - dt * (s + jit)) / 2.5) * saturate((a + dt * (s + jit)) / 3); /* no hard cut at walls or in the lens */ if (d <= 1e-5) continue; float3 S = sun * (ph * exp(-od) + .05 * exp(-od * .25)) + amb * .9 * exp(-od * .12);
         for (int k = 0; k < min(_PlumeCount, 6); k++) for (int m = 0; m < 2; m++) { float3 at, li = PlumeLamp(_Plumes[k], m, at); float3 v = at - p; S += li / (dot(v, v) + _Plumes[k].radius * _Plumes[k].radius * 4) * .16; }
         S += float3(1, .32, .07) * heat / d * 5; float st = exp(-d * dt); L += T * (1 - st) * S; T *= st;
     }
 }
+// Smoke is soft and by far the dearest thing here, so it is worked out on a coarser grid and laid back in by depth.
+[numthreads(8,8,1)] void SmokePass(uint3 id : SV_DispatchThreadID) {
+    uint2 n; _Out.GetDimensions(n.x, n.y); float2 uv = (id.xy + .5) / n; float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray), t = z <= 0 ? 1e6 : EyeDepth(z) * len, T = 1; float3 L = 0;
+    Smoke(ray / len, t, Ign(id.xy, _Frame), L, T); _Out[id.xy] = float4(L, T);
+}
+float4 SmokeBack(float2 uv, float z) {
+    uint2 n; _Shallow.GetDimensions(n.x, n.y); float2 p = uv * n - .5; int2 b = floor(p); float2 f = p - b; float e = EyeDepth(max(z, 0)); float4 s = 0; float ws = 0;
+    for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { int2 q = clamp(b + int2(x, y), 0, int2(n) - 1); float2 o = abs(float2(x, y) - f); float w = exp(-dot(o, o) * 1.1) * (abs(EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, (q + .5) / n, 0), 0)) - e) < e * .1 + .7 ? 1 : .001); s += _Shallow[q] * w; ws += w; }
+    return s / ws;
+}
 [numthreads(8,8,1)] void Volumes(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray), t = z <= 0 ? 1e6 : EyeDepth(z) * len, jit = Ign(id.xy, _Frame), T = 1; float3 dir = ray / len, L = 0;
-    Smoke(dir, t, jit, L, T); float3 e = 0; float te = 1; Plasma(dir, t, jit, e); for (int i = 0; i < _PlumeCount; i++) Exhaust(_Plumes[i], dir, t, jit, e, te); _Out[id.xy] = float4(L + e * lerp(T, 1, .15), T * te);
+    if (_PuffCount > 0) { float4 s = SmokeBack(uv, z); L = s.rgb; T = s.a; } float3 e = 0; float te = 1; Plasma(dir, t, jit, e); for (int i = 0; i < _PlumeCount; i++) Exhaust(_Plumes[i], dir, t, jit, e, te); _Out[id.xy] = float4(L + e * lerp(T, 1, .15), T * te);
+}
+// Hot gas bends the light behind it. Returns how far to look aside, in pixels, and how far away the gas is.
+float2 Haze(float2 uv, out float near) {
+    float3 ray = Ray(uv), dir = normalize(ray); float px = length(Ray(uv + float2(0, _Size.w)) - ray); float2 o = 0; near = 1e9;
+    for (int i = 0; i < min(_PlumeCount, 10); i++) {
+        Plume p = _Plumes[i]; if (p.haze <= .01) continue; float b = dot(dir, p.dir), den = max(1 - b * b, .02), reach = p.length * 1.7, s = clamp((b * dot(p.pos, dir) - dot(p.pos, p.dir)) / den, 0, reach);
+        float3 a = p.pos + p.dir * s; float t = dot(a, dir); if (t <= .3) continue; float r = length(a - dir * t), R = p.radius * 1.7 + s * (p.spread + .06), g = exp(-r * r / (R * R)) * (1 - s / reach) * p.haze; if (g < .01) continue;
+        float3 q = (dir * t - p.dir * _Clock * (40 + 20 * p.power)) / (p.radius * 7) + p.seed; float2 n = _Detail.SampleLevel(sampler_LinearRepeat, q, 0).rg + _Detail.SampleLevel(sampler_LinearRepeat, q * 2.3 + .4, 0).gr * .5 - .75;
+        o += n * g * p.radius * .32 / (t * px); near = min(near, t);
+    }
+    return clamp(o, -14, 14);
 }
 [numthreads(8,8,1)] void Blend(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size), p = uv * _Low.xy - .5; float e = EyeDepth(max(_DepthTex[id.xy], 0)); int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0;
     for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { int2 q = clamp(b + int2(x, y), 0, int2(_Low.xy) - 1); float2 o = abs(float2(x, y) - f); float w = exp(-dot(o, o) * 1.1) * (abs(EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0), 0)) - e) < e * .08 + .5 ? 1 : .001); s += _Vol[q] * w; ws += w; }
-    s /= ws; _Out[id.xy] = float4(ToGam(ToLin(_Color[id.xy].rgb) * s.a + s.rgb), 1);
+    s /= ws; float3 back = _Color[id.xy].rgb; float gas; float2 o = Haze(uv, gas);
+    if (dot(o, o) > .02) { float2 v = clamp(uv + o * _Size.zw, _Size.zw, 1 - _Size.zw); float z = _DepthTex.SampleLevel(sampler_PointClamp, v, 0); if (z <= 0 || EyeDepth(z) > gas) back = _Color.SampleLevel(sampler_LinearClamp, v, 0).rgb; } // never smear the ship into the gas behind it
+    _Out[id.xy] = float4(ToGam(ToLin(back) * s.a + s.rgb), 1);
 }

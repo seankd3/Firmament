@@ -110,7 +110,7 @@ namespace Firmament
                         Vector4 Tile(double n) => new Vector4((float)(camBody.x / n - Math.Floor(camBody.x / n)), (float)(camBody.y / n - Math.Floor(camBody.y / n)), (float)(camBody.z / n - Math.Floor(camBody.z / n)), 0);
             light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail && !Loader.Instance.GroundTaken ? 1 : 0);
             bool flight = HighLogic.LoadedScene == GameScenes.FLIGHT; if (flight && O.Exhaust) fire.Update(b, centre, rot, transform.position, (Vector3)up); else fire.Off();
-            foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600);
+            foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600); fx.SetVector("_SmokeAt", fire.SmokeAt);
             // Cells must keep their identity as the camera moves, so the origin wraps far outside the range of the grass.
             const double wrap = 5570.56;
             // Remembered trees are stored relative to the wrapped origin and planet; when either changes they must be found again.
@@ -243,7 +243,7 @@ namespace Firmament
 
         static readonly RenderTargetIdentifier SceneDepth = BuiltinRenderTextureType.ResolvedDepth, Target = BuiltinRenderTextureType.CameraTarget;
         static int Id(string s) => Shader.PropertyToID(s);
-        static readonly int Src = Id("_FirmSrc"), Dst = Id("_FirmDst"), Cl = Id("_FirmCloud"), Cd = Id("_FirmCloudDist"), Cr = Id("_FirmCloudRes"), Fire = Id("_FirmVol"), Class2 = Id("_FirmClassGround");
+        static readonly int Src = Id("_FirmSrc"), Dst = Id("_FirmDst"), Cl = Id("_FirmCloud"), Cd = Id("_FirmCloudDist"), Cr = Id("_FirmCloudRes"), Fire = Id("_FirmVol"), FireSmoke = Id("_FirmSmoke"), Class2 = Id("_FirmClassGround");
         static int Groups(int n) => (n + 7) / 8;
 
         void Temp(CommandBuffer c, int id, int w, int h, RenderTextureFormat f = RenderTextureFormat.ARGBHalf) =>
@@ -358,8 +358,9 @@ namespace Firmament
             c.SetComputeTextureParam(comp, q, "_Color", Src); c.SetComputeTextureParam(comp, q, "_Cloud", Cr); c.SetComputeTextureParam(comp, q, "_DepthTex", depth); c.SetComputeTextureParam(comp, q, "_Out", Dst);
             c.DispatchCompute(comp, q, Groups(w), Groups(h), 1);
             if (fire.PlumeCount + fire.PuffCount == 0 && fire.PlasmaB.w <= 0) { c.Blit(Dst, Target); return; }
-            Temp(c, Fire, lw, lh); q = fx.FindKernel("Volumes"); Luts(c, fx, q); c.SetComputeTextureParam(fx, q, "_Base", baseNoise); c.SetComputeTextureParam(fx, q, "_Detail", detail); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeBufferParam(fx, q, "_Plumes", fire.Plumes); c.SetComputeBufferParam(fx, q, "_Puffs", fire.Puffs); c.SetComputeBufferParam(fx, q, "_Sh", sh); c.SetComputeTextureParam(fx, q, "_Out", Fire); c.DispatchCompute(fx, q, Groups(lw), Groups(lh), 1);
-            q = fx.FindKernel("Blend"); c.SetComputeTextureParam(fx, q, "_Color", Dst); c.SetComputeTextureParam(fx, q, "_Vol", Fire); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeTextureParam(fx, q, "_Out", Src); c.DispatchCompute(fx, q, Groups(w), Groups(h), 1); c.Blit(Src, Target);
+            int sw = (lw + 1) / 2, sh2 = (lh + 1) / 2; Temp(c, FireSmoke, sw, sh2); q = fx.FindKernel("SmokePass"); Luts(c, fx, q); c.SetComputeTextureParam(fx, q, "_Base", baseNoise); c.SetComputeTextureParam(fx, q, "_Detail", detail); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeBufferParam(fx, q, "_Plumes", fire.Plumes); c.SetComputeBufferParam(fx, q, "_Puffs", fire.Puffs); c.SetComputeBufferParam(fx, q, "_Sh", sh); c.SetComputeTextureParam(fx, q, "_Out", FireSmoke); c.DispatchCompute(fx, q, Groups(sw), Groups(sh2), 1);
+            Temp(c, Fire, lw, lh); q = fx.FindKernel("Volumes"); Luts(c, fx, q); c.SetComputeTextureParam(fx, q, "_Shallow", FireSmoke); c.SetComputeTextureParam(fx, q, "_Base", baseNoise); c.SetComputeTextureParam(fx, q, "_Detail", detail); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeBufferParam(fx, q, "_Plumes", fire.Plumes); c.SetComputeBufferParam(fx, q, "_Puffs", fire.Puffs); c.SetComputeBufferParam(fx, q, "_Sh", sh); c.SetComputeTextureParam(fx, q, "_Out", Fire); c.DispatchCompute(fx, q, Groups(lw), Groups(lh), 1);
+            q = fx.FindKernel("Blend"); c.SetComputeTextureParam(fx, q, "_Detail", detail); c.SetComputeBufferParam(fx, q, "_Plumes", fire.Plumes); c.SetComputeTextureParam(fx, q, "_Color", Dst); c.SetComputeTextureParam(fx, q, "_Vol", Fire); c.SetComputeTextureParam(fx, q, "_DepthTex", depth); c.SetComputeTextureParam(fx, q, "_Out", Src); c.DispatchCompute(fx, q, Groups(w), Groups(h), 1); c.Blit(Src, Target);
         }
 
         void OnDestroy()

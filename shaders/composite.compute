@@ -42,7 +42,7 @@ float3 FarAir(float3 c, float3 dir) {
     float3 L, T;
     if (_LowAir > 0 && sky && !ground) { L = _SkyL.SampleLevel(sampler_LinearClamp, uv, 0).rgb; T = _SkyT.SampleLevel(sampler_LinearClamp, uv, 0).rgb; }
     else if (_LowAir > 0 && t < _AirFar) { float w = sqrt(t / _AirFar), k = w * 32, near = saturate(k); float3 c3 = float3(uv, max(k - .5, .5) / 32); L = _AirL.SampleLevel(sampler_LinearClamp, c3, 0).rgb * near * near; T = lerp(1, _AirT.SampleLevel(sampler_LinearClamp, c3, 0).rgb, near * near); }
-    else Scatter(dir, 0, t, sky ? 24 : 14, Ign(id.xy, _Frame), L, T);
+    else Scatter(dir, 0, t, sky ? 15 : 9, Ign(id.xy, _Frame), L, T);
     if (sky && !ground) {
         // The sun: limb-darkened disc, dimmed and reddened by the air in front of it.
         float cs = dot(dir, _SunDir), r = acos(clamp(cs, -1, 1)) / _SunAng; if (r < 1) c += _SunE * 260 * pow(1 - r * r, .35) * _SunVis;

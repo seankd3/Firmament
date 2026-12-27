@@ -7,7 +7,7 @@ namespace Firmament
     /// <summary>Turns firing engines into light-emitting volumes, and their blast into drifting smoke.</summary>
     public class Exhaust
     {
-        public struct Plume { public Vector3 Pos; public float Radius; public Vector3 Dir; public float Power; public Vector3 Core; public float Length; public Vector3 Edge; public float Spread, Diamonds, Soot, Seed, Pad; }
+        public struct Plume { public Vector3 Pos; public float Radius; public Vector3 Dir; public float Power; public Vector3 Core; public float Length; public Vector3 Edge; public float Spread, Diamonds, Soot, Seed, Haze; }
         public struct Puff { public Vector3 Pos; public float Radius, Density, Heat, Seed, Age; }
         class Smoke { public Vector3d Body; public Vector3 Vel; public float Age, Life, Size, Grow, Thick, Heat, Seed; }
 
@@ -18,7 +18,7 @@ namespace Firmament
         readonly List<Smoke> smoke = new List<Smoke>(); readonly Dictionary<Renderer, bool> hidden = new Dictionary<Renderer, bool>();
         readonly System.Random rnd = new System.Random(7); float nextScan, spawnDue, trailDue;
         CelestialBody body; float padScan;
-        public Vector4 PlasmaA, PlasmaB, PlasmaC;
+        public Vector4 PlasmaA, PlasmaB, PlasmaC; public Vector3 SmokeAt; Vector3d anchor;
 
         // Stock already works out how hard the air is hitting; only its picture is replaced.
         void Entry(Vector3 cam)
@@ -65,7 +65,7 @@ namespace Firmament
                     {
                         var t = e.thrustTransforms[i]; float spread = .018f + .42f * Mathf.Exp(-atm * 9), len = radius * k.Length * Mathf.Lerp(24, 62, Mathf.Exp(-atm * 6)) * (.45f + .55f * level);
                         var look = k; Design(part, t.forward, radius, ref look, ref len, ref spread);
-                        plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level) * Mathf.Lerp(.3f, 1, Mathf.Clamp01(atm * 5)) /* with no air to burn in, exhaust barely glows */, Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i };
+                        plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level) * Mathf.Lerp(.3f, 1, Mathf.Clamp01(atm * 5)) /* with no air to burn in, exhaust barely glows */, Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i, Haze = Mathf.Clamp01(atm * 1.4f) * (.4f + .6f * level) };
                         if (atm < .02f) continue;
                         if (blast && Physics.Raycast(t.position, t.forward, out var hit, 24 + radius * 60, 1 << 15, QueryTriggerInteraction.Ignore))
                         {
@@ -122,7 +122,7 @@ namespace Firmament
         // Smoke lives in the planet's frame, so launches, floating origin shifts and warp never drag it along.
         void Advance(Vector3d centre, QuaternionD rot, Vector3 cam, Vector3 up, float dt)
         {
-            PuffCount = 0; Vector3d camBody = QuaternionD.Inverse(rot) * ((Vector3d)cam - centre); Vector3 lift = QuaternionD.Inverse(rot) * up;
+            PuffCount = 0; Vector3d camBody = QuaternionD.Inverse(rot) * ((Vector3d)cam - centre); if ((camBody - anchor).sqrMagnitude > 4e6) anchor = camBody; SmokeAt = camBody - anchor; Vector3 lift = QuaternionD.Inverse(rot) * up;
             for (int i = smoke.Count - 1; i >= 0; i--) { var s = smoke[i]; s.Age += dt * TimeWarp.CurrentRate; if (s.Age > s.Life) { smoke.RemoveAt(i); continue; } s.Vel *= Mathf.Exp(-dt * .75f); s.Vel += lift * (dt * .55f); s.Body += (Vector3d)(s.Vel * dt); }
             foreach (var s in smoke)
             {
