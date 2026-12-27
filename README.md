@@ -56,6 +56,8 @@ Standing down on Parallax ground.
 Running beside other visual mods.
 
 ## Known faults
+Once, with the camera about ankle height on Kerbin, the near ground showed as dark water (as if seen from below). It did
+not return at the same spot with the camera measured 0.35 m above ground. An early 0.3 shot looked similar. Unexplained.
 Bands on Bop's ground are also there with Firmament off, at the same spot; Pol's look the same but were not compared.
 All 13 worlds besides Kerbin, the Mun and Jool were visited at the surface in 0.3.7 without errors (`docs/worlds.png`).
 Four errors from KSP's own terrain code while teleporting between worlds in tests; cause not established.
