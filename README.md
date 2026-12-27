@@ -1,8 +1,8 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.0.
-Install: unzip into the game folder. Settings: Ctrl+Alt+F. Do not combine with Scatterer, EVE, TUFX, Parallax or Firefly yet.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.1.
+Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
 Sky, haze, 3D clouds with ground shadows, sea, planets from orbit (Kerbin, Eve, Jool), the Mun's surface, sun and sky
@@ -11,24 +11,22 @@ metal and glass, cockpit, hangar and Space Center views, settings window, automa
 
 DLSS at half resolution on a 4K screen (Retooled's own setting), sharper than native 4K without it.
 
-## Cost: not established
-An earlier note claimed 9 to 10 ms per frame at 1080p. That came from `scripts/gpucost.sh`, which repeats stages and
-misses part of the cost. Whole-frame timing gave 41 ms with Firmament and 18 ms without at 1080p, and 79 against 33 at
-4K (`scripts/frame.sh`, best of 70 frames), but another program was using most of the card and repeats varied by half
-or more. Treat it as "costs more than 10 ms, amount unknown". Measure again on an idle card with `scripts/where.sh` and
-`scripts/frame.sh`. `instances/rival` holds Scatterer, EVE volumetric clouds, Parallax, TUFX and Waterfall for a comparison
-that has not been run.
+## Cost
+Version 0.3.1 adds 5 to 12 ms to the median frame at 1920x1080 on the launch pad, quality 0.75, RTX 2060 Super:
+67 to 74 ms without and 74 to 85 ms with, three runs of 200 frames each way, alternating within one run
+(`scripts/snippets/toggle.csx`). The machine was busy, so absolute times are far above what an idle one gives.
+4K was not measured this way. Earlier figures in the history (9 to 10, then about 20) are superseded.
 
-After the 0.2.0 clean-up, alternating runs under the same load gave 44 to 46 ms with and 23 to 27 ms without at 1080p.
-
-The comparison must wait for a free card for a second reason: the rival stack needs several GB of video memory, and
-starting it beside a running compute job could make that job fail.
+## Comparison with other mods: not done
+- Scatterer 0.0878 on Retooled makes the NVIDIA driver fault (Xid 13) even with Firmament off.
+- The installed premium clouds with that Scatterer draw a solid magenta screen on both Retooled and KSP 1.12.5.
+- A clean free stack from CKAN on KSP 1.12.5 (`instances/classic`) crashed while loading; cause unknown.
 
 ## Written, not checked
-Sky colour for planet packs, hiding Waterfall plumes.
+Scatterer atmosphere settings for planet packs, standing down on Parallax ground, hiding Waterfall plumes.
 
 ## Not started
-EVE and Scatterer configs, Waterfall templates, running beside other visual mods.
+EVE configs, Waterfall templates, running beside other visual mods.
 
 ## Known faults
 Four errors from KSP's own terrain code while teleporting between worlds in tests; cause not established.
