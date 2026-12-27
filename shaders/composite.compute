@@ -1,3 +1,5 @@
+#pragma kernel AirVolume
+#pragma kernel AirSky
 #pragma kernel Compose
 #pragma kernel ExposureKernel
 #pragma kernel BloomDown
@@ -16,12 +18,21 @@ float4 CloudAt(float2 uv, float z) {
         float w = w2.x * w2.y * (abs(EyeDepth(max(dz, 0)) - e) < e * .1 + 1 ? 1 : .002) + 1e-6; s += _Cloud[q] * w; ws += w; }
     return s / ws;
 }
+RWTexture3D<float4> _AirLOut, _AirTOut; RWTexture2D<float4> _SkyLOut, _SkyTOut; Texture3D<float4> _AirL, _AirT; Texture2D<float4> _SkyL, _SkyT; float _AirFar, _LowAir;
+[numthreads(8,8,1)] void AirVolume(uint3 id : SV_DispatchThreadID) {
+    float3 ray = normalize(Ray((id.xy + .5) / float2(48, 32))), L = 0, T = 1, l, t; float a = 0; // one march per column, stored at every slice
+    for (int k = 0; k < 32; k++) { float f = (k + 1) / 32.0, b = f * f * _AirFar; Scatter(ray, a, b, 2, .5, l, t); L += T * l; T *= t; _AirLOut[uint3(id.xy, k)] = float4(L, 1); _AirTOut[uint3(id.xy, k)] = float4(T, 1); a = b; }
+}
+[numthreads(8,8,1)] void AirSky(uint3 id : SV_DispatchThreadID) { float3 L, T; Scatter(normalize(Ray((id.xy + .5) / float2(320, 180))), 0, 1e9, 28, .5, L, T); _SkyLOut[id.xy] = float4(L, 1); _SkyTOut[id.xy] = float4(T, 1); }
 [numthreads(8,8,1)] void Compose(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = ToLin(_Color[id.xy].rgb), ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
     float mu = dot(dir, _Up); bool sky = z <= 0; float t = sky ? 1e9 : EyeDepth(z) * len;
     float2 g = HitSphere(_CamH, mu, 0); bool ground = g.x < g.y && g.x > 0; if (ground && (sky || _Ocean > 0)) t = min(t, g.x);
     if (sky && !ground) c = pow(c, 1.25) * .55; // keep the galaxy a backdrop
-    float3 L, T; Scatter(dir, 0, t, sky ? 24 : 14, Ign(id.xy, _Frame), L, T);
+    float3 L, T;
+    if (_LowAir > 0 && sky && !ground) { L = _SkyL.SampleLevel(sampler_LinearClamp, uv, 0).rgb; T = _SkyT.SampleLevel(sampler_LinearClamp, uv, 0).rgb; }
+    else if (_LowAir > 0 && t < _AirFar) { float w = sqrt(t / _AirFar), k = w * 32, near = saturate(k); float3 c3 = float3(uv, max(k - .5, .5) / 32); L = _AirL.SampleLevel(sampler_LinearClamp, c3, 0).rgb * near * near; T = lerp(1, _AirT.SampleLevel(sampler_LinearClamp, c3, 0).rgb, near * near); }
+    else Scatter(dir, 0, t, sky ? 24 : 14, Ign(id.xy, _Frame), L, T);
     if (sky && !ground) {
         // The sun: limb-darkened disc, dimmed and reddened by the air in front of it.
         float cs = dot(dir, _SunDir), r = acos(clamp(cs, -1, 1)) / _SunAng; if (r < 1) c += _SunE * 260 * pow(1 - r * r, .35) * _SunVis;

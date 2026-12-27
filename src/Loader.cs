@@ -17,6 +17,7 @@ namespace Firmament
         public Material Mask { get; private set; }
         public Material Grass { get; private set; }
         public Material Stone { get; private set; }
+        public Material Tree { get; private set; }
         AssetBundle bundle, raster;
 
         /// <summary>Starts the renderer; development reloads call this on a freshly loaded assembly.</summary>
@@ -38,6 +39,7 @@ namespace Firmament
             raster = AssetBundle.LoadFromFile(KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament-raster.bundle");
             var blade = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Grass"); if (blade != null && blade.isSupported) Grass = new Material(blade); else Debug.LogWarning("[Firmament] Grass shader unavailable");
             var stone = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Stone"); if (stone != null && stone.isSupported) Stone = new Material(stone); else Debug.LogWarning("[Firmament] Stone shader unavailable");
+            var tree = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Tree"); if (tree != null && tree.isSupported) Tree = new Material(tree); else Debug.LogWarning("[Firmament] Tree shader unavailable");
             gameObject.AddComponent<OptionsWindow>();
             var mask = raster?.LoadAllAssets<Shader>().FirstOrDefault(s => s.name == "Firmament/Mask");
             if (mask != null && mask.isSupported) Mask = new Material(mask); else Debug.LogWarning("[Firmament] Surface mask unavailable; parts and ground share one material response");
@@ -60,7 +62,7 @@ namespace Firmament
         void OnDestroy()
         {
             ImagePass.Assign(null); foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
-            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass); if (Stone != null) Destroy(Stone);
+            if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass); if (Stone != null) Destroy(Stone); if (Tree != null) Destroy(Tree);
             if (Instance == this) Instance = null;
         }
     }

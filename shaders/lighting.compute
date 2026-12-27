@@ -1,6 +1,7 @@
 // Physically based sun, sky and bounced light, computed from the G-buffer in linear space.
 #pragma kernel Env
 #pragma kernel EnvSh
+#pragma kernel Shade
 #pragma kernel Direct
 #pragma kernel Gi
 #pragma kernel GiFilter
@@ -10,7 +11,7 @@
 #include "fx.hlsl"
 float4 _DetOrg[3]; float _DetailOn; // camera position inside each ground-detail tile, wrapped in double
 Texture2D<float4> _G0, _G1, _G2, _Color, _DirectTex, _GiTex, _GiHist, _EnvTex; Texture2D<float> _DepthTex, _Shadow, _ClassTex;
-RWTexture2D<float4> _Out; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
+RWTexture2D<float4> _Out; RWTexture2D<float4> _S0Out, _S1Out, _S2Out; RWTexture2D<float> _ShadeOut; Texture2D<float4> _S0, _S1, _S2; Texture2D<float> _ShadeTex; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
 float4x4 _Reproj, _ViewRot; float2 _Proj; float4 _LightP; // GI strength, AO power, history, minimum ambient
 #define ENV 128
 
@@ -90,15 +91,23 @@ float CloudShadow(float3 p, float h, float smu) {
 // Fine shadows where parts touch, traced through the depth buffer beneath the shadow map's resolution.
 float Contact(float3 p, float3 n, float z, float jit) {
     float len = min(z * .035, 6), s = 1; float3 v0 = mul((float3x3)_ViewRot, p + n * z * .0012), vd = mul((float3x3)_ViewRot, _SunDir) * len;
-    for (int i = 0; i < 12; i++) { float3 q = v0 + vd * ((i + jit) / 12); if (q.z < .1) break; float2 uv = q.xy * _Proj / q.z * .5 + .5; if (any(uv < 0) || any(uv > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (d <= 0) continue; float dz = q.z - EyeDepth(d); if (dz > z * .0012 && dz < len * .35) { s = saturate(i / 12.0 - .2); break; } }
+    for (int i = 0; i < 8; i++) { float3 q = v0 + vd * ((i + jit) / 8); if (q.z < .1) break; float2 uv = q.xy * _Proj / q.z * .5 + .5; if (any(uv < 0) || any(uv > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (d <= 0) continue; float dz = q.z - EyeDepth(d); if (dz > z * .0012 && dz < len * .35) { s = saturate(i / 8.0 - .2); break; } }
     return s;
 }
+// Cloud shadows are kilometres soft, so a quarter of the resolution each way loses nothing.
+[numthreads(8,8,1)] void Shade(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray), t = z <= 0 ? 2e4 : EyeDepth(z) * len; float3 d = ray / len;
+    float h = HeightAt(_CamH, dot(d, _Up), t), smu = ((_R + _CamH) * dot(_SunDir, _Up) + t * dot(d, _SunDir)) / (_R + h); _ShadeOut[id.xy] = CloudShadow(d * t, h, smu);
+}
+// The material is worked out once here and handed on, packed, to the final gather.
+void Keep(uint2 px, Surf s) { _S0Out[px] = float4(sqrt(saturate(s.alb)), s.rough); _S1Out[px] = float4(s.n * .5 + .5, 1); _S2Out[px] = float4(sqrt(saturate(s.f0)), s.occ); }
+Surf Kept(uint2 px, float2 uv, float z) { Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z; float4 a = _S0[px], c = _S2[px]; s.alb = a.rgb * a.rgb; s.rough = a.a; s.n = normalize(_S1[px].xyz * 2 - 1); s.f0 = c.rgb * c.rgb; s.occ = c.a; return s; }
 [numthreads(8,8,1)] void Direct(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 e = ToLin(_Color[id.xy].rgb);
     if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(e, 1); return; } // sky, or depth-only cutouts with no surface
-    Surf s = Load(id.xy, uv, z); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
+    Surf s = Load(id.xy, uv, z); Keep(id.xy, s); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
-    if (nl > 0 && sh > 0) { sh *= CloudShadow(s.p, h, smu); if (s.z < 600 && _ClassTex[id.xy] < .9) sh *= Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)); }
+    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < 600 && _ClassTex[id.xy] < .9) sh *= Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)); }
     // Dust on airless worlds throws light back toward the sun, so a full Mun looks flat and bright to its edge.
     if (_HasBody <= 0 && abs(_ClassTex[id.xy] - .5) < .1) { float mu0 = saturate(dot(s.n, _SunDir)), mu = saturate(dot(s.n, s.v)) + .02, g = dot(s.v, _SunDir); f = s.alb / PI * (2 / (mu0 + mu + .05) * .5 * (1 + .9 / (1 + tan(acos(clamp(g, -.999, 1)) * .5) / .06))); f = min(f, s.alb); }
     float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;
@@ -138,7 +147,7 @@ float4 GiAt(float2 uv, float z, float3 n) {
 }
 [numthreads(8,8,1)] void Combine(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(ToGam(c), 1); return; }
-    Surf s = Load(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
+    Surf s = Kept(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
     float3 multi = max(ao, ((ao * (2.0404 * s.alb - .3324) - 4.7951 * s.alb + .6417) * ao + 2.7552 * s.alb + .6903) * ao); // bounces brighten pale crevices
     c += s.alb * (ShIrr(s.n) * multi + g.rgb * _LightP.x);
     float3 r = reflect(-s.v, s.n); r = normalize(lerp(r, s.n, s.rough * s.rough * .6)); float lod = s.rough * (1.7 - .7 * s.rough) * 6; float3 env = _EnvTex.SampleLevel(sampler_LinearClamp, OctEnc(r), lod).rgb;
