@@ -8,16 +8,16 @@ Physical sky and haze, 3D clouds with ground shadows, a sea with depth, planet s
 sun and sky light with bounced light and contact shadows, bloom, automatic exposure, film colour, raymarched engine
 exhaust that lights its surroundings, launch smoke, ground relief, early grass (still specked with dark blades).
 
-## Written, not yet seen in game
-Reentry plasma, the settings window (Ctrl+Alt+F), automatic quality, the latest grass colour.
+## Written and compiling, never run in game
+Reentry plasma, the settings window (Ctrl+Alt+F), automatic quality, the latest grass colour, cockpit and hangar image
+pass, part metal/paint/glass, stones, airless ground, hiding Waterfall plumes.
 
 ## Not started
-Rocks and trees, cockpit and editor views, better part materials, other planets checked, DLSS checked, reading
-Waterfall, EVE and Scatterer configs, tests with other mods. GPU cost is unmeasured: `scripts/gpucost.sh` gave nonsense
-on a loaded machine and needs a quiet one.
+Trees, reading EVE and Scatterer configs, drawing Waterfall templates, other planets checked, DLSS checked, tests with
+other mods. GPU cost is unmeasured: `scripts/gpucost.sh` gave nonsense on a loaded machine and needs a quiet one.
 
 ## Develop
 - `tools/build_shaders.py` compiles HLSL and writes Unity bundles without the Unity editor.
-- `scripts/up.sh` boots a separate test copy on a hidden display; `scripts/reload.sh` swaps new code into it live.
+- `scripts/up.sh` waits for 14 GB of free memory, then boots a separate test copy on a hidden display; `scripts/reload.sh` swaps new code into it live.
 - `scripts/view.sh <name> <hour> pad 0 0` saves a shot to `run/shots`.
 - `docs/research/` holds findings from about 230 KSP graphics repositories, with licences.
