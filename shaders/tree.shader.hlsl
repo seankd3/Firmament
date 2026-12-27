@@ -9,10 +9,11 @@ V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     Blade b = _Blades[i]; uint t = v / 3, k = v % 3; float3 a = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), d = cross(b.up, a), q, n; V r; float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012;
     if (t < 144) {
         uint tier = t / 16, s = t % 16; float f = tier / 9.0, top = lerp(.36, 1.02, f), low = lerp(.1, .86, f), rad = lerp(.25, .04, f) * (.85 + .3 * frac(b.width * 7 + tier * .37)), an = (s + (k == 2 ? 1 : 0)) * .3927 + tier * 1.3 + b.turn; uint edge = (s + (k == 2 ? 1 : 0)) & 1;
+        bool broad = frac(b.width * 13.7) > .5; if (broad) { float e = f * 2 - .9; rad = sqrt(saturate(1 - e * e)) * .33 * (.88 + .24 * frac(b.width * 5 + tier * .61)); low = .3 + f * .62; top = low + .2 + .1 * (1 - f); } // round-crowned, made of the same skirts
         float sn, cs; sincos(an, sn, cs); if (k == 0) { q = float3(0, top, 0); n = float3(cs, 1, sn); r.o = .55; } else { float w = rad * (edge ? .68 : 1); q = float3(cs * w, low - (edge ? 0 : .035), sn * w); n = float3(cs, .45, sn); r.o = edge ? .6 : 1; }
-        r.c = b.tint * lerp(.62, 1.15, r.o) * lerp(.8, 1.15, f);
+        r.c = b.tint * lerp(.62, 1.15, r.o) * lerp(.8, 1.15, f) * (broad ? float3(1.35, 1.25, .8) : 1);
     } else {
-        uint s = (t - 144) / 2, h = (t - 144) & 1; float an = (s + (h ? (k == 0 ? 0 : 1) : (k == 1 ? 1 : 0))) * 1.0472, y = h ? (k == 1 ? 0 : 1) : (k == 2 ? 1 : 0); if (h && k == 0) y = 1; float sn, cs; sincos(an, sn, cs); q = float3(cs * lerp(.026, .012, y), y * .4, sn * lerp(.026, .012, y)); n = float3(cs, 0, sn); r.c = float3(.2, .15, .11); r.o = .6;
+        uint s = (t - 144) / 2, h = (t - 144) & 1; float an = (s + (h ? (k == 0 ? 0 : 1) : (k == 1 ? 1 : 0))) * 1.0472, y = h ? (k == 1 ? 0 : 1) : (k == 2 ? 1 : 0); if (h && k == 0) y = 1; float sn, cs; sincos(an, sn, cs); q = float3(cs * lerp(.026, .012, y), y * .4, sn * lerp(.026, .012, y)); n = float3(cs, 0, sn); r.c = float3(.13, .105, .085); r.o = .6;
     }
     float3 w = b.root + (a * q.x + b.up * q.y + d * q.z) * b.height + _GrassWind.xyz * sway * q.y * q.y * b.height * 2; r.pos = mul(_GrassVP, float4(w, 1)); r.n = normalize(a * n.x + b.up * n.y + d * n.z); r.q = float4(q, t < 144 ? length(w) : -1); return r;
 }

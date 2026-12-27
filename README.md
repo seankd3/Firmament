@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.6.1.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.7.0.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -76,6 +76,8 @@ at the median). Raw: `docs/race-0.6.1.txt`.
 **All nine rounds measured this way (0.5.6, 0.5.8, 0.6.1), ours / rivals:** pad 90.2 / 71.5, engines lit 81.8 / 69.1, orbit
 74.2 / 56.6. Ours took seven rounds of nine in each.
 4K, Parallax and the paid volumetric clouds have not been raced.
+Parallax has been compared by picture only (`docs/versus-parallax-0.7.0.jpg`, 0.7.0): it filled the card's free memory, so its speed here
+would be unfair to it. Judged by eye: ours ahead on Minmus, close on Duna and the Mun, Parallax clearly ahead on Kerbin's plants.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
 `useOceanShaders = False` it runs. KSPCommunityFixes waits for a first-run answer, which looks like a hang when unattended.
