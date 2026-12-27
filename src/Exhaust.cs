@@ -64,7 +64,7 @@ namespace Firmament
                     for (int i = 0; i < e.thrustTransforms.Count && PlumeCount < MaxPlumes; i++)
                     {
                         var t = e.thrustTransforms[i]; float spread = .018f + .42f * Mathf.Exp(-atm * 9), len = radius * k.Length * Mathf.Lerp(24, 62, Mathf.Exp(-atm * 6)) * (.45f + .55f * level);
-                        var look = k; Design(part, t.forward, radius, ref look, ref len);
+                        var look = k; Design(part, t.forward, radius, ref look, ref len, ref spread);
                         plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level) * Mathf.Lerp(.3f, 1, Mathf.Clamp01(atm * 5)) /* with no air to burn in, exhaust barely glows */, Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i };
                         if (atm < .02f) continue;
                         if (blast && Physics.Raycast(t.position, t.forward, out var hit, 24 + radius * 60, 1 << 15, QueryTriggerInteraction.Ignore))
@@ -84,24 +84,28 @@ namespace Firmament
             Advance(centre, rot, cam, up, dt); Plumes.SetData(plumes, 0, 0, PlumeCount); Puffs.SetData(puffs, 0, 0, PuffCount);
         }
 
-        static readonly int StartTint = Shader.PropertyToID("_StartTint"), EndTint = Shader.PropertyToID("_EndTint"), Bright = Shader.PropertyToID("_Brightness");
+        static readonly int StartTint = Shader.PropertyToID("_StartTint"), EndTint = Shader.PropertyToID("_EndTint"), Bright = Shader.PropertyToID("_Brightness"), Lin1 = Shader.PropertyToID("_ExpandLinear"), Lin2 = Shader.PropertyToID("_ExpandSquare"), Lin0 = Shader.PropertyToID("_ExpandBounded");
         readonly Dictionary<uint, List<Renderer>> designs = new Dictionary<uint, List<Renderer>>();
 
         // Waterfall works out colour, brightness and size for every layer each frame and leaves them on ordinary materials. We
         // read the result, so any pack's design steers our flame without its files being parsed or its shaders drawn.
-        bool Design(Part part, Vector3 dir, float radius, ref Look k, ref float length)
+        bool Design(Part part, Vector3 dir, float radius, ref Look k, ref float length, ref float spread)
         {
             if (!designs.TryGetValue(part.flightID, out var layers) || layers.Count == 0) return false;
-            Vector3 a = Vector3.zero, b = Vector3.zero; float sum = 0, far = 0;
+            Vector3 a = Vector3.zero, b = Vector3.zero; float sumA = 0, sumB = 0, far = 0, wide = 0, wideW = 0;
             foreach (var r in layers)
             {
                 if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue; var m = r.sharedMaterial; if (m == null || !m.HasProperty(Bright) || !m.HasProperty(StartTint)) continue;
-                float w = m.GetFloat(Bright); if (w < .005f) continue; Color s = m.GetColor(StartTint), e = m.HasProperty(EndTint) ? m.GetColor(EndTint) : s; w *= Mathf.Max(s.maxColorComponent, .01f);
-                a += Lin(s) * w; b += Lin(e) * w; sum += w; var x = r.bounds.extents; far = Mathf.Max(far, 2 * (Mathf.Abs(x.x * dir.x) + Mathf.Abs(x.y * dir.y) + Mathf.Abs(x.z * dir.z)));
+                float w = m.GetFloat(Bright); if (w < .005f) continue; Color s = m.GetColor(StartTint), e = m.HasProperty(EndTint) ? m.GetColor(EndTint) : s; var x = r.bounds.extents; w *= x.magnitude; /* big faint layers matter as much as small bright ones */ float wa = w * s.maxColorComponent, wb = w * e.maxColorComponent;
+                // How far each layer has swollen by its tip, in metres: the design's own widening, scaled as the layer is in the scene.
+                float F(int id) => m.HasProperty(id) ? m.GetFloat(id) : 0; var sc = r.transform.lossyScale; wideW += wb; wide += wb * Mathf.Max(0, F(Lin1) + F(Lin2) + F(Lin0)) * Mathf.Min(Mathf.Abs(sc.x), Mathf.Abs(sc.z));
+                // Start and end are weighed apart: a layer may be dark at the nozzle and carry the whole look further out.
+                a += Lin(s) * wa; b += Lin(e) * wb; sumA += wa; sumB += wb; far = Mathf.Max(far, 2 * (Mathf.Abs(x.x * dir.x) + Mathf.Abs(x.y * dir.y) + Mathf.Abs(x.z * dir.z)));
             }
-            if (sum <= 0) return false;
+            if (sumA + sumB <= 0) return false;
             // Keep our own brightness, which is matched to the scene's light; take hue and reach from the design.
-            k.Core = Hue(a / sum, k.Core); k.Edge = Hue(b / sum, k.Edge); if (far > radius * 4) length = Mathf.Clamp(far, radius * 8, radius * 140); return true;
+            k.Core = Hue(a / Mathf.Max(sumA, 1e-4f), k.Core); k.Edge = Hue(b / Mathf.Max(sumB, 1e-4f), k.Edge); if (far > radius * 4) length = Mathf.Clamp(far, radius * 8, radius * 140);
+            spread = Mathf.Clamp(wide / Mathf.Max(wideW, 1e-4f) / Mathf.Max(length, .1f), .012f, .85f); return true;
         }
 
         static Vector3 Lin(Color c) => new Vector3(Mathf.Pow(Mathf.Max(c.r, 0), 2.2f), Mathf.Pow(Mathf.Max(c.g, 0), 2.2f), Mathf.Pow(Mathf.Max(c.b, 0), 2.2f));

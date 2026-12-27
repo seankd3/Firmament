@@ -23,7 +23,8 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
     float d = Remap(base * shape, 1 - cov * .82, 1, 0, 1) * lerp(.4, 1, cov);
     d = lerp(d, shape * smoothstep(.35, 1, cov) * .4, saturate(lod)); // beyond noise resolution the weather map carries the look
     if (d > 0) { // without the fine noise its average still erodes the cloud, so nothing changes size where detail ends
-        float f = .5; if (detail && gFine > 0) { float3 dn = _Detail.SampleLevel(sampler_LinearRepeat, q / 980 + n.gba * .2, 0).rgb; f = dn.r * .625 + dn.g * .25 + dn.b * .125; f = lerp(.5, lerp(1 - f, f, saturate(hf * 6)), gFine); }
+        float f = .5; if (detail && gFine > 0) { // Two turned copies at unrelated sizes: one alone repeats every kilometre and shows as woven cloth from above.
+        float3 q1 = float3(q.x * .8 + q.z * .6, q.y, q.z * .8 - q.x * .6), q2 = float3(q.x * .28 - q.z * .96, q.y, q.x * .96 + q.z * .28); float3 dn = saturate((_Detail.SampleLevel(sampler_LinearRepeat, q1 / 980 + n.gba * .35, 0).rgb * .5 + _Detail.SampleLevel(sampler_LinearRepeat, q2 / 1637 + n.agb * .35, 0).rgb * .5 - .5) * 1.35 + .5); f = dn.r * .625 + dn.g * .25 + dn.b * .125; f = lerp(.5, lerp(1 - f, f, saturate(hf * 6)), gFine); }
         d = Remap(d, f * .45 * (1 - saturate(lod * 2)), 1, 0, 1);
     }
     return saturate(d * 1.9) * _CloudA.w * lerp(.6, 1.3, hf);

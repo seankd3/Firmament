@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.4.7.0")]
-[assembly: KSPAssembly("Firmament", 0, 4, 7)]
+[assembly: AssemblyVersion("0.4.9.0")]
+[assembly: KSPAssembly("Firmament", 0, 4, 9)]
 
 namespace Firmament
 {
@@ -74,7 +74,7 @@ namespace Firmament
             Camera world = null, inside = null;
             foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
             ImagePass.Assign(map ? null : inside != null ? inside : world);
-            if (world != null && HighLogic.LoadedSceneIsFlight) SeeClose(world);
+            if (world != null && HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel != null) SeeClose(world);
             foreach (var cam in Camera.allCameras)
                 if (cam.name == "Camera 00" && cam.GetComponent<LocalView>() == null) cam.gameObject.AddComponent<LocalView>();
         }
