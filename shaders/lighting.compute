@@ -121,7 +121,7 @@ float TreeShade(float3 p, float3 n) {
     float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;
     if (abs(_ClassTex[id.xy] - 1) < .1) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.9, 1, .4) * sh * SunTrans(max(h, 0), smu) * _SunE * .3; // sun glowing through grass
     for (int i = 0; i < _PlumeCount; i++) for (int j = 0; j < 2; j++) { float3 at, li = PlumeLamp(_Plumes[i], j, at); float3 v = at - s.p; float d2 = dot(v, v) + _Plumes[i].radius * _Plumes[i].radius; if (d2 > 9e4 || max(li.r, max(li.g, li.b)) < d2 * .004) continue; /* too faint to see */ float pl; float3 b = Brdf(s, v / sqrt(d2), pl); lit += min(b, 4) * pl * li / d2; }
-    if (_PlasmaB.w > .001) { float3 v = _PlasmaA.xyz - _PlasmaB.xyz * _PlasmaC.x * 1.4 - s.p; float d2 = dot(v, v) + _PlasmaA.w * _PlasmaA.w * .5, pl; float3 b = Brdf(s, normalize(v), pl); lit += min(b, 4) * pl * PlasmaColor(.4) * _PlasmaB.w * 3 * _PlasmaA.w * _PlasmaA.w / d2; }
+    if (_PlasmaB.w > .001) { float3 v = _PlasmaA.xyz - _PlasmaB.xyz * _PlasmaC.x * 1.4 - s.p; float d2 = dot(v, v) + _PlasmaA.w * _PlasmaA.w * .5, pl; float3 b = Brdf(s, normalize(v), pl); lit += min(b, 4) * pl * PlasmaColor(.4) * _PlasmaB.w * 1.2 * _PlasmaA.w * _PlasmaA.w / d2; }
     _Out[id.xy] = float4(lit, sh);
 }
 // Visibility-bitmask light transport: each slice tracks which 32nds of the hemisphere are covered, so thin parts

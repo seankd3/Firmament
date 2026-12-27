@@ -25,7 +25,7 @@ namespace Firmament
         {
             PlasmaB = Vector4.zero; var v = FlightGlobals.ActiveVessel; StockEntry(false); if (v == null) return;
             Vector3 vel = v.srf_velocity; if (vel.magnitude < 200) return;
-            double rho = v.atmDensity; float heat = Mathf.Clamp01((vel.magnitude - 1000) / 700), flux = (float)(rho * Math.Pow(vel.magnitude / 1000, 3)), power = Mathf.Clamp01(flux * 9) * heat + Mathf.Clamp01((float)(rho * .9)) * Mathf.Clamp01(1 - Mathf.Abs((float)v.mach - 1.15f) * 3.2f) * .06f;
+            double rho = v.atmDensity; float heat = Mathf.Clamp01((vel.magnitude - 1000) / 700), flux = (float)(rho * Math.Pow(vel.magnitude / 1000, 3)), power = Mathf.Sqrt(Mathf.Clamp01(flux * 9)) * heat + Mathf.Clamp01((float)(rho * .9)) * Mathf.Clamp01(1 - Mathf.Abs((float)v.mach - 1.15f) * 3.2f) * .06f;
             if (power < .003f) return;
             Vector3 flow = -vel.normalized, c = v.CoM; float side = .4f, nose = .4f; foreach (var p in v.parts) { Vector3 q = p.transform.position - c; float along = Vector3.Dot(q, flow); side = Mathf.Max(side, (q - flow * along).magnitude + .7f); nose = Mathf.Max(nose, -along + .9f); }
             PlasmaA = new Vector4(c.x - cam.x, c.y - cam.y, c.z - cam.z, side); PlasmaB = new Vector4(flow.x, flow.y, flow.z, power); PlasmaC = new Vector4(nose, (nose + side) * Mathf.Lerp(3, 9, heat), heat, Time.time % 100);

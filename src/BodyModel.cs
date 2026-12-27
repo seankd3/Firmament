@@ -36,7 +36,7 @@ namespace Firmament
                     m.RayB = new Vector3(6e-6f, 4.6e-6f, 3.4e-6f) * k; m.MieB = new Vector3(20e-6f, 13e-6f, 8e-6f); m.MieA = new Vector3(1.2e-6f, 3e-6f, 6e-6f);
                     m.OzB = Vector3.zero; m.MieH = m.RayH * .8f; m.MieG = .72f; m.Ground = new Vector3(.32f, .14f, .07f); break;
                 case "Jool":
-                    m.RayB = new Vector3(5e-6f, 12e-6f, 5e-6f); m.MieB = new Vector3(3e-6f, 5e-6f, 2e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
+                    m.RayB = new Vector3(1.6e-6f, 5e-6f, 1.6e-6f); m.MieB = new Vector3(.8e-6f, 1.6e-6f, .6e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
             }
             if (m.CloudCover <= 0) m.FromEve(b);
             return m;

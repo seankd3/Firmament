@@ -27,15 +27,15 @@ void Exhaust(Plume p, float3 dir, float tMax, float jit, inout float3 L, inout f
     }
 }
 // Air piled up ahead of a fast ship: a thin bright sheath over the nose that tears into streamers behind it.
-void Plasma(float3 dir, float tMax, float jit, inout float3 L) {
-    if (_PlasmaB.w <= .001) return; float3 c = _PlasmaA.xyz, f = _PlasmaB.xyz; float R = _PlasmaA.w, nose = _PlasmaC.x, tail = _PlasmaC.y; float3 mid = c + f * (tail - nose) * .5; float2 s = Sphere(mid, (tail + nose) * .5 + R * 2, dir); s.y = min(s.y, tMax); if (s.x >= s.y) return;
+void Plasma(float3 dir, float tMax, float jit, inout float3 L) { // only the pale vapour near the speed of sound; hot entry is Streamers
+    if (_PlasmaB.w <= .001 || _PlasmaC.z >= .99) return; float3 c = _PlasmaA.xyz, f = _PlasmaB.xyz; float R = _PlasmaA.w, nose = _PlasmaC.x, tail = _PlasmaC.y; float3 mid = c + f * (tail - nose) * .5; float2 s = Sphere(mid, (tail + nose) * .5 + R * 2, dir); s.y = min(s.y, tMax); if (s.x >= s.y) return;
     float b = dot(dir, f), den = 1 - b * b, tc = den > 1e-4 ? (dot(c, dir) - b * dot(c, f)) / den : s.x, hw = R * 3.4 / max(sqrt(den), .08); s = float2(max(s.x, tc - hw), min(s.y, tc + hw)); if (s.x >= s.y) return; const int N = 40; float dt = (s.y - s.x) / N;
     for (int i = 0; i < N; i++) {
         float3 q = dir * (s.x + dt * (i + jit)) - c; float x = dot(q, f) + nose * 1.12; if (x < 0 || x > tail) continue; float r = length(q - f * dot(q, f)), u = x / tail;
         float shell = R * 1.06 * sqrt(saturate(x / (nose * 1.1))) * (1 + .5 * u) + R * .04, w = max(R * lerp(.07, .3, saturate(u * 1.5)), dt * 1.1); // never thinner than the march can see
         float3 nq = (q - f * _PlasmaC.w * 160) / (R * 2.6); nq -= f * dot(nq, f) * .88; float n = _Base.SampleLevel(sampler_LinearRepeat, nq, 0).r, n2 = _Detail.SampleLevel(sampler_LinearRepeat, nq * 2.3, 0).r; float tear = lerp(1, pow(saturate((n * .8 + n2 * .5 - .45) * 2.4), 2) * 1.6, saturate(u * 7));
         float e = exp(-pow((r - shell) / w, 2)) * tear * pow(1 - u, 3) * (.4 + 5 * exp(-x / (nose * .55 + .1)));
-        L += PlasmaColor(u * 1.6 + abs(r - shell) / w * .45) * e * _PlasmaB.w * .4 * dt / R;
+        L += PlasmaColor(u * 1.6 + abs(r - shell) / w * .45) * e * _PlasmaB.w * .4 * (1 - _PlasmaC.z) * dt / R;
     }
 }
 float3 _SmokeAt; // the camera, measured from a nearby spot fixed to the ground
@@ -81,6 +81,24 @@ float2 Haze(float2 uv, out float near) {
     }
     return clamp(o, -14, 14);
 }
+// Fire that streams off the ship itself. From each pixel we look upwind along the screen; wherever that meets the hull,
+// the hull is shedding glowing gas over us. So the flames follow any shape, and faces that meet the air burn hottest.
+Texture2D<float4> _GNorm;
+float3 Streamers(float2 uv, float z, float jit) {
+    if (_PlasmaB.w * _PlasmaC.z <= .001) return 0; float3 f = _PlasmaB.xyz, C = _PlasmaA.xyz, fw = normalize(_RayO + (_RayX + _RayY) * .5); float zc = dot(C, fw), reach = _PlasmaC.x + _PlasmaA.w + 2, L = min(_PlasmaC.y * .42, reach * 1.6); if (zc < .5) return 0;
+    float3 ray = Ray(uv), p0 = ray * zc; if (length(p0 - C) > reach + L * 1.2) return 0;
+    float zcur = z <= 0 ? 1e9 : EyeDepth(z), xx = dot(_RayX, _RayX), yy = dot(_RayY, _RayY); float3 sum = 0; const int N = 26;
+    for (int i = 0; i < N; i++) {
+        float u = (i + jit) / N, s = L * u * sqrt(u); float3 P = p0 - f * s; float d = dot(P, fw); if (d < .2) continue; float3 q = P / d - _RayO; float2 w = float2(dot(q, _RayX) / xx, dot(q, _RayY) / yy); if (any(w < 0) || any(w > 1)) break;
+        float dz = _DepthTex.SampleLevel(sampler_PointClamp, w, 0); if (dz <= 0) continue; float zs = EyeDepth(dz); float3 sp = Ray(w) * zs - C; if (dot(sp, sp) > reach * reach * 1.3) continue;
+        if (zcur < zs + dot(f, fw) * s - .35) continue; // this pixel's own surface stands in front of that gas
+        float3 n = _GNorm.SampleLevel(sampler_PointClamp, w, 0).xyz * 2 - 1; float face = saturate(-dot(normalize(n), f)), al = dot(sp, f); float3 side = (sp - f * al) / (_PlasmaA.w * .9);
+        float n1 = _Detail.SampleLevel(sampler_LinearRepeat, side * 2.6 + f * ((al + s) * .035 - _PlasmaC.w * 1.9), 0).r, n2 = _Base.SampleLevel(sampler_LinearRepeat, side * .8 + f * ((al + s) * .02 - _PlasmaC.w * 1.1), 0).r;
+        float tear = pow(saturate((n1 * .7 + n2 * .65 - .42) * 2.3), 1.3 + 3 * u); float cool = saturate(u * 1.5 + (1 - face) * .25); float3 fire = lerp(lerp(float3(.8, .85, 1.05), float3(1.9, .78, .2), _PlasmaC.z), lerp(float3(.8, .85, 1.05), lerp(float3(1.5, .24, .03), float3(.7, .14, .5), saturate(u * 2 - .9)), _PlasmaC.z), cool);
+        sum += fire * (.08 + face * face * 1.5) * tear * exp(-u * 2.4) * lerp(.2, 1, smoothstep(.02, .16, u)); // the hull shows through its own thin sheath
+    }
+    return sum * _PlasmaB.w * _PlasmaC.z * 42 / N;
+}
 [numthreads(8,8,1)] void Blend(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size), p = uv * _Low.xy - .5; float e = EyeDepth(max(_DepthTex[id.xy], 0)); int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0; bool edge = false;
     // Only outlines need the careful blend; open areas take the plain one.
@@ -88,5 +106,5 @@ float2 Haze(float2 uv, out float near) {
     if (!edge) s = _Vol.SampleLevel(sampler_LinearClamp, uv, 0);
     else { for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { int2 q = clamp(b + int2(x, y), 0, int2(_Low.xy) - 1); float2 o = abs(float2(x, y) - f); float w = exp(-dot(o, o) * 1.1) * (abs(EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0), 0)) - e) < e * .08 + .5 ? 1 : .001); s += _Vol[q] * w; ws += w; } s /= ws; } float3 back = _Color[id.xy].rgb; float gas; float2 o = Haze(uv, gas);
     if (dot(o, o) > .02) { float2 v = clamp(uv + o * _Size.zw, _Size.zw, 1 - _Size.zw); float z = _DepthTex.SampleLevel(sampler_PointClamp, v, 0); if (z <= 0 || EyeDepth(z) > gas) back = _Color.SampleLevel(sampler_LinearClamp, v, 0).rgb; } // never smear the ship into the gas behind it
-    _Out[id.xy] = float4(ToGam(ToLin(back) * s.a + s.rgb), 1);
+    _Out[id.xy] = float4(ToGam(ToLin(back) * s.a + s.rgb + Streamers(uv, _DepthTex[id.xy], Ign(id.xy, _Frame))), 1);
 }
