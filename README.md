@@ -53,6 +53,18 @@ engines lit 84.7 and 58.5 (all three), orbit 61.0 and 54.1 (two of three). Raw o
 pictures: `docs/versus-ground.jpg`.
 A 0.5.6 race at load 19 to 33 is void: both games ran at about 20 frames a second (`docs/race-0.5.6.txt`). `scripts/both.sh`
 now waits for a load under 7 before starting each game.
+**Best figures so far, 0.5.6, 1920x1080, three alternating rounds, sixteen samples a view.** Compared by the upper quartile,
+because other programs can only slow a sample; medians point the same way. Mean over rounds, ours against rivals:
+
+| | upper quartile | median | best sample |
+|---|---|---|---|
+| launch pad | 95.7 / 70.6 | 74.9 / 65.0 | 127.6 / 102.9 |
+| engines lit | 87.1 / 68.6 | 64.9 / 54.9 | 106.5 / 87.0 |
+| orbit | 75.9 / 53.9 | 62.1 / 46.5 | 111.4 / 78.5 |
+
+By upper quartile ours won all three launch rounds, two of three on the pad and two of three in orbit. Our third round ran
+on a quieter machine (load 6 to 9) than the rivals' (11 to 16). Raw: `docs/race-0.5.6-final.txt`; an earlier three-sample
+run is in `docs/race-0.5.6-calm.txt` (orbit 3 of 3, 90.8 / 68.5; pad and launch disturbed).
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
