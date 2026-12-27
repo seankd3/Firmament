@@ -8,7 +8,7 @@
 #include "common.hlsl"
 Texture2D<float4> _Color, _Cloud, _Src, _Bloom, _WeatherTex; Texture2D<float> _DepthTex; Texture2D<float4> _GNorm;
 RWTexture2D<float4> _Out; RWStructuredBuffer<float> _Exposure;
-float3 _WaterDeep, _WaterAbs; float _Space; float4 _Grade; // exposure bias, bloom, vignette, saturation
+float3 _WaterDeep, _WaterAbs; float _FrayH; Texture3D<float4> _Detail; float _Space; float4 _Grade; // exposure bias, bloom, vignette, saturation
 float4 _SrcSize; float _Dt, _SunVis, _FirstMip, _SunAng;
 
 // Edge-aware upsample of the low-res clouds so rockets keep crisp outlines against them.
@@ -48,7 +48,12 @@ float3 FarAir(float3 c, float3 dir) {
         float cs = dot(dir, _SunDir), r = acos(clamp(cs, -1, 1)) / _SunAng; if (r < 1) c += _SunE * 260 * pow(1 - r * r, .35) * _SunVis;
     }
     c = c * T + L;
-    float4 cl = CloudAt(uv, z); c = c * cl.a + cl.rgb;
+    float4 cl = CloudAt(uv, z);
+    if (_FrayH > 0 && cl.a < .995 && cl.a > .005) { // From space the clouds are drawn coarsely; fray them again at the screen's own sharpness.
+        float2 s = HitSphere(_CamH, mu, _FrayH); if (s.x > 0 && s.x < s.y) {
+            float3 b = _BodyCam * (_R + _CamH) + mul((float3x3)_ToBody, dir) * s.x; float n = _Detail.SampleLevel(sampler_LinearRepeat, b / 9100, 0).g * .5 + _Detail.SampleLevel(sampler_LinearRepeat, b.zxy / 4300 + .3, 0).g * .5;
+            float body = 1 - cl.a, near = 1 - smoothstep(150000, 700000, s.x), thin = body * (1 - body) * 4, to = saturate(body * (1 + (n - .5) * (1.1 * thin + .35) * near * 1.7)); cl.rgb *= (.4 + .6 * to / body) * lerp(1, .82 + .36 * n, near); cl.a = 1 - to; } }
+    c = c * cl.a + cl.rgb;
     if (_Ocean > 0 && _CamH < 0) { // below the surface: red fades first, and the water glows with whatever light gets down here
         float d = mu > 0 ? min(t, HitSphere(_CamH, mu, 0).y) : t, sm = dot(_SunDir, _Up); float3 down = exp(_WaterAbs * _CamH * .45), glow = _WaterDeep * (SunTrans(0, sm) * saturate(sm) + MultiScat(0, sm) * PI) * _SunE / PI * 2.6 * down * (.55 + .45 * mu + .5 * pow(saturate(dot(dir, _SunDir)), 6));
         float3 k = exp(-(_WaterAbs * .55 + .012) * d); c = c * k * (mu > 0 && sky ? .6 : 1) + glow * (1 - k);
