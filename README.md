@@ -69,6 +69,12 @@ run is in `docs/race-0.5.6-calm.txt` (orbit 3 of 3, 90.8 / 68.5; pad and launch 
 82.4 / 78.7 (one of three, so level), orbit 70.9 / 59.0 (two of three). Best samples 123 / 97, 104 / 87, 108 / 78. In the
 third round, the one where both games had a similar quiet machine (load 6 to 11), ours led all three. Raw:
 `docs/race-0.5.8.txt`.
+0.6.1, same measure (ours / rivals): engines lit 75.9 / 60.1 (three of three), orbit 75.7 / 57.0 (three of three, the first
+by a hair), pad 67.5 / 72.2 (two of three; other programs were on our graphics card in all three pad readings, 22 to 51%
+at the median). Raw: `docs/race-0.6.1.txt`.
+
+**All nine rounds measured this way (0.5.6, 0.5.8, 0.6.1), ours / rivals:** pad 90.2 / 71.5, engines lit 81.8 / 69.1, orbit
+74.2 / 56.6. Ours took seven rounds of nine in each.
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
