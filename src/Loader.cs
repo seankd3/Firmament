@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.4.4.0")]
-[assembly: KSPAssembly("Firmament", 0, 4, 4)]
+[assembly: AssemblyVersion("0.4.5.0")]
+[assembly: KSPAssembly("Firmament", 0, 4, 5)]
 
 namespace Firmament
 {
@@ -64,12 +64,14 @@ namespace Firmament
         // Scene cameras come and go, so attach whenever one shows up without a view.
         void LateUpdate()
         {
+            // Wherever our view is not the one drawing (map, tracking station, editors, menus) the stock sun and planet air must show.
+            bool map = MapView.MapIsEnabled, away = map || HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER;
+            if (away != mapWas) { mapWas = away; foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) v.MapOpen(away); }
             if (HighLogic.LoadedSceneIsEditor) { ImagePass.Assign(Camera.main); return; }
             if (HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER) { ImagePass.Assign(null); return; }
             // In the cockpit the interior is drawn last, over the world, and both must share one exposure.
-            bool map = MapView.MapIsEnabled; Camera world = null, inside = null;
+            Camera world = null, inside = null;
             foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
-            if (map != mapWas) { mapWas = map; foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) v.MapOpen(map); }
             ImagePass.Assign(map ? null : inside != null ? inside : world);
             foreach (var cam in Camera.allCameras)
                 if (cam.name == "Camera 00" && cam.GetComponent<LocalView>() == null) cam.gameObject.AddComponent<LocalView>();
