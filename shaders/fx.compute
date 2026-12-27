@@ -52,8 +52,8 @@ void Smoke(float3 dir, float tMax, float jit, inout float3 L, inout float T) {
         float3 fq = mul((float3x3)_ToBody, p) + _SmokeAt; float fine = _Detail.SampleLevel(sampler_LinearRepeat, fq / 11.3 + _Clock * .011, 0).r * .3 + _Detail.SampleLevel(sampler_LinearRepeat, fq.zxy / 3.7 - _Clock * .035, 0).g * .15;
         for (uint g = 0; g < 3; g++) for (uint m = hit[g]; m != 0; m &= m - 1) { Puff f = _Puffs[g * 32 + firstbitlow(m)]; float3 rel = p - f.pos; if (dot(rel, rel) > f.radius * f.radius * 2.6) continue; float q = PuffDensity(f, rel, fine); d += q; heat += q * f.heat; float3 o = rel + _SunDir * f.radius * .45; od += f.density * saturate(1.15 - length(o) / f.radius) * f.radius * .7; }
         d *= saturate((tMax - a - dt * (s + jit)) / 2.5) * saturate((a + dt * (s + jit)) / 3); /* no hard cut at walls or in the lens */ if (d <= 1e-5) continue; float3 S = sun * (ph * exp(-od) + .05 * exp(-od * .25)) + amb * .9 * exp(-od * .12);
-        for (int k = 0; k < min(_PlumeCount, 6); k++) for (int m = 0; m < 2; m++) { float3 at, li = PlumeLamp(_Plumes[k], m, at); float3 v = at - p; S += li / (dot(v, v) + _Plumes[k].radius * _Plumes[k].radius * 4) * .16; }
-        S += float3(1, .32, .07) * heat / d * 5; float st = exp(-d * dt); L += T * (1 - st) * S; T *= st;
+        for (int k = 0; k < min(_PlumeCount, 6); k++) for (int m = 0; m < 2; m++) { float3 at, li = PlumeLamp(_Plumes[k], m, at); float3 v = at - p; S += li / (dot(v, v) + _Plumes[k].radius * _Plumes[k].radius * 4) * .055; }
+        S += float3(1, .42, .14) * heat / d * 2.2; float st = exp(-d * dt); L += T * (1 - st) * S; T *= st;
     }
 }
 // Smoke is soft and by far the dearest thing here, so it is worked out on a coarser grid and laid back in by depth.

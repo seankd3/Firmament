@@ -86,7 +86,7 @@ float4 Heaps(uint3 id, out float dist) {
         S *= 1 - .65 * exp(-d * 260) * saturate(.5 - cs * .5); // darker edges facing away from the sun
         float day = saturate(Lum(SunTrans(h, smu)) * 2);
         S += lerp(_AmbHz * .55, _AmbUp * 1.1, hf) * .28 * lerp(.35, 1, saturate(1 - d * 30));
-        S *= lerp(1, .42 + .8 * hf, gFar); // from high up low tops sit in the haze and shade of tall ones
+        S *= lerp(1, (.42 + .8 * hf) * float3(.96, 1.02, 1.05), gFar); // from high up low tops sit in the haze and shade of tall ones
         float st = exp(-d * dt); L += T * (1 - st) * S * _CloudTint * .98; wd += T * (1 - st) * t; ws += T * (1 - st); T *= st;
     }
     if (ws <= 1e-4) return float4(0, 0, 0, 1);
@@ -111,7 +111,7 @@ float4 Veil(uint3 id, out float t) {
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
     float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
     float3 S = SunTrans(h, smu) * _SunE * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
-    return float4(S * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
+    return float4(S * lerp(1, float3(.96, 1.02, 1.05), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
 }
 [numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
     float dh, dv; float4 heaps = Heaps(id, dh), veil = Veil(id, dv);

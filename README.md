@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.5.1.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.5.2.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -22,6 +22,10 @@ Graphics time of our own stages (`scripts/gpucost.sh`, each repeated 48 times, c
 1920x1080: 0.3.5 gave 3.5 to 6.0 ms over six runs, 0.3.6 gave 3.1, 3.9 and 3.9. Light and sea take about half.
 4K with free video memory is unmeasured. An idle machine is still needed for firm figures.
 
+0.5.1, card shared with other work, same view before and after: launch smoke filling the screen 34 to 5.5 ms for all our
+stages (whole frame 52 to 21), orbit over clouds 6.4 to 4.6. The ice cloud layer cost too little to measure. Compare only
+within a pair: the card was about twice as slow as in the quiet figures above.
+
 ## Comparison with other mods
 Rivals: Scatterer 0.0878, EVE Redux 1.11.7, TUFX 1.1.1, Deferred 1.3.5, Waterfall 0.11 on KSP 1.12.5 (`instances/classic`).
 `scripts/both.sh` alternates the two games, vsync off, 1920x1080, three 5-second frame counts per line (2026-12-27).
@@ -41,6 +45,9 @@ script had broken the ship's orbit and the game was logging errors every frame.
 Firmament 0.5.0, three rounds later that morning with the machine far busier (load 14 to 24 on 8 threads): launch pad mean
 31.5 against 28.0 for the rivals, orbit mean 25.0 against 28.6. Runs of the same game ranged from 8 to 48, so this is a tie
 and shows only that a crowded processor hides the difference. Raw output: `docs/race-0.4.9.txt`, `docs/race-0.5.0.txt`.
+Firmament 0.5.1, three rounds at load 12 to 19, mean of each round's middle reading, ours against rivals: pad 41.0 and 42.5,
+engines lit 45.3 and 45.9, orbit 44.8 and 34.5 (orbit two rounds to one). Raw output: `docs/race-0.5.1.txt`. Pictures of both:
+`docs/versus-0.5.2.jpg` (rivals left in the top two rows; the bottom row is ours alone).
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
@@ -52,7 +59,7 @@ Six-sided and flat maps are both checked on Duna.
 
 ## Waterfall
 Where a part has a Waterfall design, its live colours and length steer our flame, and its own layers are hidden. Checked
-with Stock Waterfall Effects on one rocket. Widening is followed too. Shock cones and distortion of the design are not reproduced.
+with Stock Waterfall Effects on one rocket. Widening is followed too. Shock cones and heat shimmer are our own, not the design's.
 
 ## Motion and edges
 Players who never chose edge smoothing get Retooled's TAA (`src/Smoothing.cs`). `scripts/motion.sh` on the lawn, whole
