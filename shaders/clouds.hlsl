@@ -5,6 +5,7 @@ float4 _CloudA; // bottom, top, coverage, density
 float4 _CloudB; // steps, history weight, cirrus amount, max distance
 float3 _CloudTint; float3 _AmbUp, _AmbHz; float2 _Wind;
 static float gFine = 1; // how much fine cloud detail this distance can show
+static float gFar = 0; // how much of the coarser billows stands in for it from high up
 float2 WeatherUv(float3 b) { return float2(atan2(b.z, b.x) / (2 * PI) + .5, asin(clamp(b.y, -1, 1)) / PI + .5); }
 
 float Density(float3 bp, float h, float lod, bool detail, out float hf) {
@@ -23,10 +24,12 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
     float d = Remap(base * shape, 1 - cov * .82, 1, 0, 1) * lerp(.4, 1, cov);
     d = lerp(d, shape * smoothstep(.35, 1, cov) * .4, saturate(lod)); // beyond noise resolution the weather map carries the look
     if (d > 0) { // without the fine noise its average still erodes the cloud, so nothing changes size where detail ends
-        float f = .5; if (detail && gFine > 0) { // Two turned copies at unrelated sizes: one alone repeats every kilometre and shows as woven cloth from above.
-        float3 q1 = float3(q.x * .8 + q.z * .6, q.y, q.z * .8 - q.x * .6), q2 = float3(q.x * .28 - q.z * .96, q.y, q.x * .96 + q.z * .28); float3 dn = saturate((_Detail.SampleLevel(sampler_LinearRepeat, q1 / 980 + n.gba * .35, 0).rgb * .5 + _Detail.SampleLevel(sampler_LinearRepeat, q2 / 1637 + n.agb * .35, 0).rgb * .5 - .5) * 1.35 + .5); f = dn.r * .625 + dn.g * .25 + dn.b * .125; f = lerp(.5, lerp(1 - f, f, saturate(hf * 6)), gFine); }
+        float f = .5; if (gFar > 0) { float3 dn = saturate((_Detail.SampleLevel(sampler_LinearRepeat, q.yzx / 6900 + .19, 0).rgb - .5) * 1.5 + .5); f = lerp(.5, 1 - (dn.r * .6 + dn.g * .3 + dn.b * .1), gFar); }
+        if (detail && gFine > 0) { float f0 = f; // Two turned copies at unrelated sizes: one alone repeats every kilometre and shows as woven cloth from above.
+        float3 q1 = float3(q.x * .8 + q.z * .6, q.y, q.z * .8 - q.x * .6), q2 = float3(q.x * .28 - q.z * .96, q.y, q.x * .96 + q.z * .28); float3 dn = saturate((_Detail.SampleLevel(sampler_LinearRepeat, q1 / 980 + n.gba * .35, 0).rgb * .5 + _Detail.SampleLevel(sampler_LinearRepeat, q2 / 1637 + n.agb * .35, 0).rgb * .5 - .5) * 1.35 + .5); f = dn.r * .625 + dn.g * .25 + dn.b * .125; f = lerp(f0, lerp(1 - f, f, saturate(hf * 6)), gFine); }
         d = Remap(d, f * .45 * (1 - saturate(lod * 2)), 1, 0, 1);
     }
+    d *= lerp(1, smoothstep(0, .45, d) * .8, gFar); // thin rims, so distant systems fray instead of ending like cut paper
     return saturate(d * 1.9) * _CloudA.w * lerp(.6, 1.3, hf);
 }
 float SunOd(float3 bp, float3 sb, float h, float smu, float lod) {

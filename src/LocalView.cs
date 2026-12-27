@@ -93,7 +93,7 @@ namespace Firmament
             }
             light.SetVector("_LightP", LightP); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
             clouds.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));
-            clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, 0, 160000)); clouds.SetVector("_CloudTint", model.CloudTint);
+            clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, Veil, 160000)); clouds.SetVector("_CloudTint", model.CloudTint);
             foreach (var cs in new[] { light, surf }) cs.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));
             double wind = Planetarium.GetUniversalTime() * 6 % 11000000; foreach (var cs in new[] { clouds, light, surf }) cs.SetVector("_Wind", new Vector2((float)wind, (float)(wind * .3)));
             // Reproject through the planet-fixed frame so clouds stay put while the vessel and floating origin move.
@@ -286,6 +286,7 @@ namespace Firmament
             c.Blit(Src, Target);
         }
 
+        float Veil => Cover > 0 && model.CloudMap == null && model.CloudFaces == null ? model.Ice : 0; // thin ice cloud, only where we make the weather ourselves
         float Cover => O.Clouds ? Mathf.Clamp(model.CloudCover * O.CloudCover, 0, .98f) : 0;
         void Classify(CommandBuffer c, int id, int w, int h)
         {
@@ -338,7 +339,7 @@ namespace Firmament
         {
             var c = air; c.Clear(); Temp(c, Src, w, h); Temp(c, Dst, w, h); Temp(c, Cr, lw, lh);
             bool on = Cover > 0;
-            if (history == null || history.width != lw || history.height != lh) { if (history != null) history.Release(); history = Tex(lw, lh, RenderTextureFormat.ARGBHalf); clouds.SetVector("_CloudB", new Vector4(CloudSteps, 0, 0, 160000)); }
+            if (history == null || history.width != lw || history.height != lh) { if (history != null) history.Release(); history = Tex(lw, lh, RenderTextureFormat.ARGBHalf); clouds.SetVector("_CloudB", new Vector4(CloudSteps, 0, Veil, 160000)); }
             if (on)
             {
                 Temp(c, Cl, lw, lh); Temp(c, Cd, lw, lh, RenderTextureFormat.RFloat);

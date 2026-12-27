@@ -10,7 +10,7 @@ namespace Firmament
         public float RayH = 8000, MieH = 1200, MieG = .8f, OzC = 25000, OzW = 15000;
         public Vector3 Ground = Vector3.one * .15f, CloudTint = Vector3.one;
         public Vector3 WaterDeep = new Vector3(.006f, .034f, .062f), WaterAbs = new Vector3(.5f, .13f, .085f);
-        public float CloudBottom, CloudTop, CloudCover, CloudDensity;
+        public float CloudBottom, CloudTop, CloudCover, CloudDensity, Ice;
         public double Radius, AtmH;
 
         public static BodyModel For(CelestialBody b)
@@ -26,8 +26,8 @@ namespace Firmament
             switch (b.bodyName)
             {
                 default: if (!m.FromScatterer(b)) m.FromPack(b, k * Mathf.Sqrt(p)); break;
-                case "Kerbin": m.Clouds(1500, 5200, .72f, .055f); break;
-                case "Laythe": m.Clouds(1200, 4600, .62f, .05f); break;
+                case "Kerbin": m.Clouds(1500, 5200, .72f, .055f); m.Ice = .8f; break;
+                case "Laythe": m.Clouds(1200, 4600, .62f, .05f); m.Ice = .8f; break;
                 case "Eve":
                     m.WaterDeep = new Vector3(.06f, .03f, .08f); m.WaterAbs = new Vector3(.3f, .5f, .22f);
                     m.RayB = new Vector3(6.5e-6f, 2.6e-6f, 8.5e-6f) * k; m.MieB = new Vector3(9e-6f, 4.6e-6f, 10.5e-6f); m.MieA = new Vector3(2.4e-6f, 7e-6f, 1.8e-6f);

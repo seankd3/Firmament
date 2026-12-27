@@ -53,28 +53,28 @@ float4 PackSample(float3 n) {
     float4 m = PackSample(d); float c = any(_PackMask) ? dot(m, _PackMask) : _PackAlpha > 0 ? m.a : Lum(m.rgb); float fine = Fbm3(d * 26 + 300, 6);
     _Out[id.xy] = float4(saturate(c * .85 + fine * .5 * saturate(c * 3) + .08), saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6), 0, 1);
 }
-[numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
+float4 Heaps(uint3 id, out float dist) {
+    dist = 0;
     float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0);
     float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
     float mu = dot(dir, _Up), cs = dot(dir, _SunDir), tMax = z <= 0 ? 1e9 : EyeDepth(z) * len;
     float2 g = HitSphere(_CamH, mu, 0); if (g.x < g.y && g.x > 0) tMax = min(tMax, max(g.x, z <= 0 ? 0 : tMax));
     float2 lo = HitSphere(_CamH, mu, _CloudA.x), hi = HitSphere(_CamH, mu, _CloudA.y);
-    _Out[id.xy] = float4(0, 0, 0, 1); _OutDist[id.xy] = 0;
-    if (hi.x > hi.y || hi.y <= 0) return;
+    if (hi.x > hi.y || hi.y <= 0) return float4(0, 0, 0, 1);
     float t0, t1; bool inLo = lo.x < lo.y;
     if (_CamH < _CloudA.x) { t0 = lo.y; t1 = hi.y; }
     else if (_CamH > _CloudA.y) { t0 = hi.x; t1 = inLo && lo.x > 0 ? lo.x : hi.y; }
     else { t0 = 0; t1 = inLo && lo.x > 0 ? lo.x : hi.y; }
     if (_CamH <= _CloudA.y) t1 = min(t1, t0 + _CloudB.w);
-    t1 = min(t1, tMax); if (t1 <= t0 || t0 < 0) return;
+    t1 = min(t1, tMax); if (t1 <= t0 || t0 < 0) return float4(0, 0, 0, 1);
     float jit = Ign(id.xy, _Frame); int steps = (int)(_CloudB.x * lerp(1.6, 1, saturate(abs(mu) * 3)));
     float3 sb = mul((float3x3)_ToBody, _SunDir), db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH);
     float sunUp = dot(_SunDir, _Up), phase = max(PhaseHG(cs, .78) * .55, PhaseHG(cs, -.18) * .9 + PhaseHG(cs, .35) * .35);
     float span = t1 - t0, dt = span / steps, t = t0 + dt * jit, T = 1, wd = 0, ws = 0; float3 L = 0;
     int empty = 0;
     for (int i = 0; i < steps && T > .008; i++, t += dt) {
-        float h = HeightAt(_CamH, mu, t), lod = saturate((t - 60000) / 240000) , hf; float3 bp = cb + db * t;
-        gFine = 1 - smoothstep(22000, 58000, t); float d = Density(bp, h, lod, t < 60000, hf);
+        float h = HeightAt(_CamH, mu, t), lod = saturate((t - 250000) / 600000) , hf; float3 bp = cb + db * t;
+        gFine = 1 - smoothstep(22000, 58000, t); gFar = (1 - gFine) * (1 - smoothstep(300000, 800000, t)); float d = Density(bp, h, lod, t < 60000, hf);
         if (d <= 0) { if (++empty > 2) { t += dt; i++; } continue; } // clear air: stride
         if (empty > 2) { empty = 0; t -= dt * 1.5; i--; continue; } // just met a cloud mid-stride: step back and enter it finely
         empty = 0;
@@ -85,12 +85,37 @@ float4 PackSample(float3 n) {
         S *= 1 - .65 * exp(-d * 260) * saturate(.5 - cs * .5); // darker edges facing away from the sun
         float day = saturate(Lum(SunTrans(h, smu)) * 2);
         S += lerp(_AmbHz * .55, _AmbUp * 1.1, hf) * .28 * lerp(.35, 1, saturate(1 - d * 30));
+        S *= lerp(1, .42 + .8 * hf, gFar); // from high up low tops sit in the haze and shade of tall ones
         float st = exp(-d * dt); L += T * (1 - st) * S * _CloudTint * .98; wd += T * (1 - st) * t; ws += T * (1 - st); T *= st;
     }
-    if (ws <= 1e-4) return;
-    float dist = wd / ws; float3 aL, aT; Scatter(dir, 0, dist, 8, .5, aL, aT);
+    if (ws <= 1e-4) return float4(0, 0, 0, 1);
+    dist = wd / ws; float3 aL, aT; Scatter(dir, 0, dist, 8, .5, aL, aT);
     T = saturate((T - .008) / .992);
-    _Out[id.xy] = float4(L * aT + aL * (1 - T), T); _OutDist[id.xy] = dist;
+    return float4(L * aT + aL * (1 - T), T);
+}
+// Ice cloud: one thin streaked sheet well above the heaps, seen from both sides.
+float4 Veil(uint3 id, out float t) {
+    t = 0; if (_CloudB.z <= 0) return float4(0, 0, 0, 1);
+    float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
+    float h = _CloudA.y * 1.5 + 1500, mu = dot(dir, _Up), tMax = z <= 0 ? 1e9 : EyeDepth(z) * len; float2 g = HitSphere(_CamH, mu, 0), s = HitSphere(_CamH, mu, h);
+    if (s.x > s.y || s.y <= 0) return float4(0, 0, 0, 1);
+    t = s.x > 0 ? s.x : s.y; if (z <= 0 && g.x < g.y && g.x > 0) tMax = g.x; if (t >= tMax) { t = 0; return float4(0, 0, 0, 1); }
+    float3 db = mul((float3x3)_ToBody, dir), bp = _BodyCam * (_R + _CamH) + db * t, n = normalize(bp), q = bp + float3(_Wind.x, 0, _Wind.y) * 1.7;
+    float w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(n), 0).b; if (w <= .05) { t = 0; return float4(0, 0, 0, 1); }
+    // Winds aloft comb the ice into long threads; the weave bends with the weather so threads never run dead straight.
+    float3 bend = _Base.SampleLevel(sampler_LinearRepeat, q / 610000, 0).gba - .5; q.y += dot(bend, 1) * 11000;
+    float a = _Base.SampleLevel(sampler_LinearRepeat, q * float3(1, 5.5, 1) / 150000, 0).r, b = _Base.SampleLevel(sampler_LinearRepeat, q * float3(1, 7, 1) / 41000 + .4, 0).g;
+    float fine = lerp(.5, _Detail.SampleLevel(sampler_LinearRepeat, q * float3(1, 6, 1) / 15000, 0).r, 1 - smoothstep(40000, 200000, t));
+    float body = smoothstep(.1, .8, w), thread = saturate((a * .5 + b * .3 + fine * .3 - .3 - .16 * (1 - body)) * 2.9), od = _CloudB.z * body * thread * thread * (1 + thread);
+    od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
+    float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
+    float3 S = SunTrans(h, smu) * _SunE * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
+    return float4(S * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
+}
+[numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
+    float dh, dv; float4 heaps = Heaps(id, dh), veil = Veil(id, dv);
+    bool over = dv > 0 && (dh <= 0 || dv < dh); float4 a = over ? veil : heaps, b = over ? heaps : veil;
+    _Out[id.xy] = float4(a.rgb + b.rgb * a.a, a.a * b.a); _OutDist[id.xy] = dh > 0 ? dh : dv;
 }
 [numthreads(8,8,1)] void Resolve(uint3 id : SV_DispatchThreadID) {
     float4 c = _Cloud[id.xy], mn = c, mx = c, m1 = 0, m2 = 0; float dist = _CloudDist[id.xy];

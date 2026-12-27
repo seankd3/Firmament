@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.4.9.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.5.0.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -23,13 +23,21 @@ Graphics time of our own stages (`scripts/gpucost.sh`, each repeated 48 times, c
 4K with free video memory is unmeasured. An idle machine is still needed for firm figures.
 
 ## Comparison with other mods
-Launch pad, 1920x1080, five runs of 200 frames each, minutes apart under similar load (2026-12-27):
-- Scatterer 0.0878, EVE Redux 1.11.7, TUFX 1.1.1, Deferred 1.3.5 and Waterfall 0.11 on KSP 1.12.5 (`instances/classic`):
-  medians 25.9, 33.4, 37.5, 42.0, 42.5 ms; best frame 13.8.
-- Firmament 0.3.4 on Retooled: medians 22.4, 36.3, 38.5, 40.1, 51.8 ms; best frame 12.7.
-That is a tie, and a soft one: the machine's load drifts enough within an hour to double frame times. It compares whole setups, so Retooled's own speed is part of ours. In the rivals' favour: no Parallax, and
-Scatterer's ocean was off. Against them: under 100 MB of video memory was free. Ours had 369 MB.
-Orbit was measured too but the two views differed (night side against day side), so it is not reported as a result.
+Rivals: Scatterer 0.0878, EVE Redux 1.11.7, TUFX 1.1.1, Deferred 1.3.5, Waterfall 0.11 on KSP 1.12.5 (`instances/classic`).
+`scripts/both.sh` alternates the two games, vsync off, 1920x1080, three 5-second frame counts per line (2026-12-27).
+Firmament 0.4.9 against the rivals, frames per second:
+
+| | launch pad | orbit at 100 km |
+|---|---|---|
+| ours, round 1 | 90 59 72 / 84 80 76 | 81 61 65 |
+| rivals, round 1 | 58 61 70 / 52 51 51 | 41 33 37 |
+| ours, round 2 | 41 39 44 / 32 39 39 | 54 51 41 |
+| rivals, round 2 | 53 81 78 / 78 69 44 | 44 40 44 |
+
+Orbit went to us both times; the pad was one round each. Other work on the machine moves these numbers a lot. It compares
+whole setups, so Retooled's own speed is part of ours. In the rivals' favour: no Parallax, no Scatterer ocean. Against them:
+about 25 MB of video memory was free, ours had 127 to 346. An earlier reading of 30 fps for our orbit is withdrawn: the test
+script had broken the ship's orbit and the game was logging errors every frame.
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
@@ -41,7 +49,7 @@ Six-sided and flat maps are both checked on Duna.
 
 ## Waterfall
 Where a part has a Waterfall design, its live colours and length steer our flame, and its own layers are hidden. Checked
-with Stock Waterfall Effects on one rocket. Shape, shock cones and distortion of the design are not reproduced.
+with Stock Waterfall Effects on one rocket. Widening is followed too. Shock cones and distortion of the design are not reproduced.
 
 ## Motion and edges
 Players who never chose edge smoothing get Retooled's TAA (`src/Smoothing.cs`). `scripts/motion.sh` on the lawn, whole

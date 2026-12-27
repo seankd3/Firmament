@@ -57,8 +57,12 @@ float3 FarAir(float3 c, float3 dir) {
 }
 // Meter the scene around the centre, in log space, and drift toward it like an eye.
 [numthreads(1,1,1)] void ExposureKernel(uint3 id : SV_DispatchThreadID) {
-    float s = 0, w = 0, m = 0; for (int y = 0; y < 24; y++) for (int x = 0; x < 40; x++) { float2 uv = (float2(x, y) + .5) / float2(40, 24); float l = Lum(ToLin(_Color.SampleLevel(sampler_LinearClamp, uv, 0).rgb)); float2 d = uv - .5; float k = exp(-dot(d, d) * 3); s += log2(clamp(l, 1e-4, 8)) * k; m += min(l, 6) * k; w += k; }
+    float s = 0, w = 0, m = 0; float ls[960], ks[960]; for (int y = 0; y < 24; y++) for (int x = 0; x < 40; x++) { float2 uv = (float2(x, y) + .5) / float2(40, 24); float l = Lum(ToLin(_Color.SampleLevel(sampler_LinearClamp, uv, 0).rgb)); float2 d = uv - .5; float k = exp(-dot(d, d) * 3); s += log2(clamp(l, 1e-4, 8)) * k; m += min(l, 6) * k; w += k; ls[y * 40 + x] = min(l, 6); ks[y * 40 + x] = k; }
     float avg = lerp(exp2(s / w), m / w, .7), target = clamp(.46 / pow(max(avg, 1e-4), .86), .3, 18), cur = _Exposure[0];
+    // Black space must not push a sunlit planet to white: when a fair part of the view is far brighter than the rest, expose for that part.
+    float hs = 0, hw = 0; for (int i = 0; i < 960; i++) if (ls[i] > m / w) { hs += ls[i] * ks[i]; hw += ks[i]; }
+    float black = 0; for (int j = 0; j < 960; j++) black += ls[j] * hw < hs * .003 ? ks[j] : 0; // only true space counts, not a shaded landscape at dusk
+    if (hw > 0) target = min(target, lerp(target, max(.78 / pow(max(hs / hw, 1e-4), .86), .3), smoothstep(.06, .2, hw / w) * smoothstep(.05, .25, black / w)));
     if (!(cur > 0) || cur > 100) cur = target;
     _Exposure[0] = lerp(cur, target, 1 - exp(-_Dt * (target > cur ? 1.1 : 2.6)));
 }
