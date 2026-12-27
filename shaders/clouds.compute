@@ -70,7 +70,8 @@ float4 Heaps(uint3 id, out float dist) {
     float jit = Ign(id.xy, _Frame); int steps = (int)(_CloudB.x * lerp(1.6, 1, saturate(abs(mu) * 3)));
     float3 sb = mul((float3x3)_ToBody, _SunDir), db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH);
     float sunUp = dot(_SunDir, _Up), phase = max(PhaseHG(cs, .78) * .55, PhaseHG(cs, -.18) * .9 + PhaseHG(cs, .35) * .35);
-    float span = t1 - t0, dt = span / steps, t = t0 + dt * jit, T = 1, wd = 0, ws = 0; float3 L = 0;
+    // Steps finer than a pixel can show are wasted: from orbit one pixel spans hundreds of metres of cloud.
+    float span = t1 - t0; steps = min(steps, max(14, (int)(span / max(40, t0 * .0018)))); float dt = span / steps, t = t0 + dt * jit, T = 1, wd = 0, ws = 0; float3 L = 0;
     int empty = 0;
     for (int i = 0; i < steps && T > .008; i++, t += dt) {
         float h = HeightAt(_CamH, mu, t), lod = saturate((t - 250000) / 600000) , hf; float3 bp = cb + db * t;
