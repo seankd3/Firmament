@@ -7,20 +7,28 @@
 #pragma kernel Grove
 #include "common.hlsl"
 #include "grass.hlsl"
-RWStructuredBuffer<Blade> _Blades; RWStructuredBuffer<uint> _Args, _Claims; Texture2D<float4> _G0, _G2; Texture2D<float> _DepthTex, _ClassTex; float3 _GrassOrg; int _Verts; float4 _GrassP; // cell origin; range, max blades, height, density
+RWStructuredBuffer<Blade> _Blades; RWStructuredBuffer<uint> _Args, _Claims; Texture2D<float4> _G0, _G2; Texture2D<float> _DepthTex, _ClassTex; float3 _GrassOrg; int _Verts; float4x4 _SpotVP; float4 _GrassP; // cell origin; range, max blades, height, density
 float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return (v & 0xFFFFFF) / 16777216.0; }
+// One winner per cell, and the same cells every frame: a slot taken by another cell means look further, never give up at
+// random, or plants would blink as pixels race each other.
+bool Claim(uint slot, uint tag) { for (uint i = 0; i < 8; i++) { uint old; InterlockedCompareExchange(_Claims[(slot + i * i) & 262143u], 0u, tag, old); if (old == 0) return true; if (old == tag) return false; } return false; }
+// Colour and height come from the plant's own spot on screen, not from whichever pixel found the cell first.
+void Settle(inout float3 spot, inout float3 g, float cell) {
+    float4 c = mul(_SpotVP, float4(spot, 1)); if (c.w <= .1) return; float2 u = float2(c.x, -c.y) / c.w * .5 + .5; if (any(u <= 0) || any(u >= 1)) return; uint2 q = u * _Size.xy; float z = _DepthTex[q]; if (z <= 0) return;
+    float3 p = Ray(PxToUv(q, _Size)) * EyeDepth(z); if (distance(p, spot) > cell * 2 + .1) return; spot = p; g = _G0[q].rgb;
+}
 [numthreads(64,1,1)] void Begin(uint3 id : SV_DispatchThreadID) { _Claims[id.x] = 0; if (id.x == 0) { _Args[0] = _Verts; _Args[1] = 0; _Args[2] = 0; _Args[3] = 0; } }
 [numthreads(8,8,1)] void Plant(uint3 id : SV_DispatchThreadID) {
     uint2 px = id.xy; if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px], cl = _ClassTex[px]; if (z <= 0 || cl < .4 || cl > .9) return;
     float eye = EyeDepth(z); if (eye > _GrassP.x) return; float3 g = _G0[px].rgb; if (g.g < g.r * 1.04 || g.g < g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); if (dot(n, _Up) < .72) return;
     float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg; // cells double in size with distance so each still covers a few pixels
     float lod = max(0, floor(log2(eye / 9))), cell = .0425 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
-    uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u, old; InterlockedCompareExchange(_Claims[slot], 0u, tag, old); if (old != 0) return;
+    uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u; if (!Claim(slot, tag)) return;
     float fade = saturate((_GrassP.x - eye) / (_GrassP.x * .35)); if (r.x > _GrassP.w * lerp(.35, 1, fade)) return;
     uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
     // Slide the root to the cell's own spot, staying on the pixel's ground plane.
-    float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody); spot -= n * dot(spot - p, n); if (length(spot - p) > cell * 1.5) spot = p;
-    Blade o; o.root = spot; o.up = normalize(lerp(_Up, n, .35) + (mul(r2 - .5, (float3x3)_ToBody)) * .55); o.height = _GrassP.z * (.45 + r.y * .9) * lerp(.2, 1, fade); o.turn = r.z * 6.283; o.width = .006 * exp2(lod * .8) * (.7 + r.x); o.tint = g * (1.05 + r.y * .5) + float3(.06, .035, 0) * (r2.x > .8 ? 1 : 0); _Blades[i] = o;
+    float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody); spot -= n * dot(spot - p, n); if (length(spot - p) > cell * 1.5) spot = p; Settle(spot, g, cell);
+    Blade o; o.root = spot; o.up = normalize(lerp(_Up, n, .35) + (mul(r2 - .5, (float3x3)_ToBody)) * .55); o.height = _GrassP.z * (.45 + r.y * .9) * lerp(.2, 1, fade); o.turn = r.z * 6.283; o.width = .006 * exp2(lod * .8) * (.7 + r.x); o.tint = g * (1.2 + (r.y - .5) * .6 * saturate(1.3 - eye / 30)) + float3(.06, .035, 0) * (r2.x > .8 ? 1 : 0); _Blades[i] = o;
 }
 // Stones on bare ground: few large ones, many small, sitting partly buried and matching the ground's own colour.
 [numthreads(8,8,1)] void Scatter(uint3 id : SV_DispatchThreadID) {
@@ -28,10 +36,10 @@ float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v
     float3 g = _G0[px].rgb; if (g.g > g.r * 1.04 && g.g > g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg;
     if (HeightAt(_CamH, dot(normalize(p), _Up), length(p)) < 1.5 && _Ocean > 0) return;
     float lod = max(0, floor(log2(eye / 14))), cell = .68 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 104729u), r2 = Rnd(key.yzx + 31u);
-    uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u, old; InterlockedCompareExchange(_Claims[slot], 0u, tag, old); if (old != 0) return;
+    uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u; if (!Claim(slot, tag)) return;
     // Patches: stones gather in some places and leave others clear.
     float patch = Rnd((uint3)(floor(b / 23) + 65536)).x; if (r.x > .22 * patch * patch + .02) return; uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
-    float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody); spot -= n * dot(spot - p, n); if (length(spot - p) > cell * 1.5) spot = p;
+    float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody); spot -= n * dot(spot - p, n); if (length(spot - p) > cell * 1.5) spot = p; Settle(spot, g, cell);
     Blade o; o.height = cell * (.06 + .34 * pow(r.y, 5)); o.root = spot - n * o.height * .25; o.up = n; o.turn = r.z * 6.283; o.width = r2.y; o.tint = g * (.7 + r2.z * .5); _Blades[i] = o;
 }
 

@@ -308,7 +308,7 @@ namespace Firmament
 
         void Sow(CommandBuffer c, string kernel, Material m, ComputeBuffer store, ComputeBuffer args, int verts, Matrix4x4 vp, CelestialBody b, int w, int h)
         {
-            int k = grass.FindKernel("Begin"); c.SetComputeIntParam(grass, "_Verts", verts); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
+            int k = grass.FindKernel("Begin"); c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeIntParam(grass, "_Verts", verts); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
             c.SetComputeVectorParam(grass, "_GrassP", new Vector4(O.GrassRange, store.count, .2f, Mathf.Lerp(.45f, 1, O.Quality)));
             k = grass.FindKernel(kernel); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.SetComputeBufferParam(grass, k, "_Blades", store); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w), Groups(h), 1);
             Draw(c, m, store, args, vp, b);
@@ -316,7 +316,7 @@ namespace Firmament
 
         void Draw(CommandBuffer c, Material m, ComputeBuffer store, ComputeBuffer args, Matrix4x4 vp, CelestialBody b)
         {
-            var side = Vector3.Cross(transform.position - (Vector3)b.position, Vector3.up).normalized; m.SetMatrix("_GrassVP", vp); m.SetBuffer("_Blades", store); m.SetVector("_GrassWind", new Vector4(side.x, side.y, side.z, Time.time % 600));
+            var side = Vector3.Cross(transform.position - (Vector3)b.position, Vector3.up).normalized; m.SetMatrix("_GrassVP", vp); m.SetFloat("_GrassPx", cam.projectionMatrix.m11 * cam.pixelHeight); m.SetBuffer("_Blades", store); m.SetVector("_GrassWind", new Vector4(side.x, side.y, side.z, Time.time % 600));
             c.SetRenderTarget(new RenderTargetIdentifier[] { BuiltinRenderTextureType.GBuffer0, BuiltinRenderTextureType.GBuffer1, BuiltinRenderTextureType.GBuffer2, depth }, BuiltinRenderTextureType.CameraTarget);
             c.DrawProceduralIndirect(Matrix4x4.identity, m, 0, MeshTopology.Triangles, args, 0);
         }

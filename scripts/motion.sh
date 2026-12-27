@@ -3,7 +3,7 @@
 # Still view: per-pixel spread over time shows shimmer. Heat map saved as run/shots/<name>_flicker.png.
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"; mkdir -p run/motion; rm -f run/motion/$1_*
 cat > run/mo_$1.csx <<X
-Time.captureFramerate = 30; var fc = FlightCamera.fetch; var shots = new List<byte[]>(); await Wait.Frames(20); int W = Screen.width / 2, H = Screen.height / 2;
+Time.captureFramerate = 30; var fc = FlightCamera.fetch; var shots = new List<byte[]>(); await Wait.Frames(60); int W = Screen.width / 2, H = Screen.height / 2;
 for (int i = 0; i < 16; i++) { fc.camHdg += ${2:-0}f * .0174533f; await Tick.EndOfFrame; var t = ScreenCapture.CaptureScreenshotAsTexture(); shots.Add(t.EncodeToPNG()); UnityEngine.Object.Destroy(t); }
 Time.captureFramerate = 0; for (int i = 0; i < shots.Count; i++) System.IO.File.WriteAllBytes(@"Z:$ROOT/run/motion/$1_" + i.ToString("00") + ".png", shots[i]); return shots.Count + " frames";
 X

@@ -91,7 +91,7 @@ float CloudShadow(float3 p, float h, float smu) {
 // Fine shadows where parts touch, traced through the depth buffer beneath the shadow map's resolution.
 float Contact(float3 p, float3 n, float z, float jit) {
     float len = min(z * .035, 6), s = 1; float3 v0 = mul((float3x3)_ViewRot, p + n * z * .0012), vd = mul((float3x3)_ViewRot, _SunDir) * len;
-    for (int i = 0; i < 8; i++) { float3 q = v0 + vd * ((i + jit) / 8); if (q.z < .1) break; float2 uv = q.xy * _Proj / q.z * .5 + .5; if (any(uv < 0) || any(uv > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (d <= 0) continue; float dz = q.z - EyeDepth(d); if (dz > z * .0012 && dz < len * .35) { s = saturate(i / 8.0 - .2); break; } }
+    for (int i = 0; i < 8; i++) { float3 q = v0 + vd * ((i + jit) / 8); if (q.z < .1) break; float2 uv = q.xy * _Proj / q.z * .5 + .5; if (any(uv < 0) || any(uv > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (d <= 0 || _ClassTex[uint2(uv * _Size.xy)] > .9) continue; /* a blade is a hair, not a wall */ float dz = q.z - EyeDepth(d); if (dz > z * .0012 && dz < len * .35) { s = saturate(i / 8.0 - .2); break; } }
     return s;
 }
 // Cloud shadows are kilometres soft, so a quarter of the resolution each way loses nothing.
