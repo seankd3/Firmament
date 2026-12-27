@@ -64,7 +64,8 @@ namespace Firmament
                     for (int i = 0; i < e.thrustTransforms.Count && PlumeCount < MaxPlumes; i++)
                     {
                         var t = e.thrustTransforms[i]; float spread = .018f + .42f * Mathf.Exp(-atm * 9), len = radius * k.Length * Mathf.Lerp(24, 62, Mathf.Exp(-atm * 6)) * (.45f + .55f * level);
-                        plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = k.Core, Edge = k.Edge, Power = k.Power * (.35f + .65f * level), Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i };
+                        var look = k; Design(part, t.forward, radius, ref look, ref len);
+                        plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level), Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i };
                         if (atm < .02f) continue;
                         if (blast && Physics.Raycast(t.position, t.forward, out var hit, 24 + radius * 60, 1 << 15, QueryTriggerInteraction.Ignore))
                         {
@@ -82,6 +83,29 @@ namespace Firmament
             if (!usedBlast) spawnDue = Mathf.Min(spawnDue, .1f); if (!usedTrail) trailDue = Mathf.Min(trailDue, .2f);
             Advance(centre, rot, cam, up, dt); Plumes.SetData(plumes, 0, 0, PlumeCount); Puffs.SetData(puffs, 0, 0, PuffCount);
         }
+
+        static readonly int StartTint = Shader.PropertyToID("_StartTint"), EndTint = Shader.PropertyToID("_EndTint"), Bright = Shader.PropertyToID("_Brightness");
+        readonly Dictionary<uint, List<Renderer>> designs = new Dictionary<uint, List<Renderer>>();
+
+        // Waterfall works out colour, brightness and size for every layer each frame and leaves them on ordinary materials. We
+        // read the result, so any pack's design steers our flame without its files being parsed or its shaders drawn.
+        bool Design(Part part, Vector3 dir, float radius, ref Look k, ref float length)
+        {
+            if (!designs.TryGetValue(part.flightID, out var layers) || layers.Count == 0) return false;
+            Vector3 a = Vector3.zero, b = Vector3.zero; float sum = 0, far = 0;
+            foreach (var r in layers)
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue; var m = r.sharedMaterial; if (m == null || !m.HasProperty(Bright) || !m.HasProperty(StartTint)) continue;
+                float w = m.GetFloat(Bright); if (w < .005f) continue; Color s = m.GetColor(StartTint), e = m.HasProperty(EndTint) ? m.GetColor(EndTint) : s; w *= Mathf.Max(s.maxColorComponent, .01f);
+                a += Lin(s) * w; b += Lin(e) * w; sum += w; var x = r.bounds.extents; far = Mathf.Max(far, 2 * (Mathf.Abs(x.x * dir.x) + Mathf.Abs(x.y * dir.y) + Mathf.Abs(x.z * dir.z)));
+            }
+            if (sum <= 0) return false;
+            // Keep our own brightness, which is matched to the scene's light; take hue and reach from the design.
+            k.Core = Hue(a / sum, k.Core); k.Edge = Hue(b / sum, k.Edge); if (far > radius * 4) length = Mathf.Clamp(far, radius * 8, radius * 140); return true;
+        }
+
+        static Vector3 Lin(Color c) => new Vector3(Mathf.Pow(Mathf.Max(c.r, 0), 2.2f), Mathf.Pow(Mathf.Max(c.g, 0), 2.2f), Mathf.Pow(Mathf.Max(c.b, 0), 2.2f));
+        static Vector3 Hue(Vector3 c, Vector3 like) { float top = Mathf.Max(c.x, Mathf.Max(c.y, c.z)); if (top < 1e-4f) return like; c = c / top + Vector3.one * .06f; return c * Mathf.Max(like.x, Mathf.Max(like.y, like.z)); }
 
         void Add(Vector3d centre, QuaternionD inv, Vector3 at, Vector3 vel, float size, float grow, float thick, float life, float heat)
         {
@@ -104,7 +128,7 @@ namespace Firmament
         void Hide(Part p)
         {
             foreach (var r in p.GetComponentsInChildren<ParticleSystemRenderer>(true)) if (!hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; }
-            foreach (var w in p.GetComponentsInChildren<Renderer>(true)) if (!hidden.ContainsKey(w) && w.sharedMaterial != null && w.sharedMaterial.shader.name.StartsWith("Waterfall/")) { hidden[w] = w.forceRenderingOff; w.forceRenderingOff = true; } // one exhaust, not two
+            foreach (var w in p.GetComponentsInChildren<Renderer>(true)) if (!hidden.ContainsKey(w) && w.sharedMaterial != null && w.sharedMaterial.shader.name.StartsWith("Waterfall/")) { hidden[w] = w.forceRenderingOff; w.forceRenderingOff = true; if (!designs.TryGetValue(p.flightID, out var l)) designs[p.flightID] = l = new List<Renderer>(); l.Add(w); } // one exhaust, not two
             foreach (var l in p.GetComponentsInChildren<KSPParticleEmitter>(true)) { var r = l.GetComponent<Renderer>(); if (r != null && !hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; } }
         }
 
@@ -112,7 +136,7 @@ namespace Firmament
         public void Off()
         {
             PlumeCount = PuffCount = 0; PlasmaB = Vector4.zero; smoke.Clear();
-            foreach (var h in hidden) if (h.Key != null) h.Key.forceRenderingOff = h.Value; hidden.Clear();
+            foreach (var h in hidden) if (h.Key != null) h.Key.forceRenderingOff = h.Value; hidden.Clear(); designs.Clear();
             StockEntry(true);
         }
 

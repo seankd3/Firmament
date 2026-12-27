@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.6.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.7.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -37,19 +37,23 @@ Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13)
 
 ## Planet packs
 Scatterer atmosphere settings load. EVE layers give clouds height, colour and map where Firmament has none of its own.
-Six-sided maps are checked on Duna; flat maps follow the same rules but have not been seen in game.
+Six-sided and flat maps are both checked on Duna.
+
+## Waterfall
+Where a part has a Waterfall design, its live colours and length steer our flame, and its own layers are hidden. Checked
+with Stock Waterfall Effects on one rocket. Shape, shock cones and distortion of the design are not reproduced.
 
 ## Motion and edges
 Players who never chose edge smoothing get Retooled's TAA (`src/Smoothing.cs`). `scripts/motion.sh` on the lawn, whole
 picture, camera still: 1.12 before, 0.16 after (mean change out of 255). Turning slowly, pixels changing by more than 12:
-10.9% before, 0.14% after. DLSS at 67% of 1080p drew dark dashes on the horizon and thin poles, cause unknown, so it is
-not the default; at 50% of 4K none were noticed.
+10.9% before, 0.14% after. DLSS at 67% of 1080p drew dark dashes on the horizon and thin poles, and does so with Firmament off too, so the fault
+is in Retooled or DLSS. It is not the default; at 50% of 4K none were noticed.
 
 ## Written, not checked
-Standing down on Parallax ground, hiding Waterfall plumes.
+Standing down on Parallax ground.
 
 ## Not started
-Waterfall templates, running beside other visual mods.
+Running beside other visual mods.
 
 ## Known faults
 Four errors from KSP's own terrain code while teleporting between worlds in tests; cause not established.
