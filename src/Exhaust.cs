@@ -65,7 +65,7 @@ namespace Firmament
                     {
                         var t = e.thrustTransforms[i]; float spread = .018f + .42f * Mathf.Exp(-atm * 9), len = radius * k.Length * Mathf.Lerp(24, 62, Mathf.Exp(-atm * 6)) * (.45f + .55f * level);
                         var look = k; Design(part, t.forward, radius, ref look, ref len);
-                        plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level), Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i };
+                        plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level) * Mathf.Lerp(.3f, 1, Mathf.Clamp01(atm * 5)) /* with no air to burn in, exhaust barely glows */, Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i };
                         if (atm < .02f) continue;
                         if (blast && Physics.Raycast(t.position, t.forward, out var hit, 24 + radius * 60, 1 << 15, QueryTriggerInteraction.Ignore))
                         {
