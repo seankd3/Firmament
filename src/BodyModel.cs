@@ -42,7 +42,7 @@ namespace Firmament
             return m;
         }
 
-        public Texture CloudMap;
+        public Texture CloudMap; public Texture[] CloudFaces; public Vector4 CloudMask;
 
         // Packs describe clouds for EVE as flat layers. We take the lowest real layer's height, colour and map, and give it depth.
         void FromEve(CelestialBody b)
@@ -54,10 +54,23 @@ namespace Firmament
                 if (o.GetValue("body") != b.bodyName || set == null || !o.TryGetValue("altitude", ref alt) || alt <= 0 || alt >= best || alt > b.atmosphereDepth * .5 || name.Contains("lightning") || name.Contains("aurora")) continue;
                 best = alt; Vector4 c = Vector4.one * 255; if (!set.TryGetValue("_Color", ref c)) { Vector3 rgb = Vector3.one * 255; if (set.TryGetValue("_Color", ref rgb)) c = rgb; }
                 float top = Mathf.Max(c.x, Mathf.Max(c.y, c.z), 1); CloudTint = new Vector3(Mathf.Pow(c.x / top, 2.2f), Mathf.Pow(c.y / top, 2.2f), Mathf.Pow(c.z / top, 2.2f));
-                string map = set.GetValue("_MainTex") ?? set.GetNode("_MainTex")?.GetValue("value"); CloudMap = map != null ? GameDatabase.Instance.GetTexture(map, false) : null;
-                // EVE's six-sided maps cannot be read this way; without a map stay sparse rather than bury the planet.
-                Clouds(alt * .8f, alt * .8f + Mathf.Max(1500, alt * .55f), CloudMap != null ? .8f : .5f, .045f * Mathf.Clamp01(c.w / 255) * Mathf.Clamp(top / 255, .3f, 1));
+                string map = set.GetValue("_MainTex") ?? set.GetNode("_MainTex")?.GetValue("value"); CloudMap = map != null ? GameDatabase.Instance.GetTexture(map, false) : null; CloudFaces = map != null && CloudMap == null ? Faces(map) : null;
+                string mask = set.GetNode("_MainTex")?.GetValue("alphaMask"); CloudMask = mask == "ALPHAMAP_R" ? new Vector4(1, 0, 0, 0) : mask == "ALPHAMAP_G" ? new Vector4(0, 1, 0, 0) : mask == "ALPHAMAP_B" ? new Vector4(0, 0, 1, 0) : mask == "ALPHAMAP_A" ? new Vector4(0, 0, 0, 1) : Vector4.zero;
+                // Without a readable map stay sparse rather than bury the planet.
+                Clouds(alt * .8f, alt * .8f + Mathf.Max(1500, alt * .55f), CloudMap != null || CloudFaces != null ? .8f : .5f, .045f * Mathf.Clamp01(c.w / 255) * Mathf.Clamp(top / 255, .3f, 1));
             }
+        }
+
+        // A six-sided map is a named set of six ordinary textures.
+        static Texture[] Faces(string name)
+        {
+            foreach (var root in GameDatabase.Instance.GetConfigNodes("EVE_TEXTURE_CONFIG")) foreach (var o in root.GetNodes("OBJECT"))
+            {
+                if (o.GetValue("name") != name || o.GetValue("type") != "TEX_CUBE_6") continue; var f = new Texture[6]; int i = 0;
+                foreach (var k in new[] { "texXp", "texXn", "texYp", "texYn", "texZp", "texZn" }) { f[i] = o.HasValue(k) ? GameDatabase.Instance.GetTexture(o.GetValue(k), false) : null; if (f[i++] == null) return null; }
+                return f;
+            }
+            return null;
         }
 
         // Planet packs often describe their air for Scatterer. Its coefficients are per kilometre and its heights in kilometres.

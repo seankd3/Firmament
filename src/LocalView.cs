@@ -197,7 +197,10 @@ namespace Firmament
             model = BodyModel.For(b); Bind(atm);
             Run(atm, "Transmittance", "_Out", trans, 32, 16, 1);
             int k = atm.FindKernel("MultiScatter"); atm.SetTexture(k, "_TransLut", trans); Run(atm, "MultiScatter", "_Out", ms, 4, 4, 1);
-            if (model.CloudMap != null) { int w = clouds.FindKernel("WeatherFromMap"); clouds.SetTexture(w, "_PackMap", model.CloudMap); clouds.SetFloat("_PackAlpha", GraphicsFormatUtility.HasAlphaChannel(model.CloudMap.graphicsFormat) ? 1 : 0); Run(clouds, "WeatherFromMap", "_Out", weather, 256, 128, 1); packWeather = true; }
+            if (model.CloudMap != null || model.CloudFaces != null)
+            {
+                int w = clouds.FindKernel("WeatherFromMap"); var flat = model.CloudMap ?? Texture2D.blackTexture; var any = model.CloudFaces?[0] ?? model.CloudMap; clouds.SetTexture(w, "_PackMap", flat); int i = 0; foreach (var n in new[] { "_FaceXp", "_FaceXn", "_FaceYp", "_FaceYn", "_FaceZp", "_FaceZn" }) clouds.SetTexture(w, n, model.CloudFaces != null ? model.CloudFaces[i++] : flat);
+                clouds.SetFloat("_PackCube", model.CloudFaces != null ? 1 : 0); clouds.SetVector("_PackMask", model.CloudMask); clouds.SetFloat("_PackAlpha", GraphicsFormatUtility.HasAlphaChannel(any.graphicsFormat) ? 1 : 0); Run(clouds, "WeatherFromMap", "_Out", weather, 256, 128, 1); packWeather = true; }
             else if (packWeather) { Run(clouds, "Weather", "_Out", weather, 256, 128, 1); packWeather = false; }
             FindMaps(b); stock.Restore(); stock.Hide(b);
         }
