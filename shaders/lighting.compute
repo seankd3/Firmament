@@ -142,8 +142,8 @@ float TreeShade(float3 p, float3 n) {
 [numthreads(8,8,1)] void GiFilter(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low); float dz = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
     float z = EyeDepth(dz); float3 n = _G2.SampleLevel(sampler_PointClamp, uv, 0).xyz * 2 - 1; float4 s = 0, m1 = 0, m2 = 0; float ws = 0, wn = 0;
-    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { int2 q = clamp(int2(id.xy) + int2(x, y), 0, int2(_Low.xy) - 1); float2 qu = (q + .5) * _Low.zw; float qz = EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, qu, 0), 0)); float3 qn = _G2.SampleLevel(sampler_PointClamp, qu, 0).xyz * 2 - 1; float w = exp(-abs(qz - z) / (z * .012 + .02)) * pow(saturate(dot(n, qn)), 8) + 1e-5; float4 c = _GiTex[q]; s += c * w; ws += w; m1 += c; m2 += c * c; }
-    s /= ws; m1 /= 25; m2 = sqrt(max(m2 / 25 - m1 * m1, 0)); float4 pc = mul(_Reproj, float4(Ray(uv) * z, 1)); float2 pu = pc.xy / pc.w * .5 + .5; float w = pc.w > 0 && all(pu > 0) && all(pu < 1) ? _LightP.z : 0;
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { if ((x + y) & 1) continue; /* checkerboard */ int2 q = clamp(int2(id.xy) + int2(x, y), 0, int2(_Low.xy) - 1); float2 qu = (q + .5) * _Low.zw; float qz = EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, qu, 0), 0)); float3 qn = _G2.SampleLevel(sampler_PointClamp, qu, 0).xyz * 2 - 1; float w = exp(-abs(qz - z) / (z * .012 + .02)) * pow(saturate(dot(n, qn)), 8) + 1e-5; float4 c = _GiTex[q]; s += c * w; ws += w; m1 += c; m2 += c * c; }
+    s /= ws; m1 /= 13; m2 = sqrt(max(m2 / 13 - m1 * m1, 0)); float4 pc = mul(_Reproj, float4(Ray(uv) * z, 1)); float2 pu = pc.xy / pc.w * .5 + .5; float w = pc.w > 0 && all(pu > 0) && all(pu < 1) ? _LightP.z : 0;
     float4 h = clamp(_GiHist.SampleLevel(sampler_LinearClamp, pu, 0), m1 - m2 * 1.5, m1 + m2 * 1.5); _Out[id.xy] = lerp(s, h, w);
 }
 float4 GiAt(float2 uv, float z, float3 n) {

@@ -60,7 +60,9 @@ float Fbm3(float3 p, int o) { float a = .5, s = 0; for (int i = 0; i < o; i++) {
     for (int i = 0; i < steps && T > .008; i++, t += dt) {
         float h = HeightAt(_CamH, mu, t), lod = saturate((t - 60000) / 240000) , hf; float3 bp = cb + db * t;
         float d = Density(bp, h, lod, t < 60000, hf);
-        if (d <= 0) continue;
+        if (d <= 0) { if (++empty > 2) { t += dt; i++; } continue; } // clear air: stride
+        if (empty > 2) { empty = 0; t -= dt * 1.5; i--; continue; } // just met a cloud mid-stride: step back and enter it finely
+        empty = 0;
         float smu = ((_R + _CamH) * sunUp + t * cs) / (_R + h), od = SunOd(bp, sb, h, smu, lod);
         float3 sun = SunTrans(h, smu) * _SunE, S = 0; float a = 1, b = 1, c = 1;
         // Wrenninge multiple-scattering octaves: light diffuses deeper with less direction.

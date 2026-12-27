@@ -19,6 +19,20 @@ namespace Firmament
         public Material Stone { get; private set; }
         public Material Tree { get; private set; }
         AssetBundle bundle, raster; bool mapWas;
+        /// <summary>Parallax already covers the ground, so ours stays bare while it is installed.</summary>
+        public bool GroundTaken { get; private set; }
+
+        // These draw the same sky, clouds or final image. Two at once would look wrong and cost double, so step aside.
+        static readonly Dictionary<string, string> Rivals = new Dictionary<string, string> { { "Scatterer", "Scatterer" }, { "EVEManager", "Environmental Visual Enhancements" }, { "TUFX", "TUFX" }, { "KS3P", "KS3P" }, { "KSPRaytracing", "KSPRaytracing" }, { "Firefly", "Firefly" }, { "CinematicShaders", "Cinematic Shaders" } };
+
+        bool Clash()
+        {
+            var names = new HashSet<string>(System.AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name), System.StringComparer.OrdinalIgnoreCase); GroundTaken = names.Contains("ParallaxContinued") || names.Contains("Parallax");
+            var found = Rivals.Where(r => names.Contains(r.Key)).Select(r => r.Value).ToList(); if (found.Count == 0) return false;
+            string list = string.Join(", ", found); Debug.LogWarning("[Firmament] Staying off beside: " + list);
+            PopupDialog.SpawnPopupDialog(new Vector2(.5f, .5f), new Vector2(.5f, .5f), "FirmamentClash", "Firmament is off", "Firmament replaces these mods and cannot run beside them:\n\n" + list + "\n\nRemove them to use Firmament, or remove Firmament to keep them.", "OK", true, HighLogic.UISkin);
+            return true;
+        }
 
         /// <summary>Starts the renderer; development reloads call this on a freshly loaded assembly.</summary>
         public static void Boot() => new GameObject("Firmament").AddComponent<Loader>();
@@ -33,6 +47,7 @@ namespace Firmament
             if (Instance != null) { Destroy(this); return; }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            if (Clash()) { enabled = false; return; }
             bundle = AssetBundle.LoadFromFile(KSPUtil.ApplicationRootPath + "GameData/Firmament/Shaders/firmament.bundle");
             if (bundle == null) { Debug.LogError("[Firmament] Shader bundle missing; staying off"); enabled = false; return; }
             foreach (var cs in bundle.LoadAllAssets<ComputeShader>()) Shaders[cs.name] = cs;

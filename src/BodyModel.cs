@@ -25,7 +25,7 @@ namespace Firmament
             m.RayB *= k * Mathf.Sqrt(p); m.MieB *= k * 1.1f; m.MieA *= k; m.OzB *= 25000 / m.OzC;
             switch (b.bodyName)
             {
-                default: m.FromPack(b, k * Mathf.Sqrt(p)); break;
+                default: if (!m.FromScatterer(b)) m.FromPack(b, k * Mathf.Sqrt(p)); break;
                 case "Kerbin": m.Clouds(1500, 5200, .72f, .055f); break;
                 case "Laythe": m.Clouds(1200, 4600, .62f, .05f); break;
                 case "Eve":
@@ -39,6 +39,19 @@ namespace Firmament
                     m.RayB = new Vector3(5e-6f, 12e-6f, 5e-6f); m.MieB = new Vector3(3e-6f, 5e-6f, 2e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
             }
             return m;
+        }
+
+        // Planet packs often describe their air for Scatterer. Its coefficients are per kilometre and its heights in kilometres.
+        bool FromScatterer(CelestialBody b)
+        {
+            foreach (var root in GameDatabase.Instance.GetConfigNodes("Scatterer_atmosphere")) foreach (var a in root.GetNodes("Atmo"))
+            {
+                if (a.GetValue("name") != b.bodyName) continue; Vector3 ray = Vector3.zero, mie = Vector3.zero; float hr = 0, hm = 0;
+                if (!a.TryGetValue("m_betaR", ref ray) || !a.TryGetValue("HR", ref hr) || hr <= 0) return false; a.TryGetValue("BETA_MSca", ref mie); a.TryGetValue("HM", ref hm); a.TryGetValue("m_mieG", ref MieG);
+                RayB = ray * .001f; RayH = hr * 1000; MieB = mie * .001f; MieA = MieB * .11f; MieH = Mathf.Max(hm * 1000, 100); MieG = Mathf.Clamp(MieG, 0, .9f); OzB = Vector3.zero;
+                if (b.ocean && b.atmosphereContainsOxygen) Clouds((float)b.atmosphereDepth * .021f, (float)b.atmosphereDepth * .074f, .68f, .05f); return true;
+            }
+            return false;
         }
 
         // Worlds we do not know carry their sky colour as the wavelengths of the stock sky dome, which planet packs set.

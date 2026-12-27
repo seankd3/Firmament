@@ -7,6 +7,7 @@ namespace Firmament
     public class ImagePass : MonoBehaviour
     {
         Camera cam; CommandBuffer buffer; ComputeShader comp; ComputeBuffer exposure; int frame;
+        static ImagePass current;
         const int Mips = 7;
         static readonly RenderTargetIdentifier Target = BuiltinRenderTextureType.CameraTarget;
         static int Id(string s) => Shader.PropertyToID(s);
@@ -18,8 +19,10 @@ namespace Firmament
         /// <summary>Moves the pass to the given camera, or turns it off with null.</summary>
         public static void Assign(Camera target)
         {
-            foreach (var p in Resources.FindObjectsOfTypeAll<ImagePass>()) if (p.cam != target) DestroyImmediate(p);
-            if (target != null && target.GetComponent<ImagePass>() == null) target.gameObject.AddComponent<ImagePass>();
+            // Runs every frame, so it must not search the scene: there is only ever one pass, and this is it.
+            if (current != null && current.cam == target) return;
+            if (current != null) DestroyImmediate(current);
+            current = target != null ? target.gameObject.AddComponent<ImagePass>() : null;
         }
 
         void Awake()

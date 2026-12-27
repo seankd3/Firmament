@@ -60,7 +60,7 @@ namespace Firmament
             if (b == null) return;
             // Our sea replaces the stock one for this camera only, so buoyancy and other views keep working.
             if (b.ocean && (cam.cullingMask & Water) != 0) { cam.cullingMask &= ~Water; hidWater = true; }
-            if (ssr == null) ssr = GetComponents<MonoBehaviour>().FirstOrDefault(m => m.GetType().Name == "ScreenSpaceReflections"); if (ssr != null && ssr.enabled) ssr.enabled = false;
+            if (ssr == null && frame % 60 == 1) ssr = GetComponents<MonoBehaviour>().FirstOrDefault(m => m.GetType().Name == "ScreenSpaceReflections"); if (ssr != null && ssr.enabled) ssr.enabled = false;
             // Jumps in time or a new light angle make last frame's clouds and bounced light wrong.
             double ut = Planetarium.GetUniversalTime(); if (Math.Abs(ut - lastUt) > 30) havePrev = false; lastUt = ut;
             foreach (var c in Camera.allCameras) if (c.name == "GalaxyCamera" || c.name == "Camera ScaledSpace" || c == cam) c.allowHDR = true;
@@ -107,7 +107,7 @@ namespace Firmament
             surf.SetVector("_WaterDeep", model.WaterDeep); surf.SetVector("_WaterAbs", model.WaterAbs); surf.SetFloat("_WaveAmp", 1); surf.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); WaveOrigin(b, camBody, rot, (Vector3)up); surf.SetFloat("_HasMap", planetTex != null ? 1 : 0); surf.SetFloat("_Time", Time.time % 3600);
             comp.SetFloat("_SunAng", (float)(Planetarium.fetch.Sun.Radius / (Planetarium.fetch.Sun.position - (Vector3d)transform.position).magnitude) * .62f);
                         Vector4 Tile(double n) => new Vector4((float)(camBody.x / n - Math.Floor(camBody.x / n)), (float)(camBody.y / n - Math.Floor(camBody.y / n)), (float)(camBody.z / n - Math.Floor(camBody.z / n)), 0);
-            light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail ? 1 : 0);
+            light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail && !Loader.Instance.GroundTaken ? 1 : 0);
             bool flight = HighLogic.LoadedScene == GameScenes.FLIGHT; if (flight && O.Exhaust) fire.Update(b, centre, rot, transform.position, (Vector3)up); else fire.Off();
             foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600);
             // Cells must keep their identity as the camera moves, so the origin wraps far outside the range of the grass.
@@ -118,7 +118,7 @@ namespace Firmament
             grass.SetVector("_GrassOrg", new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)));
              comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
 
-            SunMap(toSun, rel); light.SetMatrix("_TreeVP", sunVp); light.SetFloat("_TreeShadowOn", O.Trees && b.atmosphere && b.ocean && h < 20000 && Loader.Instance.Tree != null ? 1 : 0); FarWorlds(b, w);
+            SunMap(toSun, rel); light.SetMatrix("_TreeVP", sunVp); light.SetFloat("_TreeShadowOn", O.Trees && !Loader.Instance.GroundTaken && b.atmosphere && b.ocean && h < 20000 && Loader.Instance.Tree != null ? 1 : 0); FarWorlds(b, w);
             BuildLawn(gpu, b, (float)h, w, ht);
             altitude = h; LightScene(b, sun, (float)h);
             BuildLight(w, ht, lw, lh); BuildAir(w, ht, lw, lh);
@@ -293,7 +293,7 @@ namespace Firmament
         {
             if (depth == null || depth.width != w || depth.height != h) { if (depth != null) depth.Release(); depth = Tex(w, h, RenderTextureFormat.RFloat); depth.filterMode = FilterMode.Point; }
             var c = lawn; c.Clear(); c.Blit(SceneDepth, depth);
-            var m = Loader.Instance; bool lush = O.Grass && m.Grass != null && b.atmosphere, stony = O.Stones && m.Stone != null, woods = O.Trees && m.Tree != null && b.atmosphere && b.ocean; if (alt > 20000 || !lush && !stony && !woods || b.pqsController == null) return;
+            var m = Loader.Instance; bool free = !m.GroundTaken, lush = free && O.Grass && m.Grass != null && b.atmosphere, stony = free && O.Stones && m.Stone != null, woods = free && O.Trees && m.Tree != null && b.atmosphere && b.ocean; if (alt > 20000 || !lush && !stony && !woods || b.pqsController == null) return;
             Classify(c, Class2, w, h); if (lush) Sow(c, "Plant", m.Grass, blades, bladeArgs, 15, vp, b, w, h); if (stony) Sow(c, "Scatter", m.Stone, stones, stoneArgs, 144, vp, b, w, h);
             if (woods)
             {

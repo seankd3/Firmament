@@ -29,6 +29,6 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
 }
 float SunOd(float3 bp, float3 sb, float h, float smu, float lod) {
     float od = 0, t = 0, st = 55, x;
-    for (int i = 0; i < 6; i++) { float m = t + st * .5; float3 p = bp + sb * m; float hh = HeightAt(h, smu, m); if (hh > _CloudA.y) break; od += Density(p, hh, lod, i < 2, x) * st; t += st; st *= 1.9; }
+    for (int i = 0; i < 5; i++) { float m = t + st * .5; float3 p = bp + sb * m; float hh = HeightAt(h, smu, m); if (hh > _CloudA.y) break; od += Density(p, hh, lod, i < 2, x) * st; t += st; st *= 2.2; }
     return od;
 }
