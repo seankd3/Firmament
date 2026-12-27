@@ -25,6 +25,7 @@ namespace Firmament
             m.RayB *= k * Mathf.Sqrt(p); m.MieB *= k * 1.1f; m.MieA *= k; m.OzB *= 25000 / m.OzC;
             switch (b.bodyName)
             {
+                default: m.FromPack(b, k * Mathf.Sqrt(p)); break;
                 case "Kerbin": m.Clouds(1500, 5200, .72f, .055f); break;
                 case "Laythe": m.Clouds(1200, 4600, .62f, .05f); break;
                 case "Eve":
@@ -38,6 +39,14 @@ namespace Firmament
                     m.RayB = new Vector3(5e-6f, 12e-6f, 5e-6f); m.MieB = new Vector3(3e-6f, 5e-6f, 2e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
             }
             return m;
+        }
+
+        // Worlds we do not know carry their sky colour as the wavelengths of the stock sky dome, which planet packs set.
+        void FromPack(CelestialBody b, float scale)
+        {
+            if (b.afg == null) return; Color w = b.afg.waveLength; float F(float x, float earth, float rate) => x > .05f ? rate * Mathf.Clamp(Mathf.Pow(earth / x, 4), .05f, 12) * scale : rate * scale;
+            RayB = new Vector3(F(w.r, .65f, 5.8e-6f), F(w.g, .57f, 13.56e-6f), F(w.b, .475f, 33.1e-6f));
+            if (b.ocean && b.atmosphereContainsOxygen) Clouds((float)b.atmosphereDepth * .021f, (float)b.atmosphereDepth * .074f, .68f, .05f);
         }
 
         void Clouds(float bottom, float top, float cover, float density) { CloudBottom = bottom; CloudTop = top; CloudCover = cover; CloudDensity = density; }
