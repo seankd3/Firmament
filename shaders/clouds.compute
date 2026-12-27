@@ -104,10 +104,13 @@ float4 Veil(uint3 id, out float t) {
     float3 db = mul((float3x3)_ToBody, dir), bp = _BodyCam * (_R + _CamH) + db * t, n = normalize(bp), q = bp + float3(_Wind.x, 0, _Wind.y) * 1.7;
     float w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(n), 0).b; if (w <= .05) { t = 0; return float4(0, 0, 0, 1); }
     // Winds aloft comb the ice into long threads; the weave bends with the weather so threads never run dead straight.
-    float3 bend = _Base.SampleLevel(sampler_LinearRepeat, q / 610000, 0).gba - .5; q.y += dot(bend, 1) * 11000;
-    float a = _Base.SampleLevel(sampler_LinearRepeat, q * float3(1, 5.5, 1) / 150000, 0).r, b = _Base.SampleLevel(sampler_LinearRepeat, q * float3(1, 7, 1) / 41000 + .4, 0).g;
-    float fine = lerp(.5, _Detail.SampleLevel(sampler_LinearRepeat, q * float3(1, 6, 1) / 15000, 0).r, 1 - smoothstep(40000, 200000, t));
-    float body = smoothstep(.1, .8, w), thread = saturate((a * .5 + b * .3 + fine * .3 - .3 - .16 * (1 - body)) * 2.9), od = _CloudB.z * body * thread * thread * (1 + thread);
+    // Three sizes of thread, each bent by the one above, so the sheet curls and frays instead of looking combed.
+    float3 bend = _Base.SampleLevel(sampler_LinearRepeat, q / 610000, 0).gba - .5; q += bend.yxz * float3(9000, 15000, 9000);
+    float4 wide = _Base.SampleLevel(sampler_LinearRepeat, q * float3(1, 3.2, 1) / 130000, 0); q += (wide.gba - .5) * 5200;
+    float a = wide.r, b = _Base.SampleLevel(sampler_LinearRepeat, q * float3(1, 3, 1) / 36000 + .4, 0).g;
+    float close = lerp(.5, _Detail.SampleLevel(sampler_LinearRepeat, q * float3(1, 4, 1) / 15000, 0).r, 1 - smoothstep(40000, 200000, t)), frayed = lerp(.5, _Base.SampleLevel(sampler_LinearRepeat, q.zyx * float3(1, 2.2, 1) / 17000 + .7, 0).r, 1 - smoothstep(250000, 900000, t));
+    float fine = close * .5 + frayed * .5;
+    float body = smoothstep(.1, .8, w), thread = saturate((a * .42 + b * .32 + fine * .42 - .36 - .16 * (1 - body)) * 3.4), od = _CloudB.z * body * thread * thread * (1 + thread);
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
     float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
     float3 S = SunTrans(h, smu) * _SunE * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
