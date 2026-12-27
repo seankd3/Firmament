@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.3.9.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.4.0.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -64,4 +64,6 @@ Four errors from KSP's own terrain code while teleporting between worlds in test
 - `tools/build_shaders.py` compiles HLSL and writes Unity bundles without the Unity editor.
 - `scripts/up.sh` waits for 14 GB of free memory, then boots a separate test copy on a hidden display; `scripts/reload.sh` swaps new code into it live.
 - `scripts/view.sh <name> <hour> pad 0 0` saves a shot to `run/shots`.
+- Never enable or disable a camera while a frame is being drawn: Retooled's edge smoothing follows the camera stack, and the
+  whole flight view disappears. Change its culling mask instead (`src/Exhaust.cs`, StockEntry).
 - `docs/research/` holds findings from about 230 KSP graphics repositories, with licences.

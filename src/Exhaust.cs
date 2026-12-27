@@ -17,13 +17,13 @@ namespace Firmament
         readonly Plume[] plumes = new Plume[MaxPlumes]; readonly Puff[] puffs = new Puff[MaxPuffs];
         readonly List<Smoke> smoke = new List<Smoke>(); readonly Dictionary<Renderer, bool> hidden = new Dictionary<Renderer, bool>();
         readonly System.Random rnd = new System.Random(7); float nextScan, spawnDue, trailDue;
-        CelestialBody body; int stockAero = -1; float padScan;
+        CelestialBody body; float padScan;
         public Vector4 PlasmaA, PlasmaB, PlasmaC;
 
         // Stock already works out how hard the air is hitting; only its picture is replaced.
         void Entry(Vector3 cam)
         {
-            PlasmaB = Vector4.zero; var v = FlightGlobals.ActiveVessel; StockEntry(v == null || v.srf_velocity.magnitude < 200); if (v == null) return;
+            PlasmaB = Vector4.zero; var v = FlightGlobals.ActiveVessel; StockEntry(false); if (v == null) return;
             Vector3 vel = v.srf_velocity; if (vel.magnitude < 200) return;
             double rho = v.atmDensity; float heat = Mathf.Clamp01((vel.magnitude - 1000) / 700), flux = (float)(rho * Math.Pow(vel.magnitude / 1000, 3)), power = Mathf.Clamp01(flux * 9) * heat + Mathf.Clamp01((float)(rho * .9)) * Mathf.Clamp01(1 - Mathf.Abs((float)v.mach - 1.15f) * 3.2f) * .06f;
             if (power < .003f) return;
@@ -140,11 +140,22 @@ namespace Firmament
             StockEntry(true);
         }
 
-        // This is the player's own setting, and KSP may write it to disk, so it is only borrowed while our glow shows.
+        // KSP draws its entry flames and shock cone with a camera of their own. It is left running but given nothing to see:
+        // turning it off in mid-frame breaks the camera stack that edge smoothing reads. The player's settings stay untouched.
+        Camera entryCam; int entryMask, entryLit; Light entryLight;
         void StockEntry(bool show)
         {
-            if (!show && stockAero < 0) { stockAero = GameSettings.AERO_FX_QUALITY; GameSettings.AERO_FX_QUALITY = 0; }
-            else if (show && stockAero >= 0) { GameSettings.AERO_FX_QUALITY = stockAero; stockAero = -1; }
+            if (!show)
+            {
+                var fx = FXCamera.Instance; if (fx == null) { entryCam = null; return; }
+                if (entryCam == null)
+                {
+                    entryCam = fx.GetComponent<Camera>(); if (entryCam == null) return; entryMask = entryCam.cullingMask;
+                    var a = UnityEngine.Object.FindObjectOfType<AerodynamicsFX>(); entryLight = a != null ? a.fxLight : null; if (entryLight != null) entryLit = entryLight.cullingMask;
+                }
+                entryCam.cullingMask = 0; if (entryLight != null) entryLight.cullingMask = 0;
+            }
+            else if (entryCam != null) { entryCam.cullingMask = entryMask; if (entryLight != null) entryLight.cullingMask = entryLit; entryCam = null; entryLight = null; }
         }
 
         public void Release() { Off(); Plumes.Release(); Puffs.Release(); }
