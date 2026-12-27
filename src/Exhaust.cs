@@ -50,7 +50,7 @@ namespace Firmament
             if (b != body) { smoke.Clear(); body = b; }
             Entry(cam); PlumeCount = 0; float dt = Mathf.Min(Time.deltaTime, .1f); bool scan = Time.unscaledTime > nextScan; if (scan) nextScan = Time.unscaledTime + .5f;
             if (Time.unscaledTime > padScan) { padScan = Time.unscaledTime + 5; foreach (var r in UnityEngine.Object.FindObjectsOfType<ParticleSystemRenderer>()) if (r.name.StartsWith("PadSmoke") && !hidden.ContainsKey(r)) { hidden[r] = r.forceRenderingOff; r.forceRenderingOff = true; } }
-            spawnDue += dt; trailDue += dt; bool blast = spawnDue > .09f, trail = trailDue > .16f; if (blast) spawnDue = 0; if (trail) trailDue = 0; bool usedTrail = false, usedBlast = false;
+            spawnDue += dt; trailDue += dt; bool blast = spawnDue > .15f, trail = trailDue > .16f; if (blast) spawnDue = 0; if (trail) trailDue = 0; bool usedTrail = false, usedBlast = false; int blasts = 0; Vector3 blastAt = default; float blastPower = 0, blastRadius = 0, blastSum = 0;
             QuaternionD inv = QuaternionD.Inverse(rot);
             foreach (var v in FlightGlobals.VesselsLoaded)
             {
@@ -70,17 +70,19 @@ namespace Firmament
                         if (blast && Physics.Raycast(t.position, t.forward, out var hit, 24 + radius * 60, 1 << 15, QueryTriggerInteraction.Ignore))
                         {
                             float power = Mathf.Clamp01(radius / .8f) * level * (1 - hit.distance / (24 + radius * 60)); usedBlast = true;
-                            for (int n = 0; n < (PlumeCount < 4 ? 2 : 1); n++)
-                            {
-                                float a = (float)rnd.NextDouble() * 6.283f; var side = Quaternion.AngleAxis(a * 57.3f, up) * Vector3.Cross(up, Math.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
-                                Add(centre, inv, hit.point + side * 2 + up * 1.5f, side * (13 + 14 * (float)rnd.NextDouble()) * (.4f + power) + up * 1.6f, 2.2f + 2 * radius, 3.4f + 2.5f * power, .22f * (.3f + power), 7 + 5 * (float)rnd.NextDouble(), 1);
-                            }
+                            blasts++; if (rnd.NextDouble() * blasts < 1) { blastAt = hit.point; blastPower = power; blastRadius = radius; } blastSum += power;
                         }
                         else if (trail && k.Soot > .3f) { usedTrail = true; Add(centre, inv, t.position + t.forward * len * .8f, t.forward * 6, radius * 2.6f, 1.5f, .16f * Mathf.Clamp01(atm * 2), 8, .5f); }
                     }
                 }
             }
-            if (!usedBlast) spawnDue = Mathf.Min(spawnDue, .1f); if (!usedTrail) trailDue = Mathf.Min(trailDue, .2f);
+            // However many engines fire, one blast feeds one cloud: a few large puffs that live out their lives, never a crowd cut short.
+            if (blasts > 0) for (int n = 0; n < 2; n++)
+            {
+                float a = (float)rnd.NextDouble() * 6.283f, big = Mathf.Min(1.7f, Mathf.Sqrt(Mathf.Max(1, blastSum))); var side = Quaternion.AngleAxis(a * 57.3f, up) * Vector3.Cross(up, Math.Abs(up.y) < .9f ? Vector3.up : Vector3.right).normalized;
+                Add(centre, inv, blastAt + side * 2 * big + up * 1.5f, side * (13 + 14 * (float)rnd.NextDouble()) * (.4f + blastPower) + up * 1.6f, (2.4f + 2 * blastRadius) * big, (3.6f + 2.5f * blastPower) * big, .24f * (.3f + blastPower), 6 + 4 * (float)rnd.NextDouble(), 1);
+            }
+            if (!usedBlast) spawnDue = Mathf.Min(spawnDue, .2f); if (!usedTrail) trailDue = Mathf.Min(trailDue, .2f);
             Advance(centre, rot, cam, up, dt); Plumes.SetData(plumes, 0, 0, PlumeCount); Puffs.SetData(puffs, 0, 0, PuffCount);
         }
 
@@ -115,7 +117,7 @@ namespace Firmament
         {
             // A rocket held down keeps blowing its own smoke away: once the pad is full, new puffs come thinner and leave faster.
             float full = Mathf.Clamp01((smoke.Count - 16) / 40f); thick *= 1 - .72f * full; vel *= 1 + .9f * full; life *= 1 - .45f * full;
-            if (smoke.Count >= MaxPuffs) smoke.RemoveAt(0);
+            if (smoke.Count >= MaxPuffs) return; // wait for room: removing one still in view makes the whole cloud blink
             smoke.Add(new Smoke { Body = inv * ((Vector3d)at - centre), Vel = inv * vel, Size = size, Grow = grow, Thick = thick, Life = life, Heat = heat, Seed = (float)rnd.NextDouble() * 10 });
         }
 
@@ -127,7 +129,7 @@ namespace Firmament
             foreach (var s in smoke)
             {
                 float u = s.Age / s.Life, r = s.Size + s.Grow * (1 - Mathf.Exp(-s.Age * .55f)) * 3; Vector3 rel = rot * (s.Body - camBody);
-                puffs[PuffCount++] = new Puff { Pos = rel, Radius = r, Density = s.Thick * Mathf.Clamp01(s.Age * 5) * Mathf.Pow(1 - u, 1.5f) * Mathf.Min(1, 5 / r * 1.6f), Heat = s.Heat * Mathf.Exp(-s.Age * 6), Seed = s.Seed, Age = s.Age };
+                puffs[PuffCount++] = new Puff { Pos = rel, Radius = r, Density = s.Thick * Mathf.SmoothStep(0, 1, s.Age * 2) * Mathf.Pow(1 - u, 1.5f) * Mathf.Min(1, 5 / r * 1.6f), Heat = s.Heat * Mathf.Exp(-s.Age * 6), Seed = s.Seed, Age = s.Age };
             }
         }
 
