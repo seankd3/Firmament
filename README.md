@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.4.5.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.4.6.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -56,8 +56,6 @@ Standing down on Parallax ground.
 Running beside other visual mods.
 
 ## Known faults
-Once, with the camera about ankle height on Kerbin, the near ground showed as dark water (as if seen from below). It did
-not return at the same spot with the camera measured 0.35 m above ground. An early 0.3 shot looked similar. Unexplained.
 Bands on Bop's ground are also there with Firmament off, at the same spot; Pol's look the same but were not compared.
 All 13 worlds besides Kerbin, the Mun and Jool were visited at the surface in 0.3.7 without errors (`docs/worlds.png`).
 Four errors from KSP's own terrain code while teleporting between worlds in tests; cause not established.

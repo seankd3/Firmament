@@ -66,6 +66,7 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag; float4 _C
 }
 [numthreads(64,1,1)] void Grove(uint3 id : SV_DispatchThreadID) {
     if (_ForestTag[id.x] == 0) return; Tree t = _Forest[id.x]; float3 p = mul(t.at - _GrassOrg, (float3x3)_ToBody); float d = length(p); if (d > _GrassP.x * 1.3) { _ForestTag[id.x] = 0; return; }
+    { float up = -dot(p, _Up), side = length(p + _Up * up), f = up / t.size; if (f > .09 && f < 1 && side < t.size * .26 * (1 - f) + .35) return; } // never fill the view with the inside of a tree
     // If the view passes clean under the trunk, the ground has dropped away since this tree was planted: give up its place.
     float4 q = mul(_SpotVP, float4(p, 1)); if (q.w > 1) { float2 u = float2(q.x, -q.y) / q.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z > 0 && (EyeDepth(z) - q.w) * d / q.w * abs(dot(p, _Up)) / d > 1.1) { _ForestTag[id.x] = 0; return; } } }
     if (d > 220 && dot(p, normalize(_RayO + (_RayX + _RayY) * .5)) < d * .35) return; float s = smoothstep(_GrassP.x * 1.25, _GrassP.x * .85, d); if (s <= .01) return;

@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.4.5.0")]
-[assembly: KSPAssembly("Firmament", 0, 4, 5)]
+[assembly: AssemblyVersion("0.4.6.0")]
+[assembly: KSPAssembly("Firmament", 0, 4, 6)]
 
 namespace Firmament
 {
@@ -66,6 +66,7 @@ namespace Firmament
         {
             // Wherever our view is not the one drawing (map, tracking station, editors, menus) the stock sun and planet air must show.
             bool map = MapView.MapIsEnabled, away = map || HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER;
+            if (nearWas > 0 && !HighLogic.LoadedSceneIsFlight) SeeFar();
             if (away != mapWas) { mapWas = away; foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) v.MapOpen(away); }
             if (HighLogic.LoadedSceneIsEditor) { ImagePass.Assign(Camera.main); return; }
             if (HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER) { ImagePass.Assign(null); return; }
@@ -73,13 +74,25 @@ namespace Firmament
             Camera world = null, inside = null;
             foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
             ImagePass.Assign(map ? null : inside != null ? inside : world);
+            if (world != null && HighLogic.LoadedSceneIsFlight) SeeClose(world);
             foreach (var cam in Camera.allCameras)
                 if (cam.name == "Camera 00" && cam.GetComponent<LocalView>() == null) cam.gameObject.AddComponent<LocalView>();
         }
 
+        // KSP draws nothing nearer than about 20 cm. With the camera down in the grass that slices the ground open and shows the
+        // sea beneath it, so the limit shrinks with the height above ground and returns as soon as there is room.
+        float nearWas = -1; Camera nearCam;
+        void SeeFar() { if (nearWas > 0 && nearCam != null) nearCam.nearClipPlane = nearWas; nearWas = -1; nearCam = null; }
+        void SeeClose(Camera cam)
+        {
+            var up = (Vector3)FlightGlobals.upAxis; bool low = Physics.Raycast(cam.transform.position + up * .5f, -up, out var hit, 1.5f, 1 << 15, QueryTriggerInteraction.Ignore);
+            if (low) { if (nearCam != cam) { SeeFar(); nearCam = cam; nearWas = cam.nearClipPlane; } cam.nearClipPlane = Mathf.Clamp((hit.distance - .5f) * .45f, .015f, nearWas); }
+            else SeeFar();
+        }
+
         void OnDestroy()
         {
-            ImagePass.Assign(null); foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
+            SeeFar(); ImagePass.Assign(null); foreach (var v in Resources.FindObjectsOfTypeAll<LocalView>()) DestroyImmediate(v);
             if (bundle != null) bundle.Unload(true); if (raster != null) raster.Unload(true); if (Mask != null) Destroy(Mask); if (Grass != null) Destroy(Grass); if (Stone != null) Destroy(Stone); if (Tree != null) Destroy(Tree);
             if (Instance == this) Instance = null;
         }
