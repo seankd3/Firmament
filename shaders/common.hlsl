@@ -52,7 +52,7 @@ float2 LutUv(float h, float mu) { // square-root spacing keeps detail at the hor
     return float2(x, sqrt(saturate(h / _AtmH)));
 }
 float3 SunTrans(float h, float mu) {
-    if (h >= _AtmH) return HitSphere(h, mu, 0).x > 0 ? 0 : 1;
+    if (h >= _AtmH) { float2 g = HitSphere(h, mu, 0); return g.x <= g.y && g.x > 0 ? 0 : 1; } // a miss comes back as x > y
     float2 uv = LutUv(h, mu);
     return _TransLut.SampleLevel(sampler_LinearClamp, uv, 0).rgb;
 }
