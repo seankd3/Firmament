@@ -222,15 +222,19 @@ namespace Firmament
             }
             begin.Clear(); begin.SetRenderTarget(shadow); begin.ClearRenderTarget(false, true, Color.white); begin.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
             var c = lit; c.Clear(); Temp(c, Src, w, h); Temp(c, Dir, w, h); Temp(c, Gi, lw, lh); Temp(c, Gf, lw, lh); Temp(c, Dst, w, h);
-            int k = light.FindKernel("Env"); Luts(c, light, k); Noise(c, light, k); c.SetComputeTextureParam(light, k, "_Out", env); c.DispatchCompute(light, k, 16, 16, 1); c.GenerateMips(env);
+            int k;
+            if (frame % 4 == 1 || !havePrev) // the sky changes slowly; the shadows and bounces that use it do not wait for it
+            {
+            k = light.FindKernel("Env"); Luts(c, light, k); Noise(c, light, k); c.SetComputeTextureParam(light, k, "_Out", env); c.DispatchCompute(light, k, 16, 16, 1); c.GenerateMips(env);
             k = light.FindKernel("EnvSh"); c.SetComputeTextureParam(light, k, "_EnvTex", env); c.SetComputeBufferParam(light, k, "_ShOut", sh); c.DispatchCompute(light, k, 1, 1, 1);
+            }
             Classify(c, Class, w, h);
             c.Blit(Target, Src);
             k = GBuf(c, "Direct"); Luts(c, light, k); Noise(c, light, k); c.SetComputeBufferParam(light, k, "_Plumes", fire.Plumes); c.SetComputeTextureParam(light, k, "_Color", Src); c.SetComputeTextureParam(light, k, "_Shadow", shadow); c.SetComputeTextureParam(light, k, "_Out", Dir); c.DispatchCompute(light, k, Groups(w), Groups(h), 1);
             k = GBuf(c, "Gi"); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_Out", Gi); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1);
             k = GBuf(c, "GiFilter"); c.SetComputeTextureParam(light, k, "_GiTex", Gi); c.SetComputeTextureParam(light, k, "_GiHist", giHist); c.SetComputeTextureParam(light, k, "_Out", Gf); c.DispatchCompute(light, k, Groups(lw), Groups(lh), 1); c.CopyTexture(Gf, giHist);
             k = GBuf(c, "Combine"); Noise(c, light, k); c.SetComputeTextureParam(light, k, "_DirectTex", Dir); c.SetComputeTextureParam(light, k, "_GiTex", Gf); c.SetComputeTextureParam(light, k, "_EnvTex", env); c.SetComputeBufferParam(light, k, "_Sh", sh); c.SetComputeTextureParam(light, k, "_Out", Dst); c.DispatchCompute(light, k, Groups(w), Groups(h), 1);
-            k = surf.FindKernel("Waves"); c.SetComputeTextureParam(surf, k, "_Out", waves); c.DispatchCompute(surf, k, 64, 64, 1); c.GenerateMips(waves);
+            if (body.ocean && frame % 2 == 1) { k = surf.FindKernel("Waves"); c.SetComputeTextureParam(surf, k, "_Out", waves); c.DispatchCompute(surf, k, 64, 64, 1); c.GenerateMips(waves); }
             k = surf.FindKernel("Surface"); Luts(c, surf, k); Noise(c, surf, k); c.SetComputeTextureParam(surf, k, "_Color", Dst); c.SetComputeTextureParam(surf, k, "_WaveTex", waves); c.SetComputeTextureParam(surf, k, "_EnvTex", env); c.SetComputeTextureParam(surf, k, "_DepthTex", depth);
             c.SetComputeTextureParam(surf, k, "_PlanetTex", planetTex != null ? planetTex : Texture2D.blackTexture); c.SetComputeTextureParam(surf, k, "_PlanetNrm", planetNrm != null ? planetNrm : Texture2D.grayTexture); c.SetComputeTextureParam(surf, k, "_Out", Src); c.DispatchCompute(surf, k, Groups(w), Groups(h), 1);
             c.Blit(Src, Target);

@@ -14,3 +14,4 @@
 /GameData/Firmament/Plugins/*.dll
 /GameData/Firmament/Shaders/*.bundle
 __pycache__/
+/dist/

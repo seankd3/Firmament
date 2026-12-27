@@ -10,4 +10,4 @@ GUARD=$!
 until timeout 20 scripts/ksph run --instance $I -e 'HighLogic.LoadedScene.ToString()' 2>/dev/null | grep -q MAINMENU; do sleep 5; done
 sed 's/@A0@/gfx/' scripts/snippets/StartSandbox.csx > run/s.csx; timeout 120 scripts/ksph run --instance $I run/s.csx
 sed "s/@A0@/${CRAFT:-Kerbal X}/;s/@A1@/LaunchPad/" scripts/snippets/Launch.csx > run/l.csx; timeout 200 scripts/ksph run --instance $I run/l.csx
-scripts/reload.sh; echo UP
+[ -n "${INSTALLED:-}" ] || scripts/reload.sh; echo UP # INSTALLED=1 tests the packaged mod instead of a hot load
