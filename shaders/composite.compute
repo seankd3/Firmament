@@ -8,7 +8,7 @@
 #include "common.hlsl"
 Texture2D<float4> _Color, _Cloud, _Src, _Bloom, _WeatherTex; Texture2D<float> _DepthTex; Texture2D<float4> _GNorm;
 RWTexture2D<float4> _Out; RWStructuredBuffer<float> _Exposure;
-float3 _WaterDeep, _WaterAbs; float4 _Grade; // exposure bias, bloom, vignette, saturation
+float3 _WaterDeep, _WaterAbs; float _Space; float4 _Grade; // exposure bias, bloom, vignette, saturation
 float4 _SrcSize; float _Dt, _SunVis, _FirstMip, _SunAng;
 
 // Edge-aware upsample of the low-res clouds so rockets keep crisp outlines against them.
@@ -62,7 +62,7 @@ float3 FarAir(float3 c, float3 dir) {
     // Black space must not push a sunlit planet to white: when a fair part of the view is far brighter than the rest, expose for that part.
     float hs = 0, hw = 0; for (int i = 0; i < 960; i++) if (ls[i] > m / w) { hs += ls[i] * ks[i]; hw += ks[i]; }
     float black = 0; for (int j = 0; j < 960; j++) black += ls[j] * hw < hs * .003 ? ks[j] : 0; // only true space counts, not a shaded landscape at dusk
-    if (hw > 0) target = min(target, lerp(target, max(.78 / pow(max(hs / hw, 1e-4), .86), .3), smoothstep(.06, .2, hw / w) * smoothstep(.05, .25, black / w)));
+    if (hw > 0) target = min(target, lerp(target, max(.78 / pow(max(hs / hw, 1e-4), .86), .3), smoothstep(.06, .2, hw / w) * smoothstep(.05, .25, black / w) * _Space));
     if (!(cur > 0) || cur > 100) cur = target;
     _Exposure[0] = lerp(cur, target, 1 - exp(-_Dt * (target > cur ? 1.1 : 2.6)));
 }

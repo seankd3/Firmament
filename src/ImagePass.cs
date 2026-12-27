@@ -34,7 +34,7 @@ namespace Firmament
         void OnPreCull()
         {
             var o = Options.Now; cam.allowHDR = true;
-            comp.SetVector("_Grade", new Vector4(o.Exposure, o.Bloom, o.Vignette, o.Saturation)); comp.SetFloat("_Dt", Mathf.Min(Time.unscaledDeltaTime, .25f)); comp.SetFloat("_Frame", frame++);
+            comp.SetVector("_Grade", new Vector4(o.Exposure, o.Bloom, o.Vignette, o.Saturation)); comp.SetFloat("_Dt", Mathf.Min(Time.unscaledDeltaTime, .25f)); comp.SetFloat("_Frame", frame++); var ship = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null; comp.SetFloat("_Space", ship != null && ship.atmDensity < .01 && ship.altitude > 0 ? 1 : 0); // deep water and night are dark too, and need their eyes open
             comp.SetVector("_Size", Size(cam.pixelWidth, cam.pixelHeight)); Build(cam.pixelWidth, cam.pixelHeight);
         }
 
