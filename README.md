@@ -65,6 +65,10 @@ because other programs can only slow a sample; medians point the same way. Mean 
 By upper quartile ours won all three launch rounds, two of three on the pad and two of three in orbit. Our third round ran
 on a quieter machine (load 6 to 9) than the rivals' (11 to 16). Raw: `docs/race-0.5.6-final.txt`; an earlier three-sample
 run is in `docs/race-0.5.6-calm.txt` (orbit 3 of 3, 90.8 / 68.5; pad and launch disturbed).
+0.5.8, same measure (upper quartile, mean of three rounds, ours / rivals): pad 107.4 / 71.7 (three of three), engines lit
+82.4 / 78.7 (one of three, so level), orbit 70.9 / 59.0 (two of three). Best samples 123 / 97, 104 / 87, 108 / 78. In the
+third round, the one where both games had a similar quiet machine (load 6 to 11), ours led all three. Raw:
+`docs/race-0.5.8.txt`.
 4K, Parallax and the paid volumetric clouds have not been raced.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
