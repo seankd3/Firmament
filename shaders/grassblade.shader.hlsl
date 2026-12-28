@@ -21,12 +21,17 @@ V GrassV(uint v : SV_VertexID, uint i : SV_InstanceID) {
         o.n = normalize(b.up * 1.4 + (fwd * .5 + side * k.x * .45) * cover); o.c = b.tint * lerp(1, lerp(.8, 1.25, k.y), cover); o.h = lerp(1, k.y, cover); o.k = cover; } // A blade thinner than a pixel cannot show its own shading without sparkling: widen it and let it take the lawn's.
     o.pos = mul(_GrassVP, float4(p, 1)); o.u = float3(k, kind); return o;
 }
+float Lum1(float3 c) { return dot(c, float3(.2126, .7152, .0722)); }
 float H1(float x) { return frac(sin(x * 91.7) * 4375.5); }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
 G GrassP(V i) {
     G g; float2 p = i.u.xy;
     if (i.u.z > .5 && i.u.z < 1.5 && p.y < 1.5) { float r = length(p), an = atan2(p.y, p.x); if (r > .62 + .38 * abs(cos(an * 5))) discard; if (r < .3) i.c = float3(.85, .6, .1); else i.c *= .75 + .3 * r; }
     else if (i.u.z > 1.5 && i.u.z < 2.5) { float w = abs(p.x), full = saturate(p.y * 9) * pow(saturate(1.02 - p.y), .75), run = p.y * 19 - w * 1.5, s = frac(run), tooth = abs(frac(w * 9 / max(full, .1)) - .5) * .34; if (w > full * (.86 + .14 * H1(floor(run))) || (w > .05 && abs(s - .42) > .36 - .24 * w / max(full, .1) + tooth * .5 - .08)) discard; i.c *= .7 + .55 * s + (w < .05 ? .2 : 0); }
-    else if (i.u.z > 2.5) { float w = abs(p.x); if (p.y < .38) { if (w > .13) discard; i.c = float3(.2, .3, .1); } else { float y = (p.y - .38) / .62, row = floor(y * 11), s = frac(y * 11), bud = 1 - y * .75, q = abs(frac(p.x * 1.5 / bud + (fmod(row, 2) < 1 ? 0 : .5)) - .5) * 2; if (w > bud * (.8 + .25 * H1(row)) || q * q + (s - .5) * (s - .5) * 3.2 > 1.05) discard; i.c *= .65 + .5 * s + .3 * y; } }
+    else if (i.u.z > 2.5) { float w = abs(p.x); if (p.y < .38) { if (w > .13) discard; i.c = float3(.2, .3, .1); } else { // a loose spire of small bells round a green stem, opening from the bottom up
+        float y = (p.y - .38) / .62, bud = pow(1 - y, .6), run = y * 15 + .35 * w, row = floor(run), s = frac(run) - .5, lane = p.x * 1.9 / max(bud, .12) + (fmod(row, 2) < 1 ? 0 : .5) + (H1(row) - .5) * .25, col = floor(lane), x = frac(lane) - .5, h = H1(row * 7 + col * 3 + 1);
+        float open = lerp(.54, .36, y) * (.8 + .35 * h), dx = x + (h - .5) * .2, dy = s + (H1(row + col * 5) - .5) * .25, r = length(float2(dx, dy * 1.15)) / open; bool stem = w < .07;
+        if (w > bud * (.86 + .3 * h) || (r > 1 && !stem)) discard;
+        if (r > 1) i.c = float3(.17, .27, .1); else { i.c *= lerp(1.35, .55, saturate(r * .4 + dy + .35)) * (.75 + .5 * h) * (1 - .3 * w); i.c = lerp(i.c, float3(.5, .45, .42) * Lum1(i.c) * 3, .3 * smoothstep(.25, .5, -dy) * (1 - y)); i.c = lerp(i.c, float3(.22, .3, .13), .6 * smoothstep(.75, 1, y)); } } }
     g.a = float4(i.c, lerp(.7, 1, i.h)); g.b = lerp(float4(.05, .05, .05, .1), float4(.16, .17, .13, .42), i.k * (i.u.z > .5 ? .4 : 1)); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g;
 }

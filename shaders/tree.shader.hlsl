@@ -8,7 +8,8 @@ float H(float2 p) { p = frac(p * float2(.1031, .1130)); p += dot(p, p.yx + 33.33
 float N(float2 p) { float2 i = floor(p), f = p - i; f = f * f * (3 - 2 * f); return lerp(lerp(H(i), H(i + float2(1, 0)), f.x), lerp(H(i + float2(0, 1)), H(i + 1), f.x), f.y); }
 // Three kinds of tree, every one 200 triangles: cards of foliage on a trunk, cut to leaves in the pixel shader.
 // Kinds of card: 0 bark, 1 clump of leaves, 2 needle branch, 3 palm frond, 4 dark heart of a conifer.
-struct Leaf { float3 q, n, flat; /* the card's own plane */ float2 uv; float kind, shade; float3 dye; };
+struct Leaf { float3 q, n, flat; /* the card's own plane */ float3 mid; // where it is fixed
+    float2 uv; float kind, shade; float3 dye; };
 Leaf Part(uint t, uint k, float seed, uint species) {
     static const float2 C[6] = { {-1,-1}, {1,-1}, {-1,1}, {-1,1}, {1,-1}, {1,1} }; Leaf l = (Leaf)0; bool done = false; l.n = float3(0, 1, 0); l.dye = 1; float2 c = C[(t & 1) * 3 + k]; uint m = t >> 1; float sn, cs; float r1 = H(float2(m + 1, seed * 91)), r2 = H(float2(m * 3 + 7, seed * 57)), r3 = H(float2(m * 5 + 2, seed * 33));
     l.uv = c;
@@ -16,7 +17,7 @@ Leaf Part(uint t, uint k, float seed, uint species) {
         if (m < 90) {
             uint b = m % 6, j = m / 6; float3 mid = float3(0, .72, 0); float R = .2; if (b > 0) { float a = b * 1.2566 + seed * 6.283; sincos(a, sn, cs); float y = H(float2(b, seed * 13)); mid = float3(cs * (.17 + .06 * y), .47 + .2 * y, sn * (.17 + .06 * y)); R = .145 + .04 * H(float2(b + 9, seed * 7)); }
             float y1 = 1 - 2 * (j + .5) / 15, w = sqrt(1 - y1 * y1); sincos(j * 2.39996 + b, sn, cs); float3 dir = float3(cs * w, y1, sn * w), at = mid + dir * R * (.65 + .35 * r1);
-            float3 f = normalize(dir * .45 + float3(r1, r2, r3) - .5), ax = normalize(cross(f, abs(f.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(f, ax); l.q = at + (ax * c.x + ay * c.y) * (.088 + .035 * r2) - f * dot(c, c) * .014 /* cupped, not flat */; l.kind = 1; l.flat = f;
+            float3 f = normalize(dir * .45 + float3(r1, r2, r3) - .5), ax = normalize(cross(f, abs(f.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(f, ax); l.q = at + (ax * c.x + ay * c.y) * (.088 + .035 * r2) - f * dot(c, c) * .014 /* cupped, not flat */; l.kind = 1; l.flat = f; l.mid = at;
             l.n = normalize(dir * .8 + (at - float3(0, .52, 0)) * 2.2 + float3(0, .25, 0)); l.shade = saturate(.3 + .75 * length(at - float3(0, .5, 0)) / .33 * (.62 + .38 * dir.y)); l.dye = lerp(float3(.8, .85, .8), float3(1.25, 1.12, .8), r3 * .6 + saturate(dir.y) * .4); done = true;
         }
         if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.03, .014, y); l.q = float3(cs * w, y * .56, sn * w); l.n = float3(cs, 0, sn); l.shade = .75; done = true; }
@@ -24,13 +25,13 @@ Leaf Part(uint t, uint k, float seed, uint species) {
     } else if (species == 2) { // palm
         if (t < 120) {
             uint fr = m / 5, s = m % 5; float a = fr * 2.39996 + seed * 6.283, y = (s + (c.y > 0)) / 5.0, rise = lerp(.95, -.45, frac(fr * .618 + seed)), len = .33 + .08 * H(float2(fr, seed * 5)); sincos(a, sn, cs); float3 out_ = float3(cs, 0, sn), side = float3(-sn, 0, cs); float bow = .11 * sin(seed * 9), x0 = bow;
-            l.q = float3(x0, .8, 0) + out_ * len * (y - .12 * y * y * (1 - rise)) + float3(0, len * (rise * y - (.75 + .35 * rise) * y * y), 0) + (side * .95 - float3(0, .32 * abs(c.x), 0)) * c.x * .088; l.uv = float2(c.x, y); l.n = normalize(float3(cs * .3, 1, sn * .3) + side * c.x * .35); l.kind = 3; l.shade = lerp(.55, 1, y) * lerp(.7, 1, saturate(rise + .4)); done = true;
+            l.q = float3(x0, .8, 0) + out_ * len * (y - .12 * y * y * (1 - rise)) + float3(0, len * (rise * y - (.75 + .35 * rise) * y * y), 0) + (side * .95 - float3(0, .32 * abs(c.x), 0)) * c.x * .088; l.uv = float2(c.x, y); l.n = normalize(float3(cs * .3, 1, sn * .3) + side * c.x * .35); l.kind = 3; l.mid = float3(x0, .8, 0) + out_ * len * .5; l.shade = lerp(.55, 1, y) * lerp(.7, 1, saturate(rise + .4)); done = true;
         }
         if (!done) { m -= 60; if (m < 20) { uint s = m / 5, h = m % 5; sincos((h + (c.x > 0)) * 1.25664, sn, cs); float y = (s + (c.y > 0)) / 4.0, w = lerp(.024, .0135, sqrt(y)) * (1 + .12 * (h % 2)); l.q = float3(cs * w + .11 * sin(seed * 9) * y * y, y * .81, sn * w); l.n = float3(cs, 0, sn); l.kind = 5; l.shade = .8; l.dye = float3(1.35, 1.25, 1.1); done = true; } }
     } else { // conifer: ninety drooping branches round a dark heart
         if (m < 90) {
             float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.25, .04, f) * (.8 + .4 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0));
-            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * .5 + .008) - float3(0, abs(c.x) * len * .1 * u, 0); l.flat = normalize(cross(d, side)); l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.55, 1, u) * lerp(.85, 1, f); l.dye = lerp(.95, 1.35, r3); done = true;
+            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * .5 + .008) - float3(0, abs(c.x) * len * .1 * u, 0); l.flat = normalize(cross(d, side)); l.mid = float3(0, y, 0) + d * len * .4; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.55, 1, u) * lerp(.85, 1, f); l.dye = lerp(.95, 1.35, r3); done = true;
         }
         if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.024, .01, y); l.q = float3(cs * w, y * .4, sn * w); l.n = float3(cs, 0, sn); l.shade = .7; done = true; }
         if (!done && m < 10) { uint s = t - 192; sincos((s + (k == 2)) * .7854, sn, cs); l.q = k == 0 ? float3(0, .93, 0) : float3(cs * .055, .13, sn * .055); l.n = float3(cs, .3, sn); l.kind = 4; l.shade = .4; done = true; } }
@@ -40,6 +41,9 @@ Leaf Part(uint t, uint k, float seed, uint species) {
 void Frame(Blade b, out float3 a, out float3 d) { float3 e = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), g = cross(b.up, e); float s, c; sincos(b.turn, s, c); a = e * c + g * s; d = cross(a, b.up); }
 V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     Blade b = _Blades[i]; uint species = (uint)b.width; float seed = frac(b.width); Leaf l = Part(v / 3, v % 3, seed, species); V r = (V)0; float3 a = 0, d = 0; Frame(b, a, d);
+    // Foliage about to touch the lens draws back into its stem, a whole card at a time.
+    if (l.kind > .5 && l.kind < 3.5) { float3 m = b.root + (a * l.mid.x + b.up * l.mid.y + d * l.mid.z) * b.height; l.q = lerp(l.mid, l.q, smoothstep(.7, 2.4, length(m))); }
+    if (l.kind == 4) l.q.xz *= smoothstep(5, 22, length(b.root)); // the dark heart only fills gaps seen from afar
     float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012, flutter = l.kind > 0 && l.kind < 4 ? sin(_GrassWind.w * 3.1 + l.q.x * 40 + l.q.z * 33 + b.turn) * .0022 : 0;
     float3 w = b.root + (a * l.q.x + b.up * (l.q.y + flutter) + d * l.q.z) * b.height + _GrassWind.xyz * sway * l.q.y * l.q.y * b.height * 2; r.pos = l.kind < 0 ? float4(0, 0, 0, 1) : mul(_GrassVP, float4(w, 1)); r.n = normalize(a * l.n.x + b.up * l.n.y + d * l.n.z);
     r.c = l.kind == 0 || l.kind == 5 ? (species == 2 ? float3(.3, .26, .21) : float3(.2, .165, .135)) * l.dye * l.shade : b.tint * l.dye * lerp(.5, 1.1, l.shade); r.u = float4(l.uv, l.kind, length(w)); float3 fl = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; r.o = float3(l.shade, seed + (v / 6) * .137, dot(l.flat, l.flat) > 0 ? abs(dot(fl, normalize(w))) : 1); return r;
@@ -52,7 +56,6 @@ struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; 
 G TreeP(V i, bool face : SV_IsFrontFace) {
     G g; float2 p = i.u.xy; float kind = i.u.z, near = saturate(1.7 - i.u.w / 130); bool crisp = H(i.pos.xy + 11) < near; float sd = i.o.y; float3 n = i.n;
     if (i.o.z < .34 && kind > .5 && H(i.pos.xy + 29) > saturate((i.o.z - .06) / .28)) discard; // a card seen edge on is only a streak
-    if (kind > .5 && kind < 4.5 && H(i.pos.xy + 3) > saturate((i.u.w - .9) / 1.8)) discard; // foliage right against the lens melts away
     if (kind > .5 && kind < 1.5) {
         float r = length(p), rag = N(p * 3.1 + sd * 40); if (r + (rag - .5) * .7 > .92) discard;
         if (crisp) { // two layers of leaves at odd angles, so no grid shows through
