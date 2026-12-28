@@ -1,11 +1,11 @@
 //@shader Firmament/Grass
 //@pass Blade vs=GrassV ps=GrassP ztest=4 zwrite=1 cull=0 stencil=32 read=255 write=35 comp=8 op=2
 #include "grass.hlsl"
-StructuredBuffer<Blade> _Blades; float4x4 _GrassVP; float4 _GrassWind; float _GrassPx; // xyz direction, w clock
+StructuredBuffer<Blade> _Blades; float4x4 _GrassVP; float4 _GrassWind; float _GrassPx, _TreeFar; // xyz direction, w clock
 struct V { float4 pos : SV_Position; float3 n : TEXCOORD0; float3 c : TEXCOORD1; float h : TEXCOORD2; float k : TEXCOORD3; float3 u : TEXCOORD4; }; // u: across, along, kind
 // Four plants share these five triangles. The kind is the tens of the width: 0 grass, 1 daisy, 2 fern frond, 3 flower spike.
 V GrassV(uint v : SV_VertexID, uint i : SV_InstanceID) {
-    Blade b = _Blades[i]; float kind = floor(b.width / 10); b.width -= kind * 10; float2 K[7] = { {-1,0},{1,0},{-.8,.4},{.8,.4},{-.5,.75},{.5,.75},{0,1} }; uint X[15] = { 0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6 }; float2 k = K[X[v]]; float s, c; sincos(b.turn, s, c);
+    Blade b = _Blades[i + (_TreeFar > 0 ? NEAR_BLADES : 0)]; float kind = floor(b.width / 10); b.width -= kind * 10; float2 K[7] = { {-1,0},{1,0},{-.8,.4},{.8,.4},{-.5,.75},{.5,.75},{0,1} }; uint X[15] = { 0,1,2, 2,1,3, 2,3,4, 4,3,5, 4,5,6 }; float2 k = K[X[v]]; if (_TreeFar > 0) { k = v == 2 ? float2(0, 1) : float2(v ? 1 : -1, 0); b.width *= 1.3; } /* one triangle covering as much as the five */ float s, c; sincos(b.turn, s, c);
     float3 a = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), d = cross(b.up, a), side = a * c + d * s, fwd = cross(side, b.up); float px = b.width * _GrassPx / max(length(b.root), .1), wide = b.width / clamp(px, .2, 1), cover = smoothstep(.5, 2.6, px); float gust = sin(_GrassWind.w * 1.7 + dot(b.root, _GrassWind.xyz) * .55) * .5 + sin(_GrassWind.w * 4.3 + b.turn * 5) * .18;
     V o; float bend = k.y * k.y; float3 p, blow = _GrassWind.xyz * gust * .35 * b.height;
     if (kind == 1) { // a stem and an open face of petals

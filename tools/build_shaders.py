@@ -88,7 +88,7 @@ def main():
     for f in sorted(SRC.glob("*.*")):
         for n, l in enumerate(f.read_text().split("\n"), 1):
             c = l.partition("//")[2]
-            if not l.lstrip().startswith("//") and re.search(r";\s*(float|int|uint|if|for|return|[a-z]\w* ?[-+*]?=)[^a-z].*;", c): sys.exit(f"{f.name}:{n}: code after a // comment: {c[:90]}")
+            if not l.lstrip().startswith("//") and c.rstrip().endswith((";", "}")) or not l.lstrip().startswith("//") and re.search(r";\s*(float|int|uint|if|for|return|[a-z]\w* ?[-+*]?=)[^a-z].*;", c): sys.exit(f"{f.name}:{n}: code after a // comment: {c[:90]}")
     jobs, tmp = [], tempfile.mkdtemp()
     for f in sorted(SRC.glob("*.compute")):
         lines = inline(f)

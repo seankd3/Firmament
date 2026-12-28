@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.30.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.31.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -278,6 +278,14 @@ and stand up instead of sprawling (`docs/lupins-0.9.30.jpg`). Shore 4.13 ms, tur
 110.7 / 77.2, orbit 111.6 / 68.9 (rivals 96.5, 52.5, 57.8; the first is the fair one), reentry up 120.7 / 75.4, down 99.3 / 62.8. Two rounds in the
 woods: hills 105.8 / 90.0 (rivals 74.3 and 105.8, so a tie in the clean round), highland 99.6 / 97.5. Ours ahead in 18 of 19 pairs. 41 to 46 MB of
 video memory was left with the rivals running, 186 with ours; llama-server held about 3.5 GB throughout. Woods remain close to level.
+
+**0.9.31, cheaper woods, steadier passing through.** Measured by switching orders and settings back and forth in one frozen scene (`run/ab.csx`,
+repeats to 0.01 ms): trees and rocks drawn before grass 0.32 ms, looking for blades on a checkerboard of pixels about 0.25, single-triangle
+blades past about 11 m 0.12 to 0.19. Together 10.25 to about 9.6 ms a frame there. The 0.9.29 note that single triangles gain nothing came from
+a noisier test and was wrong. About 0.1 is spent again on flowers near the edge of the screen, which could still vanish. A tree we pass through folds
+its foliage back over the last metre and keeps its shadow; both used to go in one frame. Plants are decided at their own cell, not at the pixel that found it.
+A first package of 0.9.31 had no trees at all (code after a `//` comment again); caught in the pictures, never committed. The shader
+build now refuses any comment after code that ends in `;` or `}`. Installed copy: pad 3.95 ms, turning flicker 0.00% in the woods, clean log.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

@@ -43,18 +43,18 @@ Leaf Part(uint t, uint k, float seed, uint species) {
 }
 void Frame(Blade b, out float3 a, out float3 d) { float3 e = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), g = cross(b.up, e); float s, c; sincos(b.turn, s, c); a = e * c + g * s; d = cross(a, b.up); }
 V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
-    Blade b = _Blades[i + (_TreeFar > 0 ? NEAR : 0)]; uint species = (uint)b.width; float seed = frac(b.width); Leaf l = Part(v / 3, v % 3, seed, species); V r = (V)0; float3 a = 0, d = 0; Frame(b, a, d);
+    Blade b = _Blades[i + (_TreeFar > 0 ? NEAR : 0)]; float fold = floor(b.width / 4) / 63; b.width -= floor(b.width / 4) * 4; if (fold > .99) return (V)0; /* we are inside the trunk: only its shadow shows */ fold = smoothstep(0, .95, fold); uint species = (uint)b.width; float seed = frac(b.width); Leaf l = Part(v / 3, v % 3, seed, species); V r = (V)0; float3 a = 0, d = 0; Frame(b, a, d);
     if (_TreeFar > 0 && l.kind > .5 && l.kind < 2.5) l.q = l.mid + (l.q - l.mid) * (l.kind < 1.5 ? 1.62 : float3(1.4, 1.75, 1.4)); // fewer cards, larger, for the same fullness
     // Foliage about to touch the lens draws back into its stem, a whole card at a time.
-    if (l.kind > .5 && l.kind < 3.5) { float3 m = b.root + (a * l.mid.x + b.up * l.mid.y + d * l.mid.z) * b.height; float k = smoothstep(.7, 2.4, length(m)); if (l.kind < 2.5) { float3 fw = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; k *= smoothstep(.1, .42, abs(dot(fw, normalize(m)))); } /* and a card seen edge on, which is only a streak, folds away */ l.q = lerp(l.mid, l.q, k); }
-    if (l.kind == 4) l.q.xz *= smoothstep(16, 60, length(b.root)); // the dark heart only fills gaps seen from afar
+    if (l.kind > .5 && l.kind < 3.5) { float3 m = b.root + (a * l.mid.x + b.up * l.mid.y + d * l.mid.z) * b.height; float k = smoothstep(.7, 2.4, length(m)) * (1 - fold); if (l.kind < 2.5) { float3 fw = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; k *= smoothstep(.1, .42, abs(dot(fw, normalize(m)))); } /* and a card seen edge on, which is only a streak, folds away */ l.q = lerp(l.mid, l.q, k); }
+    if (l.kind == 4) l.q.xz *= (1 - fold) * smoothstep(16, 60, length(b.root)); // the dark heart only fills gaps seen from afar
     float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012, flutter = l.kind > 0 && l.kind < 4 ? sin(_GrassWind.w * 3.1 + l.q.x * 40 + l.q.z * 33 + b.turn) * .0022 : 0;
     float3 w = b.root + (a * l.q.x + b.up * (l.q.y + flutter) + d * l.q.z) * b.height + _GrassWind.xyz * sway * l.q.y * l.q.y * b.height * 2; r.pos = l.kind < 0 ? float4(0, 0, 0, 1) : mul(_GrassVP, float4(w, 1)); r.n = normalize(a * l.n.x + b.up * l.n.y + d * l.n.z);
     r.c = l.kind == 0 || l.kind == 5 ? (species == 2 ? float3(.3, .26, .21) : float3(.175, .158, .14)) * l.dye * l.shade : b.tint * l.dye * lerp(.5, 1.1, l.shade); r.u = float4(l.uv, l.kind, length(w)); float3 fl = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; r.o = float3(l.shade, seed + (v / 6) * .137, dot(l.flat, l.flat) > 0 ? abs(dot(fl, normalize(w))) : 1); return r;
 }
 struct Sh { float4 pos : SV_Position; };
 Sh TreeS(uint v : SV_VertexID, uint i : SV_InstanceID) { // the sun map is too coarse for leaves, so cards shrink to let the right share of light through
-    Sh o; Blade b = _Blades[i + (_TreeFar > 0 ? NEAR : 0)]; Leaf l = Part(v / 3, v % 3, frac(b.width), (uint)b.width); float3 a = 0, d = 0; Frame(b, a, d); if (_TreeFar > 0 && l.kind > .5 && l.kind < 2.5) l.q = l.mid + (l.q - l.mid) * 1.5; if (l.kind == 1) { l.q = lerp(float3(0, .56, 0), l.q, .94); if ((v / 6) % 5 < 2) l.kind = -1; } float4 at = mul(_SunVP, float4(b.root + (a * l.q.x + b.up * l.q.y + d * l.q.z) * b.height, 1)); o.pos = l.kind < 0 ? float4(0, 0, 0, 1) : at; return o; }
+    Sh o; Blade b = _Blades[i + (_TreeFar > 0 ? NEAR : 0)]; b.width -= floor(b.width / 4) * 4; Leaf l = Part(v / 3, v % 3, frac(b.width), (uint)b.width); float3 a = 0, d = 0; Frame(b, a, d); if (_TreeFar > 0 && l.kind > .5 && l.kind < 2.5) l.q = l.mid + (l.q - l.mid) * 1.5; if (l.kind == 1) { l.q = lerp(float3(0, .56, 0), l.q, .94); if ((v / 6) % 5 < 2) l.kind = -1; } float4 at = mul(_SunVP, float4(b.root + (a * l.q.x + b.up * l.q.y + d * l.q.z) * b.height, 1)); o.pos = l.kind < 0 ? float4(0, 0, 0, 1) : at; return o; }
 float ShadowP(Sh i) : SV_Target { return i.pos.z; }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
 G TreeP(V i, bool face : SV_IsFrontFace) {
