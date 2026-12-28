@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.20.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.21.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -204,7 +204,11 @@ costs; the calm races of 0.9.13, 0.9.15 and 0.9.16 remain the ones to trust.
 
 **0.9.20:** the hottest reentry fire is gold where it had washed out to peach (`docs/versus-reentry-down-0.9.20.jpg`, same place and hour as the
 rivals'). 0.9.19's petal gaps had dulled the flowers at a distance; they now close up where a pixel cannot show them
-(`docs/versus-parallax-matched-0.9.20.jpg`). Turning flicker 0.00%. Cost not compared on a matching view, not raced: the machine was busy.
+(`docs/versus-parallax-matched-0.9.20.jpg`). Turning flicker 0.00%. Not raced: the machine was busy. Cost compared since, game paused, shaders swapped in place, twice each: plants and stones 0.76 to
+0.85 ms from further back and 1.25 to 1.36 close in, for 0.9.19 and 0.9.20 alike.
+
+**0.9.21:** flower spikes differ a little in hue and brightness, with green buds at the tip and faded bells at the base:
+`docs/flowers-0.9.21.png`, `docs/versus-parallax-matched-0.9.21.jpg`. Cost within 0.05 ms of 0.9.20, turning flicker checked. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
