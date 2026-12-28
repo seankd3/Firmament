@@ -63,6 +63,8 @@ void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
     float3 bump = mul((t0 - .45) * .34 * k.x + (t1 - .45) * .28 * k.y + (t2 - .45) * .2 * k.z, (float3x3)_ToBody); float3 plain = normalize(p + _Up * (_R + _CamH)); n = normalize(lerp(n, plain, .35 * w) + (bump - n * dot(bump, n)) * w * saturate(dot(plain, _SunDir) * 2.5)); /* low sun turns small bumps into black specks */
     float tone = (t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z; float3 mean = ToLin(_PlanetTex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), tint = lerp(mean, ToLin(a.rgb), .55); /* the map's patches are drawn for a distant eye and look like holes up close */ alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w);
 }
+// Gravel and grit on bare ground, close to the eye: rounded grains of two sizes with gaps between them.
+float Grit(float3 b) { float3 q = b / 1.3 + _DetOrg[0].xyz; float a = _Detail.SampleLevel(sampler_LinearRepeat, q * 3, 0).r, c = _Detail.SampleLevel(sampler_LinearRepeat, q.zxy * 7, 0).r; return smoothstep(.52, .8, a) * .7 + smoothstep(.5, .85, c) * .35; }
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
@@ -86,6 +88,7 @@ Surf Load(uint2 px, float2 uv, float z) {
         float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);
         float e = fine > 0 ? .035 : mid > 0 ? .25 : 1.5, h = Relief(bp, fine, mid), hx = Relief(bp + ax * e, fine, mid), hy = Relief(bp + ay * e, fine, mid); float amt = lerp(1, .45, saturate(s.z / 700));
         s.n = normalize(s.n - mul(ax * (hx - h) + ay * (hy - h), (float3x3)_ToBody) / e * (green ? .55 : .9) * amt); float v = h / .6 - .5; s.alb *= clamp(1 + v * 1.1 * amt, .45, 1.7); s.alb *= lerp(1, green ? float3(1.12, .98, .72) : float3(1.08, .98, .88), saturate(v * 1.6 + .2) * amt); s.occ *= saturate(.65 + h * .75);
+        float near = green ? 0 : saturate(1.3 - s.z / 26); if (near > 0) { const float d = .012; float k = Grit(bp), kx = Grit(bp + ax * d), ky = Grit(bp + ay * d); s.n = normalize(s.n - mul(ax * (kx - k) + ay * (ky - k), (float3x3)_ToBody) / d * .02 * near); s.alb *= lerp(1, .78 + .5 * k, near); s.occ *= lerp(1, .8 + .2 * saturate(k * 2), near); }
     }
     return s;
 }

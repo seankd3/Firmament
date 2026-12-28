@@ -26,7 +26,7 @@ struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; 
 G GrassP(V i) {
     G g; float2 p = i.u.xy;
     if (i.u.z > .5 && i.u.z < 1.5 && p.y < 1.5) { float r = length(p), an = atan2(p.y, p.x); if (r > .62 + .38 * abs(cos(an * 5))) discard; if (r < .3) i.c = float3(.85, .6, .1); else i.c *= .75 + .3 * r; }
-    else if (i.u.z > 1.5 && i.u.z < 2.5) { float w = abs(p.x), full = saturate(p.y * 9) * pow(saturate(1.02 - p.y), .75), s = frac(p.y * 17 - w * 1.6); if (w > full || (w > .06 && s > .7 - .3 * w)) discard; i.c *= .8 + .4 * s; }
+    else if (i.u.z > 1.5 && i.u.z < 2.5) { float w = abs(p.x), full = saturate(p.y * 9) * pow(saturate(1.02 - p.y), .75), run = p.y * 19 - w * 1.5, s = frac(run), tooth = abs(frac(w * 9 / max(full, .1)) - .5) * .34; if (w > full * (.86 + .14 * H1(floor(run))) || (w > .05 && abs(s - .42) > .36 - .24 * w / max(full, .1) + tooth * .5 - .08)) discard; i.c *= .7 + .55 * s + (w < .05 ? .2 : 0); }
     else if (i.u.z > 2.5) { float w = abs(p.x); if (p.y < .38) { if (w > .13) discard; i.c = float3(.2, .3, .1); } else { float y = (p.y - .38) / .62, row = floor(y * 11), s = frac(y * 11), bud = 1 - y * .75, q = abs(frac(p.x * 1.5 / bud + (fmod(row, 2) < 1 ? 0 : .5)) - .5) * 2; if (w > bud * (.8 + .25 * H1(row)) || q * q + (s - .5) * (s - .5) * 3.2 > 1.05) discard; i.c *= .65 + .5 * s + .3 * y; } }
     g.a = float4(i.c, lerp(.7, 1, i.h)); g.b = lerp(float4(.05, .05, .05, .1), float4(.16, .17, .13, .42), i.k * (i.u.z > .5 ? .4 : 1)); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g;
 }
