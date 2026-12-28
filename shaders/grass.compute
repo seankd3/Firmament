@@ -45,17 +45,25 @@ void Ground(inout float3 spot, inout float3 g, float cell) {
 float _Palms; // 1 on the home world, whose beaches may grow them
 uint Slot(uint3 key, uint salt) { return (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ salt * 2654435761u) & 262143u; }
 uint Tag(uint3 key, uint salt) { return (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u ^ salt * 40503u) | 1u; }
+#define ROOTS 262144u
 RWStructuredBuffer<float4> _Root; // where each fern and flower settled, and which one that was
 // Ferns and flower spikes among the grass, each on its own planet-fixed cells, in drifts with open meadow between.
 void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
     float wood = saturate(sin(b.x * 0.060908061 + 2 * sin(b.z * 0.042861228)) * sin(b.z * 0.057524280 + 2 * sin(b.y * 0.039477447)) * 1.5 - .1), bloom = saturate(sin(b.x * 0.047372936 + 2.3 * sin(b.z * 0.030454030 + 1)) * sin(b.z * 0.053012571 + 2 * sin(b.y * 0.037221593)) * 2.2 - .05), fade = saturate((_GrassP.x - eye) / (_GrassP.x * .3));
+    // Daisies first: one to a small cell of its own, so walking up to one never deals it away.
+    if (eye < 44) { const float cell = .17; int3 c = floor(b / cell); uint3 key = Id(c, cell); float3 r = Rnd(key + 777u), r2 = Rnd(key.zxy + 41u), m = (c + .5) * cell;
+        float mead = saturate(sin(m.x * 0.083466602 + 2 * sin(m.z * 0.047372936)) * sin(m.z * 0.071059404 + 2 * sin(m.y * 0.058652207)) * .8 + .5), many = saturate(sin(m.x * 0.189491744 + 2 * sin(m.z * 0.129711611)) * sin(m.z * 0.230097118 + 2 * sin(m.y * 0.170316985)) * 1.6 - .1) * mead;
+        if (r.x < .11 * many && Claim(Slot(key, 13), Tag(key, 13))) { float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); gLie = n; Ground(spot, gs, .34); uint i;
+            uint at = Slot(key, 13) & (ROOTS - 1), name = (Tag(key, 13) & 0x3F7FFFFFu) | 0x20000000u; float4 was = _Root[at]; float3 now = mul((float3x3)_ToBody, spot) + _GrassOrg; bool known = asuint(was.w) == name, stay = known && (!gSure || length(Near(was.xyz - now)) < .06), here = stay || length(spot - p) < 1 && Home(spot, c, cell);
+            if (stay) spot = mul(Near(was.xyz - _GrassOrg), (float3x3)_ToBody); else if (here && (gSure || !known)) _Root[at] = float4(now, asfloat(name));
+            if (here) { InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) InterlockedAdd(_Args[1], -1); else { float hue = Hue(m, 87.04, 65536); Blade o; o.root = spot; o.up = normalize(_Up + mul(r2 - .5, (float3x3)_ToBody) * .5); o.height = _GrassP.z * (1.2 + r.y) * (1 + mead) * smoothstep(44, 30, eye); o.turn = r.z * 6.283; o.width = 10 + .028 + .014 * r.z; o.tint = (hue < .35 ? float3(.8, .68, .2) : hue < .6 ? float3(.72, .2, .16) : float3(.8, .79, .76)) * (.85 + .2 * r.z); _Blades[i] = o; } } } }
     for (int k = 0; k < 2; k++) {
         float cell = k ? .34 : 1.36; int3 c = floor(b / cell); uint3 key = Id(c, cell); float3 r = Rnd(key + 555u + (uint)k * 91u), r2 = Rnd(key.yzx + 99u); float3 m = (c + .5) * cell; float clump = Rnd(Patch(m, 2.72, 9000)).x, near_ = 1 - saturate(length(m - (floor(m / 2.72) + .5) * 2.72) / 1.9), knot = saturate((clump * 1.5 - .45) * 2) * smoothstep(.02, .45, near_ + .25 * (r2.x - .5)); // bold clumps two or three metres wide, clear grass between them
         /* flowers crowd together here and thin out there */
         if (r.x > (k ? 1.5 * bloom * knot : (.5 * wood + .035) * step(.35, clump))) continue; /* ferns stand apart, not in a carpet */ if (!Claim(Slot(key, 11 + k), Tag(key, 11 + k))) continue;
         float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue; gLie = n; Ground(spot, gs, cell);
         { // a plant keeps the height it settled at: with its root off screen that can only be guessed, differently by every pixel
-            uint at = Slot(key, 11 + k) & 65535u, name = (Tag(key, 11 + k) & 0x3F7FFFFFu) | 0x20000000u; float4 was = _Root[at]; float3 now = mul((float3x3)_ToBody, spot) + _GrassOrg; bool known = asuint(was.w) == name;
+            uint at = Slot(key, 11 + k) & (ROOTS - 1), name = (Tag(key, 11 + k) & 0x3F7FFFFFu) | 0x20000000u; float4 was = _Root[at]; float3 now = mul((float3x3)_ToBody, spot) + _GrassOrg; bool known = asuint(was.w) == name;
             if (known && (!gSure || length(Near(was.xyz - now)) < .06)) spot = mul(Near(was.xyz - _GrassOrg), (float3x3)_ToBody); else { if (!Home(spot, c, cell)) continue; if (gSure || !known) _Root[at] = float4(now, asfloat(name)); } }
         uint count = eye > 34 ? (k ? 3 : 5) : (k ? 5 : 9), i; InterlockedAdd(_Args[1], count, i); if (i + count > (uint)_GrassP.y) { InterlockedAdd(_Args[1], -(int)count); return; }
         float hue = Hue((c + .5) * cell, 69.632, 4096); float3 dye = hue < .5 ? float3(.43, .19, .31) : hue < .75 ? float3(.3, .25, .43) : float3(.55, .29, .33);
@@ -68,12 +76,19 @@ void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
     float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg; bool green = g.g > g.r * 1.04 && g.g > g.b * 1.35;
     if (!green) { // dune grass: tufts on the warm sand just above the tide
         float up = HeightAt(_CamH, dot(normalize(p), _Up), length(p)); if (_Palms <= 0 || g.r < g.b * 1.2 || up < 1.5 || up > 45) return; float tuft = Rnd(Patch(b, .34, 65536)).x, drift = saturate(sin(b.x * 0.110536851 + 2 * sin(b.z * 0.069931477)) * sin(b.z * 0.129711611 + sin(b.y * 0.090234164) * 2) + .35); if (tuft > .25 + .75 * drift || distance(p, _Clear.xyz) < _Clear.w) return; g = float3(.36, .43, .17);
-    } else if (distance(p, _Clear.xyz) > _Clear.w) Under(p, b, g, n, eye);
+    } else if (distance(p, _Clear.xyz) > _Clear.w) {
+        Under(p, b, g, n, eye);
+        // A fern or flower can stand in view while its root is below the edge of the screen. Carry the ground on a little way past
+        // each edge, so plants do not vanish the moment their roots leave the picture.
+        int2 e = int2(px.x == 0 ? -1 : px.x + 1 == (uint)_Size.x ? 1 : 0, px.y == 0 ? -1 : px.y + 1 == (uint)_Size.y ? 1 : 0);
+        if (any(e != 0) && eye < 14 && ((e.x != 0 ? px.y : px.x) & 7) == 0) { float per = length(Ray(_Size.zw) - Ray(float2(0, _Size.w))) * eye;
+            for (int i = 1; i <= 6; i++) { float3 q = Ray((px + .5 + e * (i * .28 / per)) * _Size.zw); float t = dot(p, n) / min(dot(q, n), -1e-3); if (t <= 0) break; q *= t; if (distance(q, p) > 2.4) break; Under(q, mul((float3x3)_ToBody, q) + _GrassOrg, g, n, eye); } }
+    }
     // cells double in size with distance so each still covers a few pixels
     float lod = max(0, floor(log2(eye / 9) * lerp(1, 1.38, saturate((eye - 12) / 30)) + Rnd(Patch(b, .34, 131072)).z - .5)), cell = .0425 * exp2(lod); int3 c = floor(b / cell); uint3 key = Id(c, cell); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
     uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u; if (!Claim(slot, tag)) return;
     // Mown lawns round the space centre, meadows everywhere else: tall in places, with drifts of flowers.
-    float wild = distance(p, _Clear.xyz) < _Clear.w ? 0 : 1, mead = saturate(sin(b.x * 0.083466602 + 2 * sin(b.z * 0.047372936)) * sin(b.z * 0.071059404 + 2 * sin(b.y * 0.058652207)) * .8 + .5) * wild, bloom = saturate(sin(b.x * 0.189491744 + 2 * sin(b.z * 0.129711611)) * sin(b.z * 0.230097118 + 2 * sin(b.y * 0.170316985)) * 1.6 - .1) * mead;
+    float wild = distance(p, _Clear.xyz) < _Clear.w ? 0 : 1, mead = saturate(sin(b.x * 0.083466602 + 2 * sin(b.z * 0.047372936)) * sin(b.z * 0.071059404 + 2 * sin(b.y * 0.058652207)) * .8 + .5) * wild;
     float fade = saturate((_GrassP.x - eye) / (_GrassP.x * .35)); if (r.x > _GrassP.w * lerp(.35, 1, fade)) return;
     uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
     // Slide the root to the cell's own spot, staying on the pixel's ground plane.
@@ -81,7 +96,6 @@ void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
     // Wild grass grows in tussocks: neighbours share a height and a shade, some gone to straw, some deep green.
     float3 tq = Rnd(Patch(b, .68, 21000)), tr = Rnd(Patch(b + .17, .34, 23000)); float tuft_ = (.75 + 1.25 * tq.x * tq.x + .5 * tr.x), dry = saturate(tq.y * 1.6 - .95) * wild;
     Blade o; o.root = spot; o.up = normalize(lerp(_Up, n, .35) + (mul(r2 - .5, (float3x3)_ToBody)) * .55); o.height = _GrassP.z * (.45 + r.y * .9) * lerp(.2, 1, fade) * (1 + 2.9 * mead * mead) * lerp(1, tuft_, wild); o.height = o.height < .45 ? o.height : .45 + .4 * (1 - exp(-(o.height - .45) / .4)); /* knee high at most, so flowers stay in sight */ o.turn = r.z * 6.283; o.width = .006 * exp2(lod * .88) * (.7 + r.x); float close = saturate(1.35 - eye / 26); o.tint = g * (1.02 + .18 * close + (r.y - .5) * .6 * close) + float3(.06, .035, 0) * (r2.x > .8 ? close : 0); o.tint *= lerp(1, .74 + .5 * tr.y, wild); o.tint = lerp(o.tint, Lum(o.tint) * float3(1.5, 1.12, .5), dry * .6); o.width *= lerp(1, 1.35, wild);
-    if (r2.y < .02 * bloom && lod < 3) { float hue = Hue((c + .5) * cell, 87.04, 65536); o.height = _GrassP.z * (1.2 + r.y) * (1 + mead) * lerp(.3, 1, fade); o.width = 10 + .028 + .014 * r.z; o.tint = (hue < .35 ? float3(.8, .68, .2) : hue < .6 ? float3(.72, .2, .16) : float3(.8, .79, .76)) * (.85 + .2 * r.z); }
     _Blades[i] = o;
 }
 // Stones on bare ground, in three sizes that never change as you walk up to them: rubble, rocks and boulders. Each size has its
@@ -145,11 +159,13 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
 }
 [numthreads(64,1,1)] void Grove(uint3 id : SV_DispatchThreadID) {
     if (_ForestTag[id.x] == 0) return; Tree t = _Forest[id.x]; float3 p = mul(Near(t.at - _GrassOrg), (float3x3)_ToBody); float d = length(p); if (d > _GrassP.x * 1.3) { _ForestTag[id.x] = 0; return; }
-    { float up = -dot(p, _Up), side = length(p + _Up * up), f = up / t.size; uint kind = (uint)t.seed; if (kind == 0 && f > .09 && f < 1 && side < t.size * .26 * (1 - f) + .35) return; if (kind == 1 && f > .22 && f < 1 && side < t.size * .44) return; if (kind == 2 && f > .55 && f < 1.05 && side < t.size * .3) return; } // never fill the view with the inside of a tree
-    float4 qs = mul(_SpotVP, float4(p - _Up * 1.3, 1)); if (qs.w > 1) { float2 u = float2(qs.x, -qs.y) / qs.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z <= 0 || EyeDepth(z) > qs.w + .5) { _ForestTag[id.x] = 0; return; } } } // a spot this far under the roots must be hidden by ground; if we can see it, the tree stands on nothing
+    { float up = -dot(p, _Up), side = length(p + _Up * up), f = up / t.size; uint kind = (uint)t.seed; if (f > -.05 && f < .95 && side < t.size * .034 + .2) return; /* inside the trunk */ if (kind == 0 && f > .09 && f < 1 && side < t.size * .26 * (1 - f) + .35) return; if (kind == 1 && f > .22 && f < 1 && side < t.size * .44) return; if (kind == 2 && f > .55 && f < 1.05 && side < t.size * .3) return; } // never fill the view with the inside of a tree
+    bool go = false; float4 qs = mul(_SpotVP, float4(p - _Up * 1.3, 1)); if (qs.w > 1) { float2 u = float2(qs.x, -qs.y) / qs.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z <= 0 || EyeDepth(z) > qs.w + .5) go = true; } } // a spot this far under the roots must be hidden by ground; if we can see it, the tree stands on nothing
     // If the view passes clean under the trunk, the ground has dropped away since this tree was planted: give up its place.
-    float4 q = mul(_SpotVP, float4(p, 1)); if (q.w > 1) { float2 u = float2(q.x, -q.y) / q.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z > 0 && (EyeDepth(z) - q.w) * d / q.w * abs(dot(p, _Up)) / d > 1.1) { _ForestTag[id.x] = 0; return; } } }
+    float4 q = mul(_SpotVP, float4(p, 1)); if (q.w > 1) { float2 u = float2(q.x, -q.y) / q.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z > 0 && (EyeDepth(z) - q.w) * d / q.w * abs(dot(p, _Up)) / d > 1.1) go = true; } }
+    if (go && t.grown < 2) { if (t.grown < .1) { _ForestTag[id.x] = 0; return; } t.grown = 2; } // a tree that has to go shrinks away; it does not blink out
     if (d > 220 && dot(p, normalize(_RayO + (_RayX + _RayY) * .5)) < d * .35) return; float s = smoothstep(_GrassP.x * 1.25, _GrassP.x * .85, d); if (s <= .01) return;
+    if (t.grown >= 2) { t.grown += .035; if (t.grown >= 3) { _ForestTag[id.x] = 0; return; } _Forest[id.x].grown = t.grown; s *= 1 - smoothstep(2, 3, t.grown); }
     if (t.grown < 1) { t.grown = min(t.grown + .03, 1); _Forest[id.x].grown = t.grown; s *= smoothstep(0, 1, t.grown); } // a tree whose ground has just come into view rises instead of popping up
     uint i; if (d < 170 || t.seed >= 2) { InterlockedAdd(_Args[1], 1, i); if (i >= 4096) { InterlockedAdd(_Args[1], -1); return; } } // near ones first in the buffer, far ones after; palms are few and keep their shape
     else { InterlockedAdd(_Args[5], 1, i); if (i >= (uint)_GrassP.y - 4096) { InterlockedAdd(_Args[5], -1); return; } i += 4096; }

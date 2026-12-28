@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.28.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.29.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -256,6 +256,14 @@ Woods race of 0.9.27 (three rounds, ours / rivals, upper quartile): hills 105.7 
 
 **0.9.28 woods race**, three rounds, ours / rivals: hills 105.5 / 81.1 (rivals 95.8, 62.9, 84.7, so their mean is dragged down by a bad
 round), highland 96.7 / 93.7. Ahead in 5 of 6 pairs, highland is close to a tie. The new trees cost no measurable frame rate (0.9.27: 105.7, 96.6).
+
+**0.9.29, steadier while moving, a little cheaper.** Found with `glide.sh` and `blinks.py` at 2.5 m: flowers and ferns vanished once their root
+slid under the edge of the screen (the ground is now carried a little past each edge), and daisies were dealt again as grass cells
+changed size (now fixed to the planet and remembered). Trees that must be taken back shrink instead of blinking out, and a tree hides
+when the camera is inside its trunk. Whitecaps fade fully before their cell deals again. Glides: sea at 6 m and 40 m 0 spots lost, woods
+at 22 m 1; at 2.5 m what is left on the crops looked at is close branches and grass sweeping past. Three full-screen copies are gone: about 0.2 ms.
+Tried and dropped: single-triangle distant grass (0.86 to 0.93 ms, no gain). Installed copy: pad 3.70 ms, clean log including the cockpit.
+`docs/versus-parallax-matched-0.9.29.jpg`: Parallax left, ours right, same spots and hours, headings differ.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

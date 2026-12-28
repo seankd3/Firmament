@@ -32,7 +32,7 @@ float Caps(float2 q, float ripple, float height, float px) {
     float r = _WaveTex.SampleLevel(sampler_LinearRepeat, w * 3.015625, log2(max(px * 97, 1))).z, r2 = _WaveTex.SampleLevel(sampler_LinearRepeat, float2(w.y, -w.x) * 8.421875, log2(max(px * 270, 1))).z, life = frac(age);
     float r3 = _WaveTex.SampleLevel(sampler_LinearRepeat, w * 21.0078125 + r, log2(max(px * 672, 1))).z; /* bubbles */ float2 d = ((frac(u) - .5 - (b.xy - .5) * .4) * 16).yx; /* waves run along x, so a crest lies along y */ d.x += r * 3; d.y -= d.x * d.x * .05 + ripple * 3 + r * 2.4 + r2 * .7;
     float e = pow(d.x / (1.4 + 4 * b.z * b.z + life), 2) + pow(d.y / (d.y < 0 ? .35 + 2.6 * life : .18), 2), thick = saturate(1.15 - e) * (1 - life * .75);
-    return smoothstep(0, .08, life) * smoothstep(1 - thick, 1.5 - thick * .7, .58 + r * .8 + r2 * 1.3 + r3 * 1.6) * (1 - life * .6) * saturate(thick * 4) * smoothstep(-.03, .1, height) * .75;
+    return smoothstep(0, .08, life) * smoothstep(1, .8, life) * smoothstep(1 - thick, 1.5 - thick * .7, .58 + r * .8 + r2 * 1.3 + r3 * 1.6) * (1 - life * .6) * saturate(thick * 4) * smoothstep(-.03, .1, height) * .75;
 }
 float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float depth, float3 sunE, float shade, float3 sky) {
     float3 bp = mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH), a = normalize(cross(up, abs(up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), b = cross(up, a);
