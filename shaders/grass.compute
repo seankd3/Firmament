@@ -57,7 +57,7 @@ void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
         float up = HeightAt(_CamH, dot(normalize(p), _Up), length(p)); if (_Palms <= 0 || g.r < g.b * 1.2 || up < 1.5 || up > 45) return; float tuft = Rnd((uint3)(floor(b / .34) + 65536)).x, drift = saturate(sin(b.x * .11 + 2 * sin(b.z * .07)) * sin(b.z * .13 + sin(b.y * .09) * 2) + .35); if (tuft > .25 + .75 * drift || distance(p, _Clear.xyz) < _Clear.w) return; g = float3(.36, .43, .17);
     } else if (distance(p, _Clear.xyz) > _Clear.w) Under(p, b, g, n, eye);
     // cells double in size with distance so each still covers a few pixels
-    float lod = max(0, floor(log2(eye / 9))), cell = .0425 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
+    float lod = max(0, floor(log2(eye / 9) + Rnd((uint3)(floor(b / 1.36) + 131072)).z - .5)), cell = .0425 * exp2(lod); int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
     uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)lod * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u) | 1u; if (!Claim(slot, tag)) return;
     // Mown lawns round the space centre, meadows everywhere else: tall in places, with drifts of flowers.
     float wild = distance(p, _Clear.xyz) < _Clear.w ? 0 : 1, mead = saturate(sin(b.x * .083 + 2 * sin(b.z * .047)) * sin(b.z * .071 + 2 * sin(b.y * .059)) * .8 + .5) * wild, bloom = saturate(sin(b.x * .19 + 2 * sin(b.z * .13)) * sin(b.z * .23 + 2 * sin(b.y * .17)) * 1.6 - .1) * mead;
