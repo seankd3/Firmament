@@ -27,7 +27,10 @@ struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; 
 G GrassP(V i) {
     G g; float2 p = i.u.xy;
     if (i.u.z > .5 && i.u.z < 1.5 && p.y < 1.5) { float r = length(p), an = atan2(p.y, p.x); if (r > .62 + .38 * abs(cos(an * 5))) discard; if (r < .3) i.c = float3(.85, .6, .1); else i.c *= .75 + .3 * r; }
-    else if (i.u.z > 1.5 && i.u.z < 2.5) { float w = abs(p.x), full = saturate(p.y * 9) * pow(saturate(1.02 - p.y), .75), run = p.y * 19 - w * 1.5, s = frac(run), tooth = abs(frac(w * 9 / max(full, .1)) - .5) * .34; if (w > full * (.86 + .14 * H1(floor(run))) || (w > .05 && abs(s - .42) > .36 - .24 * w / max(full, .1) + tooth * .5 - .08)) discard; i.c *= .7 + .55 * s + (w < .05 ? .2 : 0); }
+    else if (i.u.z > 1.5 && i.u.z < 2.5) { // a fern: pairs of leaflets, each cut again into lobes, longest a third of the way up
+        float w = abs(p.x), full = min(p.y * 5 + .12, 1) * pow(saturate(1.02 - p.y), .8), run = p.y * 21 - w * 2.2 + (p.x > 0 ? .5 : 0), s = frac(run) - .5, len = full * (.88 + .12 * H1(floor(run))), along = saturate(w / max(len, .02));
+        float lobe = .75 + .25 * abs(sin(along * 22)), half_ = .46 * (1 - along * along) * lobe; if (w > .035 * (1.2 - p.y) && (w > len || abs(s) > half_)) discard;
+        i.c *= (.72 + .5 * saturate(.5 - s) + .25 * along) * (abs(s) < .05 && w > .03 ? 1.2 : 1); if (w < .03) i.c = float3(.2, .2, .08); i.n += float3(s, .3, s) * .5; }
     else if (i.u.z > 2.5) { float w = abs(p.x); if (p.y < .38) { if (w > .13) discard; i.c = float3(.2, .3, .1); } else { // a loose spire of small bells round a green stem, opening from the bottom up
         float y = (p.y - .38) / .62, bud = pow(1 - y, .6), run = y * 15 + .35 * w, row = floor(run), s = frac(run) - .5, lane = p.x * 1.9 / max(bud, .12) + (fmod(row, 2) < 1 ? 0 : .5) + (H1(row) - .5) * .25, col = floor(lane), x = frac(lane) - .5, h = H1(row * 7 + col * 3 + 1);
         float open = lerp(.54, .36, y) * (.8 + .35 * h), dx = x + (h - .5) * .2, dy = s + (H1(row + col * 5) - .5) * .25, r = length(float2(dx, dy * 1.15)) / open; bool stem = w < .07;

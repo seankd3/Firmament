@@ -42,7 +42,7 @@ void Frame(Blade b, out float3 a, out float3 d) { float3 e = normalize(cross(b.u
 V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     Blade b = _Blades[i]; uint species = (uint)b.width; float seed = frac(b.width); Leaf l = Part(v / 3, v % 3, seed, species); V r = (V)0; float3 a = 0, d = 0; Frame(b, a, d);
     // Foliage about to touch the lens draws back into its stem, a whole card at a time.
-    if (l.kind > .5 && l.kind < 3.5) { float3 m = b.root + (a * l.mid.x + b.up * l.mid.y + d * l.mid.z) * b.height; l.q = lerp(l.mid, l.q, smoothstep(.7, 2.4, length(m))); }
+    if (l.kind > .5 && l.kind < 3.5) { float3 m = b.root + (a * l.mid.x + b.up * l.mid.y + d * l.mid.z) * b.height; float k = smoothstep(.7, 2.4, length(m)); if (l.kind < 2.5) { float3 fw = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; k *= smoothstep(.04, .3, abs(dot(fw, normalize(m)))); } /* and a card seen edge on, which is only a streak, folds away */ l.q = lerp(l.mid, l.q, k); }
     if (l.kind == 4) l.q.xz *= smoothstep(5, 22, length(b.root)); // the dark heart only fills gaps seen from afar
     float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012, flutter = l.kind > 0 && l.kind < 4 ? sin(_GrassWind.w * 3.1 + l.q.x * 40 + l.q.z * 33 + b.turn) * .0022 : 0;
     float3 w = b.root + (a * l.q.x + b.up * (l.q.y + flutter) + d * l.q.z) * b.height + _GrassWind.xyz * sway * l.q.y * l.q.y * b.height * 2; r.pos = l.kind < 0 ? float4(0, 0, 0, 1) : mul(_GrassVP, float4(w, 1)); r.n = normalize(a * l.n.x + b.up * l.n.y + d * l.n.z);
@@ -55,7 +55,6 @@ float ShadowP(Sh i) : SV_Target { return i.pos.z; }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
 G TreeP(V i, bool face : SV_IsFrontFace) {
     G g; float2 p = i.u.xy; float kind = i.u.z, near = saturate(1.7 - i.u.w / 130); bool crisp = H(i.pos.xy + 11) < near; float sd = i.o.y; float3 n = i.n;
-    if (i.o.z < .34 && kind > .5 && H(i.pos.xy + 29) > saturate((i.o.z - .06) / .28)) discard; // a card seen edge on is only a streak
     if (kind > .5 && kind < 1.5) {
         float r = length(p), rag = N(p * 3.1 + sd * 40); if (r + (rag - .5) * .7 > .92) discard;
         if (crisp) { // two layers of leaves at odd angles, so no grid shows through
