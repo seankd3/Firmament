@@ -121,7 +121,8 @@ does not show a clear gain from that (0.6 to 1.5%).
 along each axis: 30% of the picture changed in one frame (`docs/border-before-after-0.9.2.jpg`). Now a crossing changes no more than
 the frames after it (5.4% each; `scripts/border.sh`). (2) Trees shared 8192 fixed places and a clash left one out: at one spot 2654
 trees became 3598. Cost about the same. Flights with 0.9.2: Kerbin 300 and 600 m/s, Duna 300 m/s, forest and rocks in place on
-arrival. On the Mun only the paused camera run was done, because the ship broke up in the real one.
+arrival. The Mun flight at 300 m/s, about 100 m up, was redone with a higher start: rocks in place. The crossing was then checked on the
+Mun (16.8% against 16.5 to 16.7% for the next frames, all of it motion) and Duna (8.0% against 8.1 to 8.3%): same rocks both sides.
 
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,
