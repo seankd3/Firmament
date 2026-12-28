@@ -274,6 +274,11 @@ Minmus ground was smeared, so its install may be at fault), the shore preferred 
 hanging, narrow leaflets of uneven length, some brown, taller and thinner trunks (`docs/versus-parallax-shore-0.9.30.jpg`). Flower spikes are slimmer
 and stand up instead of sprawling (`docs/lupins-0.9.30.jpg`). Shore 4.13 ms, turning flicker 0.06% there, clean log including the cockpit.
 
+**0.9.30 race, 2026-12-28, 1080p**, taking turns, upper quartile fps, ours / free rivals. Three rounds: pad 126.3 / 108.4, engines lit
+110.7 / 77.2, orbit 111.6 / 68.9 (rivals 96.5, 52.5, 57.8; the first is the fair one), reentry up 120.7 / 75.4, down 99.3 / 62.8. Two rounds in the
+woods: hills 105.8 / 90.0 (rivals 74.3 and 105.8, so a tie in the clean round), highland 99.6 / 97.5. Ours ahead in 18 of 19 pairs. 41 to 46 MB of
+video memory was left with the rivals running, 186 with ours; llama-server held about 3.5 GB throughout. Woods remain close to level.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
