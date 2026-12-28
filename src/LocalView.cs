@@ -12,7 +12,7 @@ namespace Firmament
         const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 260000;
         static Options O => Options.Now;
         float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
-        readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest; MaterialPropertyBlock farTrees; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
+        readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest; MaterialPropertyBlock farTrees; bool drawSun; Vector3d sunAt; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
 
         Camera cam;
         CommandBuffer begin, lit, air, shadowCopy; Light sun;
@@ -119,7 +119,8 @@ namespace Firmament
             grass.SetVector("_GrassOrg", new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)));
              comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
 
-            SunMap(toSun, rel); light.SetMatrix("_TreeVP", sunVp); light.SetFloat("_TreeShadowOn", O.Trees && !Loader.Instance.GroundTaken && b.atmosphere && b.ocean && h < 20000 && Loader.Instance.Tree != null ? 1 : 0); FarWorlds(b, w);
+            // The sun hardly moves between frames, so the map of tree shadows is drawn on every second one and slid along with the camera on the other.
+            drawSun = frame % 2 == 0 || !havePrev || (camBody - sunAt).magnitude > 40; if (drawSun) { SunMap(toSun, rel); sunAt = camBody; } light.SetMatrix("_TreeVP", sunVp * Matrix4x4.Translate((Vector3)(rot * (camBody - sunAt)))); light.SetFloat("_TreeShadowOn", O.Trees && !Loader.Instance.GroundTaken && b.atmosphere && b.ocean && h < 20000 && Loader.Instance.Tree != null ? 1 : 0); FarWorlds(b, w);
             BuildLawn(gpu, b, (float)h, w, ht);
             altitude = h; LightScene(b, sun, (float)h);
             BuildLight(w, ht, lw, lh); BuildAir(w, ht, lw, lh);
@@ -310,7 +311,7 @@ namespace Firmament
                 int k = grass.FindKernel("Begin"); c.SetComputeIntParam(grass, "_Verts", 600); c.SetComputeIntParam(grass, "_VertsFar", 204); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
                 k = grass.FindKernel("Grove"); c.SetComputeVectorParam(grass, "_GrassP", new Vector4(1400, 16384, 0, 0)); /* the grass has set its own reach since the trees were placed */ c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeBufferParam(grass, k, "_Forest", forest); c.SetComputeBufferParam(grass, k, "_ForestTag", forestTag); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Blades", trees); c.DispatchCompute(grass, k, 512, 1, 1);
                 Draw(c, m.Tree, trees, treeArgs, vp, b); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 0, MeshTopology.Triangles, treeArgs, 16, farTrees);
-                m.Tree.SetMatrix("_SunVP", sunVp); c.SetRenderTarget(treeShadow); c.ClearRenderTarget(true, true, Color.clear); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 0); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 16, farTrees);
+                if (drawSun) { m.Tree.SetMatrix("_SunVP", sunVp); c.SetRenderTarget(treeShadow); c.ClearRenderTarget(true, true, Color.clear); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 0); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 16, farTrees); }
             }
             c.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
         }

@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.10.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.11.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -146,6 +146,10 @@ effects 2.57 to 1.75 ms in one matching view. By day it is hotter and stops the 
 110.1 / 78.6, reentry at 45 km 106.7 / 75.7. All twelve rounds ours. Reentry was raced looking up at space, the same view for both
 (`docs/versus-reentry-race-0.9.10.jpg`); looking down at the planet costs us about 2 ms more and was not raced. The rivals' orbit
 swung from 56 to 98. Raw: `docs/race-0.9.10.txt`.
+
+**0.9.11:** the map of tree shadows is redrawn every second frame and slid with the camera between; bounce light takes one slice on
+leaves and grass. All our stages: hills spot 4.71 to 4.54 ms, highland 3.88 to 3.60. Reentry flames are smoothed, so the grain in their
+tails is gone (`docs/reentry-0.9.11.png`).
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

@@ -150,8 +150,8 @@ float TreeShade(float3 p, float3 n, float jit) {
     float2 uv = PxToUv(id.xy, _Low); int2 px = uv * _Size.xy; float dz = _DepthTex[px]; if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
     float z = EyeDepth(dz); float3 p = float3((uv * 2 - 1) / _Proj, 1) * z, v = -normalize(p), n = mul((float3x3)_ViewRot, normalize(_G2[px].xyz * 2 - 1));
     float rad = clamp(z * .14, _Reach, 400), thick = rad * .12; float2 rUv = rad * _Proj * .5 / z; rUv = min(rUv, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
-    for (int s = 0; s < 2; s++) {
-        float ph = (s + jit) * PI / 2; float2 om = float2(cos(ph), sin(ph)); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * acos(cn); uint occ = 0;
+    int S = abs(_ClassTex[px] - 1) < .1 ? 1 : 2; for (int s = 0; s < S; s++) { // blades and leaves are too thin and busy to show a second slice
+        float ph = (s + jit) * PI / S; float2 om = float2(cos(ph), sin(ph)); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * acos(cn); uint occ = 0;
         for (int side = 0; side < 2; side++) { float dr = side ? 1 : -1;
             for (int i = 0; i < 6; i++) { float f = (i + j2) / 6; f = f * f + .012; float2 q = uv + om * dr * f * rUv; if (any(q < 0) || any(q > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, q, 0); if (d <= 0) continue; float qz = EyeDepth(d); float3 sp = float3((q * 2 - 1) / _Proj, 1) * qz, dl = sp - p; float l2 = dot(dl, dl); if (l2 > rad * rad * 2.5) continue; float il = rsqrt(l2 + 1e-8);
                 float3 db = dl - v * thick; float2 ho = float2(dot(dl * il, v), dot(normalize(db), v)); ho = acos(clamp(ho, -1, 1)); ho = saturate((dr * -ho - na * -1 + PI * .5) / PI); ho = ho.x < ho.y ? ho : ho.yx;
@@ -159,7 +159,7 @@ float TreeShade(float3 p, float3 n, float jit) {
                 if (nw) { float3 sn = mul((float3x3)_ViewRot, _G2.SampleLevel(sampler_PointClamp, q, 0).xyz * 2 - 1); float3 c = min(_DirectTex.SampleLevel(sampler_LinearClamp, q, 0).rgb, 12); gi += c * (countbits(nw) / 32.0) * saturate(dot(n, dl * il)) * saturate(dot(sn, -dl * il) * 2 + .1); } } }
         vis += 1 - countbits(occ) / 32.0;
     }
-    _Out[id.xy] = float4(gi * 1.1, vis / 2);
+    _Out[id.xy] = float4(gi * 2.2 / S, vis / S);
 }
 [numthreads(8,8,1)] void GiFilter(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low); float dz = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
