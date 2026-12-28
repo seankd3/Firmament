@@ -117,6 +117,11 @@ deeper green. Same camera, place and hour as Parallax: `docs/versus-parallax-mat
 between 3 and 16 km so it still meets the view from orbit. Flower fields side by side, same camera and hour but different places:
 `docs/versus-parallax-flowers-0.9.6.jpg`.
 
+**0.9.6 raced, calm machine (load 4 to 10), ours / rivals, upper quartile:** pad 124.7 / 104.4, engines lit 108.8 / 85.5, orbit 109.5 / 89.8,
+all nine rounds ours. This is the rivals' best orbit average so far (49 to 80 before), so earlier orbit leads overstated the gap. Woods: hills 99.9 / 84.1
+(two of three), highland 97.9 / 81.9 (three of three), but three of the six rival readings were disturbed (55 to 76); in the other three
+the sides are within 1 to 4. Raw: `docs/race-0.9.6.txt`, `docs/race-woods-0.9.6.txt`.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
