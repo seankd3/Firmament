@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.27.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.28.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -248,6 +248,11 @@ including the cockpit. The rivals' Eve sea picture was retaken: `docs/versus-eve
 124.5 / 106.1, engines lit 109.5 / 82.9, orbit 108.9 / 56.2, reentry looking up 114.7 / 75.8, down 94.1 / 57.8. Ours ahead in 15 of 15
 pairs. The rivals' orbit result is not to be trusted: 43.8, 42.4, 82.3 here against 97.2 in the calm 0.9.13 race, probably video memory running
 out (only 8 to 151 MB was left with them running). Same caveats as before: part of our speed is Retooled's, llama-server held 3.5 GB.
+
+**0.9.28, broadleaf trees.** Uneven boughs, ragged crowns, whole leaves fanning outward from each twig (a leaf is kept or dropped whole, never
+cut), pine trunks to the very top. Installed copy: woods 4.20 ms (3.92 in 0.9.27), turning flicker 0.00%, clean log including the cockpit.
+Woods race of 0.9.27 (three rounds, ours / rivals, upper quartile): hills 105.7 / 96.2, highland 96.6 / 94.3, ahead in 5 of 6 pairs.
+`docs/woods-0.9.28.png`, and an unmatched look beside older Parallax pictures, `docs/versus-parallax-0.9.27.jpg`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
