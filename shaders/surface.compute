@@ -29,6 +29,9 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     float3 bu = normalize(bp), ba = normalize(cross(bu, float3(0,1,0))), bb = cross(bu, ba); float2 q = float2(dot(p, _WaveU), dot(p, _WaveV)); // metres east and north of the camera
     float2 q2 = q / 96 + _WaveOrg[0].xy, q3 = float2(q.y, -q.x) / 341 + _WaveOrg[1].xy, q4 = float2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 1733 + _WaveOrg[2].xy; float px = dist * 2 / (_Proj.y * _Size.y) / max(.06, abs(dot(dir, up)));
     float4 w1 = _WaveTex.SampleLevel(sampler_LinearRepeat, q2, log2(max(px * 512 / 96, 1))), w2 = _WaveTex.SampleLevel(sampler_LinearRepeat, q3, log2(max(px * 512 / 341, 1))), w3 = _WaveTex.SampleLevel(sampler_LinearRepeat, q4, log2(max(px * 512 / 1733, 1)));
+    // From high up dozens of copies of a tile fit in view and line up as a grid. Before that happens a layer gives up its pattern
+    // and keeps only its roughness, so the glint stays as wide and as bright.
+    float3 fit = 1 / (1 + pow(px * 45 / float3(96, 341, 1733), 2)); w1.xy *= fit.x; w2.xy *= fit.y; w3.xy *= fit.z; w1.z *= fit.x; w2.z *= fit.y;
     float2 sl = (w1.xy + w2.yx * float2(-1, 1) * .8 + w3.yx * .5) * _WaveAmp; float var = max(0, w1.w - dot(w1.xy, w1.xy)) + .64 * max(0, w2.w - dot(w2.xy, w2.xy)) + .25 * max(0, w3.w - dot(w3.xy, w3.xy));
     float3 n = normalize(up - mul(ba * sl.x + bb * sl.y, (float3x3)_ToBody)); float rough = saturate(sqrt(.0012 + var * _WaveAmp * _WaveAmp * 1.6)), nv = max(dot(n, -dir), .02), F = .02 + .98 * pow(1 - nv, 5) / (1 + 14 * rough * rough);
     float3 r = reflect(dir, n); r = normalize(r + up * max(0, .02 - dot(r, up))); // The sky map is small, and far water shows its texels as tiles: scatter the lookup by about one texel and let frames blend.

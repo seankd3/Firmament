@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.9.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.10.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -137,6 +137,10 @@ Woods race, load 4 to 8, ours / rivals: hills 101.9 / 99.1 (two of three), highl
 grit-free flames, hides what is behind it, and heats the faces that meet the air: `docs/versus-reentry-0.9.9.jpg`. Space Center by day:
 `docs/versus-ksc-day-0.9.9.jpg`. Plants: `docs/versus-parallax-flowers-0.9.9.jpg` (closer and in brighter light than theirs). Not raced.
 The shader build now refuses code hidden behind a // comment, a slip that had stopped several builds.
+
+**0.9.10:** reentry fire is worked out on the coarse grid that smoke uses, with only the hull's glow at full sharpness: air, clouds and
+effects 2.57 to 1.75 ms in one matching view. By day it is hotter and stops the blue behind it, so it stays orange over the sea
+(`docs/reentry-day-0.9.10.png`). The sun's glint seen from high up no longer shows the wave tiles as a grid.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
