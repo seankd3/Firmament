@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.19.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.20.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -201,6 +201,10 @@ Raced, ours / rivals, upper quartile, rounds won: reentry looking up 64.5 / 52.5
 Raw: `docs/race-0.9.19.txt`, `docs/race-woods-0.9.19.txt`.
 The machine was busy (load 8 to 15, against 3 to 10 in the calm races) and slowed both games, so these figures do not show what 0.9.19
 costs; the calm races of 0.9.13, 0.9.15 and 0.9.16 remain the ones to trust.
+
+**0.9.20:** the hottest reentry fire is gold where it had washed out to peach (`docs/versus-reentry-down-0.9.20.jpg`, same place and hour as the
+rivals'). 0.9.19's petal gaps had dulled the flowers at a distance; they now close up where a pixel cannot show them
+(`docs/versus-parallax-matched-0.9.20.jpg`). Turning flicker 0.00%. Cost not compared on a matching view, not raced: the machine was busy.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
