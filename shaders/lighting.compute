@@ -82,6 +82,7 @@ Surf Load(uint2 px, float2 uv, float z) {
         // Curved, detailed parts alias into sparkles: widen the highlight where neighbouring normals disagree.
         float3 nx = _G2[px + uint2(1, 0)].xyz * 2 - 1, ny = _G2[px + uint2(0, 1)].xyz * 2 - 1; float var = dot(nx - s.n, nx - s.n) + dot(ny - s.n, ny - s.n); float al = s.rough * s.rough; s.rough = sqrt(sqrt(saturate(al * al + min(var * .25, .04))));
     }
+    if (_Ocean > 0 && _DetailOn > 0 && abs(_ClassTex[px] - .5) < .1 && a.g > a.r * 1.04 && a.g > a.b * 1.35) s.alb *= lerp(.5, 1, smoothstep(18, 58, s.z)); // between the stems it is dark
     if (_HasBody <= 0 && abs(_ClassTex[px] - .5) < .1) FromMap(s.n, s.alb, s.p, s.z);
     if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
     bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
