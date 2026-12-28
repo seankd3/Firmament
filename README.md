@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.21.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.22.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -209,6 +209,9 @@ rivals'). 0.9.19's petal gaps had dulled the flowers at a distance; they now clo
 
 **0.9.21:** flower spikes differ a little in hue and brightness, with green buds at the tip and faded bells at the base:
 `docs/flowers-0.9.21.png`, `docs/versus-parallax-matched-0.9.21.jpg`. Cost within 0.05 ms of 0.9.20, turning flicker checked. Not raced.
+
+**0.9.22:** fern leaflets have matching rounded lobes with narrow cuts, where offset teeth had made them look like wavy ribbons at point-blank
+range: `docs/ferns-close-before-after-0.9.22.jpg` (same ferns, game paused). Matched view: `docs/versus-parallax-matched-0.9.22.jpg`. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
