@@ -1,0 +1,157 @@
+waited 0s for a calm machine
+== round 1 retooled: UP
+"quality fixed"
+load 4.52
+others on the graphics card, median % 0 worst 97
+"retooled1_pad q3 128.3 median 126.9 low 120.7 high 129.4 | was vsync 1 cap 120 | 1920x1080 alt 96 sun 37"
+load 3.94
+"7 lit, alt 96"
+others on the graphics card, median % 0 worst 99
+"retooled1_fire q3 111.0 median 109.7 low 106.4 high 111.7 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 38"
+load 4.83
+"retooled1_orb Kerbin alt 99941 ground 99941 angle 32 v 2246 rho 0.0000"
+"retooled1_orb down 0.71"
+others on the graphics card, median % 0 worst 97
+"retooled1_orb q3 110.6 median 109.9 low 101.9 high 111.2 | was vsync 0 cap -1 | 1920x1080 alt 99942 sun 41"
+load 5.12
+"retooled1_entry Kerbin alt 44938 ground 44938 angle 39 v 2340 rho 0.0005"
+others on the graphics card, median % 0 worst 79
+"retooled1_entry q3 126.3 median 122.4 low 114.3 high 129.1 | was vsync 0 cap -1 | 1920x1080 alt 44959 sun 30"
+load 4.99
+"retooled1_entrydn down 0.64"
+others on the graphics card, median % 33 worst 49
+"retooled1_entrydn q3 98.1 median 96.5 low 90.0 high 99.5 | was vsync 0 cap -1 | 1920x1080 alt 44873 sun 19"
+load 6.45
+214 MiB
+the game exited
+waited 0s for a calm machine
+== round 1 classic: UP
+"none"
+load 3.79
+others on the graphics card, median % 0 worst 89
+"classic1_pad q3 111.7 median 109.0 low 89.1 high 114.7 | was vsync 0 cap 120 | 1920x1080 alt 96 sun 37"
+load 4.58
+"7 lit, alt 96"
+others on the graphics card, median % 0 worst 99
+"classic1_fire q3 88.2 median 87.9 low 85.9 high 88.4 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 38"
+load 5.49
+"classic1_orb Kerbin alt 99941 ground 99941 angle 32 v 2246 rho 0.0000"
+"classic1_orb down 0.71"
+others on the graphics card, median % 0 worst 99
+"classic1_orb q3 43.4 median 43.2 low 42.2 high 43.7 | was vsync 0 cap -1 | 1920x1080 alt 99941 sun 39"
+load 4.12
+"classic1_entry Kerbin alt 44938 ground 44938 angle 39 v 2340 rho 0.0005"
+others on the graphics card, median % 0 worst 44
+"classic1_entry q3 74.4 median 71.6 low 64.7 high 81.7 | was vsync 0 cap -1 | 1920x1080 alt 44940 sun 30"
+load 6.31
+"classic1_entrydn down 0.64"
+others on the graphics card, median % 0 worst 97
+"classic1_entrydn q3 54.4 median 53.9 low 48.5 high 55.0 | was vsync 0 cap -1 | 1920x1080 alt 44881 sun 21"
+load 8.50
+162 MiB
+the game exited
+waited 0s for a calm machine
+== round 2 retooled: UP
+"quality fixed"
+load 7.36
+others on the graphics card, median % 0 worst 96
+"retooled2_pad q3 122.8 median 121.9 low 103.6 high 124.7 | was vsync 1 cap 120 | 1920x1080 alt 96 sun 37"
+load 8.57
+"7 lit, alt 96"
+others on the graphics card, median % 0 worst 49
+"retooled2_fire q3 109.3 median 108.1 low 101.8 high 111.4 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 38"
+load 8.58
+"retooled2_orb Kerbin alt 99941 ground 99941 angle 32 v 2246 rho 0.0000"
+"retooled2_orb down 0.71"
+others on the graphics card, median % 0 worst 79
+"retooled2_orb q3 108.7 median 107.8 low 98.6 high 109.6 | was vsync 0 cap -1 | 1920x1080 alt 99942 sun 41"
+load 6.87
+"retooled2_entry Kerbin alt 44938 ground 44938 angle 39 v 2340 rho 0.0005"
+others on the graphics card, median % 30 worst 63
+"retooled2_entry q3 107.9 median 104.7 low 78.8 high 119.5 | was vsync 0 cap -1 | 1920x1080 alt 44959 sun 30"
+load 6.73
+"retooled2_entrydn down 0.64"
+others on the graphics card, median % 0 worst 98
+"retooled2_entrydn q3 94.8 median 93.2 low 68.8 high 95.7 | was vsync 0 cap -1 | 1920x1080 alt 44873 sun 19"
+load 6.24
+212 MiB
+the game exited
+waited 0s for a calm machine
+== round 2 classic: UP
+"none"
+load 6.84
+others on the graphics card, median % 0 worst 91
+"classic2_pad q3 108.0 median 104.6 low 87.5 high 113.5 | was vsync 0 cap 120 | 1920x1080 alt 96 sun 37"
+load 6.70
+"7 lit, alt 96"
+others on the graphics card, median % 0 worst 99
+"classic2_fire q3 73.1 median 72.7 low 66.6 high 73.4 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 38"
+load 7.36
+"classic2_orb Kerbin alt 99941 ground 99941 angle 32 v 2246 rho 0.0000"
+"classic2_orb down 0.71"
+others on the graphics card, median % 0 worst 99
+"classic2_orb q3 82.5 median 81.4 low 59.2 high 83.3 | was vsync 0 cap -1 | 1920x1080 alt 99942 sun 40"
+load 6.66
+"classic2_entry Kerbin alt 44938 ground 44938 angle 39 v 2340 rho 0.0005"
+others on the graphics card, median % 65 worst 71
+"classic2_entry q3 75.9 median 73.1 low 61.7 high 80.5 | was vsync 0 cap -1 | 1920x1080 alt 44940 sun 30"
+load 8.46
+"classic2_entrydn down 0.64"
+others on the graphics card, median % 0 worst 81
+"classic2_entrydn q3 60.8 median 59.1 low 53.4 high 67.0 | was vsync 0 cap -1 | 1920x1080 alt 44880 sun 21"
+load 8.57
+164 MiB
+the game exited
+waited 0s for a calm machine
+== round 3 retooled: UP
+"quality fixed"
+load 6.62
+others on the graphics card, median % 26 worst 88
+"retooled3_pad q3 124.7 median 123.5 low 108.8 high 128.4 | was vsync 1 cap 120 | 1920x1080 alt 96 sun 37"
+load 7.72
+"7 lit, alt 96"
+others on the graphics card, median % 47 worst 49
+"retooled3_fire q3 110.5 median 108.1 low 94.4 high 111.8 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 38"
+load 6.97
+"retooled3_orb Kerbin alt 99941 ground 99941 angle 32 v 2246 rho 0.0000"
+"retooled3_orb down 0.71"
+others on the graphics card, median % 0 worst 28
+"retooled3_orb q3 107.7 median 106.4 low 97.8 high 110.0 | was vsync 0 cap -1 | 1920x1080 alt 99942 sun 41"
+load 7.29
+"retooled3_entry Kerbin alt 44938 ground 44938 angle 39 v 2340 rho 0.0005"
+others on the graphics card, median % 0 worst 73
+"retooled3_entry q3 121.2 median 113.4 low 105.5 high 124.0 | was vsync 0 cap -1 | 1920x1080 alt 44959 sun 30"
+load 6.82
+"retooled3_entrydn down 0.64"
+others on the graphics card, median % 0 worst 39
+"retooled3_entrydn q3 96.1 median 95.2 low 80.5 high 97.6 | was vsync 0 cap -1 | 1920x1080 alt 44873 sun 19"
+load 6.05
+213 MiB
+the game exited
+waited 0s for a calm machine
+== round 3 classic: UP
+"none"
+load 5.80
+others on the graphics card, median % 40 worst 47
+"classic3_pad q3 111.2 median 109.6 low 104.1 high 113.2 | was vsync 0 cap 120 | 1920x1080 alt 96 sun 37"
+load 6.42
+"7 lit, alt 96"
+others on the graphics card, median % 0 worst 49
+"classic3_fire q3 69.6 median 69.2 low 68.1 high 69.9 | was vsync 0 cap -1 | 1920x1080 alt 96 sun 38"
+load 6.02
+"classic3_orb Kerbin alt 99941 ground 99941 angle 32 v 2246 rho 0.0000"
+"classic3_orb down 0.71"
+others on the graphics card, median % 0 worst 0
+"classic3_orb q3 69.0 median 68.4 low 50.2 high 69.7 | was vsync 0 cap -1 | 1920x1080 alt 99942 sun 40"
+load 6.25
+"classic3_entry Kerbin alt 44938 ground 44938 angle 39 v 2340 rho 0.0005"
+others on the graphics card, median % 49 worst 99
+"classic3_entry q3 57.8 median 57.3 low 56.0 high 58.2 | was vsync 0 cap -1 | 1920x1080 alt 44940 sun 30"
+load 5.87
+"classic3_entrydn down 0.64"
+others on the graphics card, median % 0 worst 99
+"classic3_entrydn q3 44.4 median 44.2 low 39.9 high 44.8 | was vsync 0 cap -1 | 1920x1080 alt 44888 sun 22"
+load 5.83
+166 MiB
+the game exited
+DONE

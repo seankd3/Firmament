@@ -175,6 +175,11 @@ jump when their roots are off screen: turning flicker 0.41 to 0.00%. All our sta
 
 **0.9.15:** wild grass grows in tussocks that differ in height and shade, some gone to straw, over ground darkened between the stems; the
 space centre's lawns stay mown. `docs/meadow-0.9.15.png`, `docs/versus-parallax-matched-0.9.15.jpg`. No measurable cost, turning flicker 0.00%.
+Raced, load 4 to 9, ours / rivals, upper quartile: pad 125.3 / 110.3, engines lit 110.3 / 77.0, orbit 109.0 / 65.0, reentry looking up
+118.5 / 69.4, looking down 96.3 / 53.2, all fifteen ours. The rivals ran below their usual there (orbit 97 and engines 88 in the 0.9.13
+race), so the leads of that race are the fairer ones. Woods: hills 101.6 / 96.9, highland 96.6 / 93.7, two of three each, against
+104.4 and 100.2 for ours in 0.9.11: the bigger plants cost 3 to 4 frames and the woods are close to level again.
+Raw: `docs/race-0.9.15.txt`, `docs/race-woods-0.9.15.txt`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
