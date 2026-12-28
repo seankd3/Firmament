@@ -16,7 +16,7 @@ V GrassV(uint v : SV_VertexID, uint i : SV_InstanceID) {
         float y = k.y, x = k.y < 1 ? sign(k.x) : 0, pose = frac(b.turn * 5.3); /* young fronds upright, old ones laid out */ float3 lie = fwd * (lerp(.28, .62, pose) * y + .5 * y * y) + b.up * (lerp(1.8, 1.25, pose) * y - lerp(.95, 1.12, pose) * y * y); p = b.root + lie * b.height + side * x * wide + blow * bend * .4 - b.up * abs(x) * wide * .3; k = float2(x, y);
         o.n = normalize(b.up * 1.5 + fwd * (y - .3) + side * x * .3); o.c = b.tint * lerp(.7, 1.15, y); o.h = lerp(.55, 1, y); o.k = .6;
     } else if (kind == 3) { // a flower spike: a rounded column, so it always shows its full width whichever way we look
-        float x = k.y < 1 ? sign(k.x) : 0; float3 look = normalize(b.root), sd = normalize(cross(b.up, look) + 1e-4); p = b.root + b.up * k.y * b.height + (fwd * .3 * b.height + blow * .8) * bend - b.up * bend * k.y * .14 * b.height + sd * x * wide; k = float2(x, k.y);
+        float x = k.y < 1 ? sign(k.x) : 0; float3 look = normalize(b.root), sd = normalize(cross(b.up, look) + 1e-4); p = b.root + b.up * k.y * b.height + (fwd * (.34 + .3 * frac(b.turn * 2.3)) * b.height + blow * .8) * bend - b.up * bend * k.y * (.2 + .2 * frac(b.turn * 4.1)) * b.height + sd * x * wide /* heavy heads curl over, each by its own amount */; k = float2(x, k.y);
         o.n = normalize(b.up * .55 - look * .75 + sd * x * .95); o.c = b.tint; o.h = lerp(.7, 1, k.y); o.k = .5; }
     else {
         p = b.root + b.up * k.y * b.height * (1 - bend * .12) + side * k.x * wide + fwd * (.32 + .2 * s) * bend * b.height + blow * bend;

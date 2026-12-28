@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.17.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.18.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -190,6 +190,10 @@ Hills before and after: `docs/grass-before-after-0.9.16.jpg`.
 **0.9.17:** needles and twigs thinner than a pixel merge into a solid sprig, so branches beside the camera no longer break into dots
 (`docs/branches-before-after-0.9.17.jpg`); grass blades are folded, veined and dry at the tip. Matched view:
 `docs/versus-parallax-matched-0.9.17.jpg`. No measurable cost. Not raced.
+
+**0.9.18:** flower spikes are shorter, thicker and curl over; ferns a fresher green; grass is held under about 0.85 m, since 0.9.15 to 0.9.17
+could grow it past two metres and bury the flowers; pine cards fold away sooner when edge on. `docs/flowers-0.9.18.png`,
+`docs/versus-parallax-matched-0.9.18.jpg`. No measurable cost. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
