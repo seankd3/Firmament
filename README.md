@@ -92,6 +92,10 @@ All eighteen rounds with this measure: pad 94.9 / 76.4, engines lit 87.5 / 68.9,
 **0.8.8, calm machine, ours / rivals, upper quartile:** pad 123.2 / 102.4, engines lit 110.5 / 70.9, orbit 108.5 / 79.1. All
 nine rounds ours, for the third time. Raw: `docs/race-0.8.8.txt`.
 
+**0.9.0, calm machine, ours / rivals, upper quartile:** pad 123.1 / 101.9, engines lit 108.4 / 84.8, orbit 106.9 / 79.5, all
+nine rounds ours. Raw: `docs/race-0.9.0.txt`. The four calm races together (0.8.2, 0.8.5, 0.8.8, 0.9.0; twelve rounds a place): pad
+123.6 / 99.6, engines lit 108.4 / 78.3, orbit 108.0 / 67.0, all thirty-six rounds ours.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
