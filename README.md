@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.16.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.17.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -186,6 +186,10 @@ Raw: `docs/race-0.9.15.txt`, `docs/race-woods-0.9.15.txt`.
 its speed.
 Woods race, ours / rivals: hills 105.4 / 97.1 (3 of three), highland 98.7 / 94.3 (3 of three). Raw: `docs/race-woods-0.9.16.txt`.
 Hills before and after: `docs/grass-before-after-0.9.16.jpg`.
+
+**0.9.17:** needles and twigs thinner than a pixel merge into a solid sprig, so branches beside the camera no longer break into dots
+(`docs/branches-before-after-0.9.17.jpg`); grass blades are folded, veined and dry at the tip. Matched view:
+`docs/versus-parallax-matched-0.9.17.jpg`. No measurable cost. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

@@ -58,7 +58,7 @@ Sh TreeS(uint v : SV_VertexID, uint i : SV_InstanceID) { // the sun map is too c
 float ShadowP(Sh i) : SV_Target { return i.pos.z; }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
 G TreeP(V i, bool face : SV_IsFrontFace) {
-    G g; float2 p = i.u.xy; float kind = i.u.z, near = saturate(1.7 - i.u.w / 130); bool crisp = H(i.pos.xy + 11) < near; float sd = i.o.y; float3 n = i.n;
+    G g; float2 p = i.u.xy, fine_ = fwidth(p); float kind = i.u.z, near = saturate(1.7 - i.u.w / 130); bool crisp = H(i.pos.xy + 11) < near; float sd = i.o.y; float3 n = i.n;
     if (kind > .5 && kind < 1.5) {
         float r = length(p), rag = N(p * 3.1 + sd * 40); if (r + (rag - .5) * .7 > .92) discard;
         if (crisp) { // two layers of leaves at odd angles, so no grid shows through
@@ -67,7 +67,7 @@ G TreeP(V i, bool face : SV_IsFrontFace) {
         else if (N(p * 5 + sd * 29) < .3) discard;
     } else if (kind > 1.5 && kind < 2.5) {
         float w = abs(p.x), full = (1 - p.y * .8) * saturate(p.y * 7 + .25); if (w > full * (.7 + .3 * N(float2(p.y * 23, sd * 50)))) discard;
-        if (crisp) { float run = p.y * 9 - w * 2.6 + sd, s = frac(run), twig = abs(s - .45), needle = H(floor(float2(run * 1.0 + (p.x > 0 ? 50 : 0), w * 34 + (s > .45 ? .5 : 0)))), bare = saturate(1 - w / max(full, .05)); if (w > .045 && twig > .15 + (.24 + .2 * needle) * (.4 + .6 * bare)) discard; float shut = saturate(i.u.w / 7 - 1); if (i.u.w < 14 && w > .045 && twig > .04) { // close by, single needles: each its own length, lean and green, tapering to a point
+        if (crisp) { float blur = saturate((fine_.y * 9 + fine_.x * 2.6) * 2.2 - .4), run = p.y * 9 - w * 2.6 + sd, s = frac(run), twig = abs(s - .45), needle = H(floor(float2(run * 1.0 + (p.x > 0 ? 50 : 0), w * 34 + (s > .45 ? .5 : 0)))), bare = saturate(1 - w / max(full, .05)); if (w > .045 && twig > lerp(.15 + (.24 + .2 * needle) * (.4 + .6 * bare), .6, blur)) discard; float shut = max(saturate(i.u.w / 7 - 1), saturate(fine_.x * 46 * 1.6 - .35)); /* needles thinner than a pixel merge instead of breaking into dots */ if (i.u.w < 14 && w > .045 && twig > .04) { // close by, single needles: each its own length, lean and green, tapering to a point
             float side_ = s > .45 ? 1 : 0, row = w * 46 - twig * (13 + 5 * H(float2(floor(run), side_))), id = floor(row), h = H(float2(id + side_ * 71, floor(run) * 3 + 5)), x = abs(frac(row) - .5 + (h - .5) * .3), reach = (.2 + .24 * h) * (.55 + .45 * bare), tip = saturate(twig / reach);
             if (x > lerp(.46 * (1 - tip * tip) + .05, .6, shut)) discard; i.c *= lerp(.72 + .55 * h + .25 * tip, 1, shut); n += lerp(float3(h - .5, .3 * tip, .5 - x) * .8, 0, shut); } /* close by, single needles */ /* side twigs, each fringed with needles of uneven length */ i.c *= .72 + .6 * needle * saturate(twig * 4) + .25 * (1 - bare); n += float3(s - .4, .2, p.x) * .3; }
     } else if (kind > 2.5 && kind < 3.5) {

@@ -41,5 +41,6 @@ G GrassP(V i) {
             float3 c = base * (L ? .5 : 1) * (.72 + .5 * h) * lerp(1.25, .7, saturate(.5 - ly * .5)); c *= (.8 + .35 * sqrt(saturate(1 - lx * lx))) * (1 - .22 * exp(-lx * lx * 50)); c = lerp(c, c * 1.55 + .05, .7 * smoothstep(.6, .95, r) * step(ly, 0)); c *= 1 - .6 * exp(-(lx * lx + (ly + .6) * (ly + .6)) * 14);
             i.c = lerp(c, float3(.24, .3, .13), .55 * smoothstep(.8, 1, y)); i.n = normalize(i.n) + float3(lx, ly, -lx * .5) * .35; }
         if (!hit) { if (w > bud * .3) discard; i.c = float3(.1, .15, .06); } } }
+    if (i.u.z < .5) { float x = p.x / max(1.02 - p.y * .75, .2), n_ = i.k; i.c *= lerp(1, (.8 + .3 * abs(x)) * (x > 0 ? 1.06 : .94) * (.94 + .1 * step(.5, frac(x * 3.5))), n_); i.c = lerp(i.c, Lum1(i.c) * float3(1.55, 1.2, .55), .55 * n_ * smoothstep(.72, 1, p.y)); } // folded along its rib, faintly veined, dry at the tip
     g.a = float4(i.c, lerp(.7, 1, i.h)); g.b = lerp(float4(.05, .05, .05, .1), float4(.16, .17, .13, .42), i.k * (i.u.z > .5 ? .4 : 1)); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g;
 }
