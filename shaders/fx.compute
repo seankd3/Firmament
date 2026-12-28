@@ -22,7 +22,7 @@ void Exhaust(Plume p, float3 dir, float tMax, float jit, inout float3 L, inout f
         float cell = p.radius * 2.7, k = x / cell; float knot = p.diamonds * exp(-r * r / (p.radius * p.radius * .16)) * pow(saturate(cos(k * 2 * PI) * .5 + .5), 7) * exp(-k * .27) * step(.5, k);
         // The shock itself: thin cones running from the rim to each knot and back out again.
         float rc = p.radius * (k < .5 ? 1 : 1 - abs(2 * frac(k) - 1)), cone = p.diamonds * exp(-pow((r - rc) / (p.radius * .13), 2)) * exp(-k * .34) * saturate(k * 4);
-        float3 c = lerp(p.core, p.edge, saturate(rr * .75 + u * .7)); float e = p.power * (body * (1.45 + 1.6 * n2) * (1 + .7 * exp(-u * 5)) * lerp(1, 1.35, saturate(s.x / 70)) /* bolder from afar, structure left to see up close */ + knot * 4.2 + cone * .8) / p.radius;
+        float3 c = lerp(p.core, p.edge, saturate(rr * lerp(1.15, .75, smoothstep(6, 75, s.x)) + u * .7)); float e = p.power * (body * (1.45 + 1.6 * n2) * (1 + .7 * exp(-u * 5)) * lerp(.26, 1.35, smoothstep(6, 75, s.x)) /* bolder from afar, structure left to see up close */ + (knot * 4.2 + cone * 1.5) * lerp(.55, 1, smoothstep(6, 75, s.x))) / p.radius;
         float soot = p.soot * body * .5 / p.radius; float st = exp(-soot * dt); L += T * c * e * dt; T *= st;
     }
 }

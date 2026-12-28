@@ -54,7 +54,7 @@ float3 Towns(float3 p, float t) {
     if (sky && !ground) { float dark = _HasBody > 0 ? smoothstep(-.08, -.22, dot(_SunDir, _Up)) * saturate(1 - _CamH / _AtmH) : 0; c = FarAir(pow(c, lerp(1.25, 1.1, dark)) * lerp(.55, 1.5, dark), dir); } // a backdrop by day and in space, the main sight on a dark night
     if (_City > 0 && (ground || !sky)) c += Towns(dir * t, t);
     float3 L, T;
-    if (_LowAir > 0 && sky && !ground) { L = _SkyL.SampleLevel(sampler_LinearClamp, uv, 0).rgb; T = _SkyT.SampleLevel(sampler_LinearClamp, uv, 0).rgb; }
+    if (_LowAir > 0 && sky && !ground) { L = _SkyL.SampleLevel(sampler_LinearClamp, uv, 0).rgb; T = _SkyT.SampleLevel(sampler_LinearClamp, uv, 0).rgb; { float up_ = smoothstep(.02, .3, dot(_SunDir, _Up)), blue = saturate((L.b - L.r) / max(L.b, 1e-4) * 1.6); L *= lerp(1, float3(.74, .9, 1.1), up_ * blue); } /* the film curve greys a clear noon sky; give the blue back, leave haze, cloud and dusk alone */ }
     else if (_LowAir > 0 && t < _AirFar) { float w = sqrt(t / _AirFar), k = w * 32, near = saturate(k); float3 c3 = float3(uv, max(k - .5, .5) / 32); L = _AirL.SampleLevel(sampler_LinearClamp, c3, 0).rgb * near * near; T = lerp(1, _AirT.SampleLevel(sampler_LinearClamp, c3, 0).rgb, near * near); }
     else Scatter(dir, 0, t, sky ? 15 : 9, Ign(id.xy, _Frame), L, T);
     if (sky && !ground) {

@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.24.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.25.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -224,6 +224,10 @@ dark at the heart and light at the tips (`docs/versus-parallax-matched-0.9.23.jp
 branches had made them slower, 3.27 to 3.45 ms for the whole stage). Launch flames are longer, wider and brighter from afar, the one
 view of the second sweep where the rivals looked bolder: `docs/versus-launch-0.9.24.jpg`; the rest, shot just before this build:
 `docs/versus-sweep-0.9.24.jpg`. Turning flicker 0.08% in the woods. Not raced.
+
+**0.9.25:** launch flames dim as the camera nears, so shock beads and orange edges show instead of clipping to white
+(`docs/flames-close-before-after-0.9.25.jpg`). A clear daytime sky is a deeper blue; dusk, Eve and Duna looked unaffected
+(`docs/versus-day-sky-0.9.25.jpg`). Turning flicker 0.03% in the woods. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
