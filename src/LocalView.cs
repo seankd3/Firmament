@@ -12,7 +12,7 @@ namespace Firmament
         const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 260000;
         static Options O => Options.Now;
         float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
-        readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
+        readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest; MaterialPropertyBlock farTrees; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
 
         Camera cam;
         CommandBuffer begin, lit, air, shadowCopy; Light sun;
@@ -31,7 +31,7 @@ namespace Firmament
         {
             cam = GetComponent<Camera>();
             var s = Loader.Instance.Shaders; atm = s["atmosphere"]; clouds = s["clouds"]; comp = s["composite"]; light = s["lighting"]; surf = s["surface"]; fx = s["fx"]; grass = s["grass"]; all = new[] { atm, clouds, comp, light, surf, fx, grass };
-            blades = new ComputeBuffer(MaxBlades, 48); bladeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); bladeArgs.SetData(new uint[] { 15, 0, 0, 0 }); claims = new ComputeBuffer(262144, 4); trees = new ComputeBuffer(16384, 48); forest = new ComputeBuffer(32768, 32); forestTag = new ComputeBuffer(32768, 4); forestTag.SetData(new uint[32768]); treeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); treeArgs.SetData(new uint[] { 600, 0, 0, 0 });
+            blades = new ComputeBuffer(MaxBlades, 48); bladeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); bladeArgs.SetData(new uint[] { 15, 0, 0, 0 }); claims = new ComputeBuffer(262144, 4); trees = new ComputeBuffer(16384, 48); forest = new ComputeBuffer(32768, 36); forestTag = new ComputeBuffer(32768, 4); forestTag.SetData(new uint[32768]); treeArgs = new ComputeBuffer(8, 4, ComputeBufferType.IndirectArguments); treeArgs.SetData(new uint[] { 600, 0, 0, 0, 204, 0, 0, 0 }); farTrees = new MaterialPropertyBlock(); farTrees.SetFloat("_TreeFar", 1);
             stones = new ComputeBuffer(40000, 48); rest = new ComputeBuffer(131072, 16); rest.SetData(new Vector4[131072]); stoneArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); stoneArgs.SetData(new uint[] { 144, 0, 0, 0 }); lawn = new CommandBuffer { name = "Firmament grass" }; cam.AddCommandBuffer(CameraEvent.BeforeLighting, lawn);
             waves = Tex(512, 512, RenderTextureFormat.ARGBHalf, true); waves.wrapMode = TextureWrapMode.Repeat; waves.filterMode = FilterMode.Trilinear;
             trans = Tex(256, 128, RenderTextureFormat.ARGBHalf); ms = Tex(32, 32, RenderTextureFormat.ARGBHalf);
@@ -307,17 +307,17 @@ namespace Firmament
             if (stony) Sow(c, "Scatter", m.Stone, stones, stoneArgs, 144, vp, b, w, h); if (lush) Sow(c, "Plant", m.Grass, blades, bladeArgs, 15, vp, b, w, h);
             if (woods)
             {
-                int k = grass.FindKernel("Begin"); c.SetComputeIntParam(grass, "_Verts", 600); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
+                int k = grass.FindKernel("Begin"); c.SetComputeIntParam(grass, "_Verts", 600); c.SetComputeIntParam(grass, "_VertsFar", 204); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
                 k = grass.FindKernel("Grove"); c.SetComputeVectorParam(grass, "_GrassP", new Vector4(1400, 16384, 0, 0)); /* the grass has set its own reach since the trees were placed */ c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeBufferParam(grass, k, "_Forest", forest); c.SetComputeBufferParam(grass, k, "_ForestTag", forestTag); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Blades", trees); c.DispatchCompute(grass, k, 512, 1, 1);
-                Draw(c, m.Tree, trees, treeArgs, vp, b);
-                m.Tree.SetMatrix("_SunVP", sunVp); c.SetRenderTarget(treeShadow); c.ClearRenderTarget(true, true, Color.clear); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 0);
+                Draw(c, m.Tree, trees, treeArgs, vp, b); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 0, MeshTopology.Triangles, treeArgs, 16, farTrees);
+                m.Tree.SetMatrix("_SunVP", sunVp); c.SetRenderTarget(treeShadow); c.ClearRenderTarget(true, true, Color.clear); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 0); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 16, farTrees);
             }
             c.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
         }
 
         void Sow(CommandBuffer c, string kernel, Material m, ComputeBuffer store, ComputeBuffer args, int verts, Matrix4x4 vp, CelestialBody b, int w, int h)
         {
-            int k = grass.FindKernel("Begin"); c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeIntParam(grass, "_Verts", verts); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
+            int k = grass.FindKernel("Begin"); c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeIntParam(grass, "_Verts", verts); c.SetComputeIntParam(grass, "_VertsFar", 0); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
             c.SetComputeVectorParam(grass, "_GrassP", new Vector4(O.GrassRange, store.count, .2f, Mathf.Lerp(.45f, 1, O.Quality)));
             k = grass.FindKernel(kernel); if (kernel == "Scatter") c.SetComputeBufferParam(grass, k, "_Rest", rest); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.SetComputeBufferParam(grass, k, "_Blades", store); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w), Groups(h), 1);
             if (kernel == "Scatter") { k = grass.FindKernel("Strew"); c.SetComputeBufferParam(grass, k, "_Rest", rest); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Blades", store); c.DispatchCompute(grass, k, 1024, 1, 1); }

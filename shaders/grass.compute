@@ -9,7 +9,7 @@
 #include "common.hlsl"
 #include "grass.hlsl"
 float4 _Clear; // cleared ground around the space centre: centre and radius
-RWStructuredBuffer<Blade> _Blades; RWStructuredBuffer<uint> _Args, _Claims; Texture2D<float4> _G0, _G2; Texture2D<float> _DepthTex, _ClassTex; float3 _GrassOrg; int _Verts; float4x4 _SpotVP; float4 _GrassP; // cell origin; range, max blades, height, density
+RWStructuredBuffer<Blade> _Blades; RWStructuredBuffer<uint> _Args, _Claims; Texture2D<float4> _G0, _G2; Texture2D<float> _DepthTex, _ClassTex; float3 _GrassOrg; int _Verts, _VertsFar; float4x4 _SpotVP; float4 _GrassP; // cell origin; range, max blades, height, density
 float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return (v & 0xFFFFFF) / 16777216.0; }
 // Positions are kept relative to an origin that jumps by one WRAP now and then. Whatever is decided from a position must come out
 // the same on both sides of such a jump, so cells are counted round and distances taken the short way.
@@ -41,7 +41,7 @@ void Ground(inout float3 spot, inout float3 g, float cell) {
         float3 p = Ray(PxToUv(q, _Size)) * EyeDepth(z), n = normalize(_G2[q].xyz * 2 - 1); if (distance(p, spot) > cell * 2 + .1) return; spot += _Up * clamp(dot(p - spot, n) / max(dot(_Up, n), .5), -cell, cell); g = _G0[q].rgb; gLie = n; gSure = distance(p, spot) < cell * .3;
     }
 }
-[numthreads(64,1,1)] void Begin(uint3 id : SV_DispatchThreadID) { _Claims[id.x] = 0; if (id.x == 0) { _Args[0] = _Verts; _Args[1] = 0; _Args[2] = 0; _Args[3] = 0; } }
+[numthreads(64,1,1)] void Begin(uint3 id : SV_DispatchThreadID) { _Claims[id.x] = 0; if (id.x == 0) { _Args[0] = _Verts; _Args[1] = 0; _Args[2] = 0; _Args[3] = 0; if (_VertsFar > 0) { _Args[4] = _VertsFar; _Args[5] = 0; _Args[6] = 0; _Args[7] = 0; } } }
 float _Palms; // 1 on the home world, whose beaches may grow them
 uint Slot(uint3 key, uint salt) { return (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ salt * 2654435761u) & 262143u; }
 uint Tag(uint3 key, uint salt) { return (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u ^ salt * 40503u) | 1u; }
@@ -115,7 +115,7 @@ void Dice(int3 c, int k, out uint3 key, out float3 r, out float3 r2) { key = Id(
 // Trees are found the same way as grass but remembered: a planted tree keeps its slot until the camera leaves the area,
 // so looking away or hiding its roots never removes it.
 #define SLOTS 32768
-struct Tree { float3 at; float size; float seed; float3 tint; };
+struct Tree { float3 at; float size; float seed; float3 tint; float grown; }; // grown: 0 when just planted, 1 half a second later
 RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
 [numthreads(8,8,1)] void Seed(uint3 id : SV_DispatchThreadID) {
     uint turn = (uint)_Frame % 9u; uint2 px = id.xy * 3 + uint2((turn * 2u) % 3u, (turn / 3u + turn) % 3u); /* one pixel in nine, a different one each frame: far trees stand on slivers of ground */ if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px]; if (z <= 0 || abs(_ClassTex[px] - .5) > .1) return; float eye = EyeDepth(z); if (eye > _GrassP.x) return;
@@ -134,7 +134,7 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
         float3 nB = mul((float3x3)_ToBody, n); float rise = dot(off, nB) / max(dot(upB, nB), .5); if (abs(rise) > .35) _Forest[slot].at = at + upB * (abs(rise) > 3 ? rise : sign(rise) * (abs(rise) - .3) * .15); /* ease, do not hop */ return;
     }
     if (old != 0) return;
-    Tree t; t.at = b; t.size = 6 + 9 * r.y * r.y + 2 * wood; float land = Rnd(Patch(bent, 557.056, 16384)).x, pick = Rnd(idc.zxy + 2097152u).y; /* its own number: frac() of a scaled r.z compiles to zero here */ float leafy = .15 + .65 * saturate((land - .35) * 4); uint species = 0; if (pick < leafy) species = 1; if (sand || tide < 14) species = 2; if (species == 1) t.size = t.size * .85 + 1; if (species == 2) t.size = 9 + 5 * r.y; t.seed = species + clamp(r.z, .001, .998); t.tint = (species == 2 ? float3(.2, .28, .1) : species == 1 ? lerp(g * float3(.8, .95, .5), float3(.27, .37, .14), .5) : g * float3(.5, .68, .42)) * (.85 + .3 * r.y); _Forest[slot] = t;
+    Tree t; t.at = b; t.size = 6 + 9 * r.y * r.y + 2 * wood; float land = Rnd(Patch(bent, 557.056, 16384)).x, pick = Rnd(idc.zxy + 2097152u).y; /* its own number: frac() of a scaled r.z compiles to zero here */ float leafy = .15 + .65 * saturate((land - .35) * 4); uint species = 0; if (pick < leafy) species = 1; if (sand || tide < 14) species = 2; if (species == 1) t.size = t.size * .85 + 1; if (species == 2) t.size = 9 + 5 * r.y; t.seed = species + clamp(r.z, .001, .998); t.tint = (species == 2 ? float3(.2, .28, .1) : species == 1 ? lerp(g * float3(.8, .95, .5), float3(.27, .37, .14), .5) : g * float3(.5, .68, .42)) * (.85 + .3 * r.y); t.grown = 0; _Forest[slot] = t;
 }
 [numthreads(64,1,1)] void Grove(uint3 id : SV_DispatchThreadID) {
     if (_ForestTag[id.x] == 0) return; Tree t = _Forest[id.x]; float3 p = mul(Near(t.at - _GrassOrg), (float3x3)_ToBody); float d = length(p); if (d > _GrassP.x * 1.3) { _ForestTag[id.x] = 0; return; }
@@ -143,6 +143,8 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
     // If the view passes clean under the trunk, the ground has dropped away since this tree was planted: give up its place.
     float4 q = mul(_SpotVP, float4(p, 1)); if (q.w > 1) { float2 u = float2(q.x, -q.y) / q.w * .5 + .5; if (all(u > 0) && all(u < 1)) { float z = _DepthTex[uint2(u * _Size.xy)]; if (z > 0 && (EyeDepth(z) - q.w) * d / q.w * abs(dot(p, _Up)) / d > 1.1) { _ForestTag[id.x] = 0; return; } } }
     if (d > 220 && dot(p, normalize(_RayO + (_RayX + _RayY) * .5)) < d * .35) return; float s = smoothstep(_GrassP.x * 1.25, _GrassP.x * .85, d); if (s <= .01) return;
-    uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
+    if (t.grown < 1) { t.grown = min(t.grown + .03, 1); _Forest[id.x].grown = t.grown; s *= smoothstep(0, 1, t.grown); } // a tree whose ground has just come into view rises instead of popping up
+    uint i; if (d < 170 || t.seed >= 2) { InterlockedAdd(_Args[1], 1, i); if (i >= 4096) { InterlockedAdd(_Args[1], -1); return; } } // near ones first in the buffer, far ones after; palms are few and keep their shape
+    else { InterlockedAdd(_Args[5], 1, i); if (i >= (uint)_GrassP.y - 4096) { InterlockedAdd(_Args[5], -1); return; } i += 4096; }
     Blade o; o.root = p - _Up * .4; o.up = _Up; o.height = t.size * s; o.turn = t.seed * 6.283; o.width = t.seed; o.tint = t.tint; _Blades[i] = o;
 }
