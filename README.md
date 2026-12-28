@@ -244,6 +244,11 @@ leaflet no longer turns black in low sun, natural greens, a few dead fronds. Pin
 less orange. Installed copy: our stages 3.82 ms pad, 3.92 ms woods, 4.78 ms Eve's sea; turning flicker 0.01% woods, 0.00% Eve; clean log
 including the cockpit. The rivals' Eve sea picture was retaken: `docs/versus-eve-sea-0.9.27.jpg` (rivals left). `docs/meadow-0.9.27.png`.
 
+**0.9.27 race, 2026-12-28, 1080p, load 3 to 9, three rounds taking turns.** Upper quartile fps, ours / free rivals, mean of rounds: pad
+124.5 / 106.1, engines lit 109.5 / 82.9, orbit 108.9 / 56.2, reentry looking up 114.7 / 75.8, down 94.1 / 57.8. Ours ahead in 15 of 15
+pairs. The rivals' orbit result is not to be trusted: 43.8, 42.4, 82.3 here against 97.2 in the calm 0.9.13 race, probably video memory running
+out (only 8 to 151 MB was left with them running). Same caveats as before: part of our speed is Retooled's, llama-server held 3.5 GB.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
