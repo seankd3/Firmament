@@ -84,6 +84,11 @@ engines lit 105.8 / 77.6, orbit 107.3 / 49.2. Ours took all nine rounds. The riv
 another program held 3.5 GB, which may cost them, most of all in orbit. Raw: `docs/race-0.8.2.txt`.
 All fifteen rounds with this measure: pad 89.0 / 72.4, engines lit 83.2 / 66.7, orbit 75.4 / 51.9, twelve of fifteen each.
 
+**0.8.5, calm machine (load 4 to 9), ours / rivals, upper quartile:** pad 124.1 / 96.3, engines lit 109.0 / 80.0, orbit
+109.3 / 60.2. Ours took all nine rounds again. Free video memory after each game: ours about 490 MB, rivals about 50, so
+memory pressure may be holding them back. Raw: `docs/race-0.8.5.txt`.
+All eighteen rounds with this measure: pad 94.9 / 76.4, engines lit 87.5 / 68.9, orbit 81.0 / 53.3, fifteen of eighteen each.
+
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,
 while ours draws a forest and theirs mostly bare ground: `docs/versus-woods-0.8.2.jpg`. Raw: `docs/race-woods-0.8.2.txt`.
