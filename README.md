@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.8.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.9.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -132,6 +132,11 @@ grass: lighting 2.31 to 2.12 ms at the hills spot, 1.67 to 1.62 at the highland 
 Woods race, load 4 to 8, ours / rivals: hills 101.9 / 99.1 (two of three), highland 97.6 / 89.9 (three of three). Raw:
 `docs/race-woods-0.9.8.txt`. The five woods races since 0.8.7 together, fifteen rounds a place, medians: hills 100.3 / 96.7, highland
 97.5 / 93.0. A small lead of 4 to 5%, by medians because some rival rounds were disturbed.
+
+**0.9.9:** tree shadows have smooth edges (samples are weighted by position; no measurable cost). Reentry burns orange with tumbling,
+grit-free flames, hides what is behind it, and heats the faces that meet the air: `docs/versus-reentry-0.9.9.jpg`. Space Center by day:
+`docs/versus-ksc-day-0.9.9.jpg`. Plants: `docs/versus-parallax-flowers-0.9.9.jpg` (closer and in brighter light than theirs). Not raced.
+The shader build now refuses code hidden behind a // comment, a slip that had stopped several builds.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
