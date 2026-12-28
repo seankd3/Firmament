@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.29.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.30.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -268,6 +268,11 @@ Tried and dropped: single-triangle distant grass (0.86 to 0.93 ms, no gain). Ins
 **0.9.29 woods race**, three rounds, ours / rivals: hills 105.0 / 86.0 (rivals 92.8, 74.8, 90.3), highland 98.2 / 79.1 (rivals 48.2, 97.1,
 92.1: the first is a bad round, the other two average 94.6). Ahead in 6 of 6 pairs; in undisturbed rounds the highland lead is only a few
 frames. Ours on the highland went 96.7 to 98.2 from 0.9.28, within what rounds vary by.
+
+**0.9.30, palms and lupins.** Beside the saved Parallax pictures of the same spots (0.9.29): Duna, Mun and Minmus preferred ours by eye (Parallax's
+Minmus ground was smeared, so its install may be at fault), the shore preferred theirs. Palms rebuilt: sixteen fronds from upright to
+hanging, narrow leaflets of uneven length, some brown, taller and thinner trunks (`docs/versus-parallax-shore-0.9.30.jpg`). Flower spikes are slimmer
+and stand up instead of sprawling (`docs/lupins-0.9.30.jpg`). Shore 4.13 ms, turning flicker 0.06% there, clean log including the cockpit.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
