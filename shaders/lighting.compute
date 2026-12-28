@@ -85,6 +85,9 @@ Surf Load(uint2 px, float2 uv, float z) {
     if (_HasBody <= 0 && abs(_ClassTex[px] - .5) < .1) FromMap(s.n, s.alb, s.p, s.z);
     if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
     bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
+    // KSP paints its grassland the colour of straw. Where a green is that yellow, bring it to living grass; deeper greens, as on
+    // trees, stay as they are, and it fades with distance so the land still meets the planet seen from orbit.
+    if (green && (abs(cl - .5) < .1 || abs(cl - .75) < .1 || cl > .9)) s.alb *= lerp(1, float3(.66, .85, .62), smoothstep(.66, .86, a.r / max(a.g, .01)) * smoothstep(16000, 3000, s.z));
     if (_DetailOn > 0 && s.z < 1500 && (abs(cl - .5) < .1 || (abs(cl - .75) < .1 && green))) {
         float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);
         float e = fine > 0 ? .035 : mid > 0 ? .25 : 1.5, h = Relief(bp, fine, mid), hx = Relief(bp + ax * e, fine, mid), hy = Relief(bp + ay * e, fine, mid); float amt = lerp(1, .45, saturate(s.z / 700));
