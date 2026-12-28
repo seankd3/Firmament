@@ -81,7 +81,8 @@ orbit 67.4 / 52.6. Ours took nine rounds of twelve in each. None of them time th
 4K, Parallax and the paid volumetric clouds have not been raced.
 Parallax has been compared by picture only (`docs/versus-parallax-0.7.0.jpg`, 0.7.0): it filled the card's free memory, so its speed here
 would be unfair to it. Judged by eye: ours ahead on Minmus, close on
-Duna and the Mun. On Kerbin (`docs/versus-parallax-plants-0.8.2.jpg`) 0.8.2 narrows the gap a lot; Parallax still has denser flowers and finer models.
+Duna and the Mun. On Kerbin (`docs/versus-parallax-plants-0.8.2.jpg`) 0.8.2 matches it for amount of plants
+and palms; Parallax's individual models are still finer.
 
 Setup notes: Scatterer's ocean faults the NVIDIA driver on this machine (Xid 13) on both KSP versions; with
 `useOceanShaders = False` it runs. KSPCommunityFixes waits for a first-run answer, which looks like a hang when unattended.
