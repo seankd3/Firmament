@@ -38,7 +38,7 @@ float3 FarAir(float3 c, float3 dir) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = ToLin(_Color[id.xy].rgb), ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
     float mu = dot(dir, _Up); bool sky = z <= 0; float t = sky ? 1e9 : EyeDepth(z) * len;
     float2 g = HitSphere(_CamH, mu, 0); bool ground = g.x < g.y && g.x > 0; if (ground && (sky || _Ocean > 0)) t = min(t, g.x);
-    if (sky && !ground) { float dark = _AtmH > 0 ? smoothstep(-.08, -.22, dot(_SunDir, _Up)) * saturate(1 - _CamH / _AtmH) : 0; c = FarAir(pow(c, lerp(1.25, 1.1, dark)) * lerp(.55, 1.5, dark), dir); } // a backdrop by day and in space, the main sight on a dark night
+    if (sky && !ground) { float dark = _HasBody > 0 ? smoothstep(-.08, -.22, dot(_SunDir, _Up)) * saturate(1 - _CamH / _AtmH) : 0; c = FarAir(pow(c, lerp(1.25, 1.1, dark)) * lerp(.55, 1.5, dark), dir); } // a backdrop by day and in space, the main sight on a dark night
     float3 L, T;
     if (_LowAir > 0 && sky && !ground) { L = _SkyL.SampleLevel(sampler_LinearClamp, uv, 0).rgb; T = _SkyT.SampleLevel(sampler_LinearClamp, uv, 0).rgb; }
     else if (_LowAir > 0 && t < _AirFar) { float w = sqrt(t / _AirFar), k = w * 32, near = saturate(k); float3 c3 = float3(uv, max(k - .5, .5) / 32); L = _AirL.SampleLevel(sampler_LinearClamp, c3, 0).rgb * near * near; T = lerp(1, _AirT.SampleLevel(sampler_LinearClamp, c3, 0).rgb, near * near); }

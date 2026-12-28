@@ -32,7 +32,7 @@ namespace Firmament
             cam = GetComponent<Camera>();
             var s = Loader.Instance.Shaders; atm = s["atmosphere"]; clouds = s["clouds"]; comp = s["composite"]; light = s["lighting"]; surf = s["surface"]; fx = s["fx"]; grass = s["grass"]; all = new[] { atm, clouds, comp, light, surf, fx, grass };
             blades = new ComputeBuffer(MaxBlades, 48); bladeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); bladeArgs.SetData(new uint[] { 15, 0, 0, 0 }); claims = new ComputeBuffer(262144, 4); trees = new ComputeBuffer(8192, 48); forest = new ComputeBuffer(8192, 32); forestTag = new ComputeBuffer(8192, 4); forestTag.SetData(new uint[8192]); treeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); treeArgs.SetData(new uint[] { 600, 0, 0, 0 });
-            stones = new ComputeBuffer(40000, 48); rest = new ComputeBuffer(16384, 16); rest.SetData(new Vector4[16384]); stoneArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); stoneArgs.SetData(new uint[] { 144, 0, 0, 0 }); lawn = new CommandBuffer { name = "Firmament grass" }; cam.AddCommandBuffer(CameraEvent.BeforeLighting, lawn);
+            stones = new ComputeBuffer(40000, 48); rest = new ComputeBuffer(131072, 16); rest.SetData(new Vector4[131072]); stoneArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); stoneArgs.SetData(new uint[] { 144, 0, 0, 0 }); lawn = new CommandBuffer { name = "Firmament grass" }; cam.AddCommandBuffer(CameraEvent.BeforeLighting, lawn);
             waves = Tex(512, 512, RenderTextureFormat.ARGBHalf, true); waves.wrapMode = TextureWrapMode.Repeat; waves.filterMode = FilterMode.Trilinear;
             trans = Tex(256, 128, RenderTextureFormat.ARGBHalf); ms = Tex(32, 32, RenderTextureFormat.ARGBHalf);
             weather = Tex(2048, 1024, RenderTextureFormat.ARGBHalf); weather.wrapModeU = TextureWrapMode.Repeat;
@@ -91,7 +91,7 @@ namespace Firmament
                 cs.SetVector("_AmbUp", ambUp); cs.SetVector("_AmbHz", ambHz);
                 Bind(cs);
             }
-            light.SetVector("_LightP", LightP); light.SetFloat("_Reach", 1.6f); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
+            light.SetVector("_LightP", LightP); light.SetFloat("_Reach", 1.6f); light.SetFloat("_Calm", model.Calm); foreach (var cs in new[] { light, surf }) cs.SetVector("_Proj", new Vector4(proj.m00, proj.m11)); light.SetMatrix("_ViewRot", Matrix4x4.Scale(new Vector3(1, 1, 1)) * Matrix4x4.Rotate(Quaternion.Inverse(transform.rotation)));
             clouds.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));
             clouds.SetVector("_CloudB", new Vector4(CloudSteps, havePrev ? CloudHistory : 0, Veil, 160000)); clouds.SetVector("_CloudTint", model.CloudTint); light.SetVector("_CloudTint", model.CloudTint);
             foreach (var cs in new[] { light, surf }) cs.SetVector("_CloudA", new Vector4(model.CloudBottom, model.CloudTop, Cover, model.CloudDensity));

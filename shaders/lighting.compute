@@ -14,7 +14,7 @@
 float4 _DetOrg[3]; float _DetailOn; // camera position inside each ground-detail tile, wrapped in double
 Texture2D<float4> _G0, _G1, _G2, _Color, _DirectTex, _GiTex, _GiHist, _EnvTex; Texture2D<float> _DepthTex, _Shadow, _ClassTex;
 RWTexture2D<float4> _Out; RWTexture2D<float4> _S0Out, _S1Out, _S2Out; RWTexture2D<float> _ShadeOut; Texture2D<float4> _S0, _S1, _S2; Texture2D<float> _ShadeTex; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
-Texture2D<float> _TreeShadow, _SceneZ; float4x4 _TreeVP; float _TreeShadowOn; float4x4 _Reproj, _ViewRot; float2 _Proj; float _Reach; float4 _LightP; // GI strength, AO power, history, minimum ambient
+Texture2D<float> _TreeShadow, _SceneZ; float4x4 _TreeVP; float _TreeShadowOn; float4x4 _Reproj, _ViewRot; float2 _Proj; float _Reach, _Calm; /* how far the ground's colour is eased toward plain rock */ float4 _LightP; // GI strength, AO power, history, minimum ambient
 #define ENV 128
 
 float2 OctEnc(float3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); float2 p = n.y >= 0 ? n.xz : (1 - abs(n.zx)) * (n.xz >= 0 ? 1 : -1); return p * .5 + .5; }
@@ -46,7 +46,7 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
         s[0] += float4(c, 1) * w; s[1] += float4(c * d.x, 0) * w; s[2] += float4(c * d.y, 0) * w; s[3] += float4(c * d.z, 0) * w; }
     for (int i = 0; i < 4; i++) _ShOut[i] = s[i] / s[0].w;
 }
-float3 ShIrr(float3 n) { return _LightP.w * (1 + 2.5 * smoothstep(-.08, -.22, dot(_SunDir, _Up)) * (_AtmH > 0 ? 1 : 0)) * (.7 + .3 * dot(n, _Up)) * float3(.7, .9, 1.3) + max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].rgb * n.y + _Sh[3].rgb * n.z), _Sh[0].rgb * .15); } // mean radiance over the hemisphere
+float3 ShIrr(float3 n) { return _LightP.w * (1 + 2.5 * smoothstep(-.08, -.22, dot(_SunDir, _Up))) * (.7 + .3 * dot(n, _Up)) * float3(.7, .9, 1.3) + max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].rgb * n.y + _Sh[3].rgb * n.z), _Sh[0].rgb * .15); } // mean radiance over the hemisphere
 
 // Ground relief from solid noise fixed to the planet, so it has no seams or stretching and needs no texture maps.
 float Relief(float3 b, float fine, float mid) {
@@ -83,6 +83,7 @@ Surf Load(uint2 px, float2 uv, float z) {
         float3 nx = _G2[px + uint2(1, 0)].xyz * 2 - 1, ny = _G2[px + uint2(0, 1)].xyz * 2 - 1; float var = dot(nx - s.n, nx - s.n) + dot(ny - s.n, ny - s.n); float al = s.rough * s.rough; s.rough = sqrt(sqrt(saturate(al * al + min(var * .25, .04))));
     }
     if (_HasBody <= 0 && abs(_ClassTex[px] - .5) < .1) FromMap(s.n, s.alb, s.p, s.z);
+    if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
     bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
     if (_DetailOn > 0 && s.z < 1500 && (abs(cl - .5) < .1 || (abs(cl - .75) < .1 && green))) {
         float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);

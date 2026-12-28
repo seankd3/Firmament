@@ -10,7 +10,7 @@ namespace Firmament
         public float RayH = 8000, MieH = 1200, MieG = .8f, OzC = 25000, OzW = 15000;
         public Vector3 Ground = Vector3.one * .15f, CloudTint = Vector3.one;
         public Vector3 WaterDeep = new Vector3(.006f, .034f, .062f), WaterAbs = new Vector3(.5f, .13f, .085f);
-        public float CloudBottom, CloudTop, CloudCover, CloudDensity, Ice;
+        public float CloudBottom, CloudTop, CloudCover, CloudDensity, Ice, Calm;
         public double Radius, AtmH;
 
         public static BodyModel For(CelestialBody b)
@@ -34,7 +34,7 @@ namespace Firmament
                     m.OzB = Vector3.zero; m.MieH = m.RayH * .7f; m.Ground = new Vector3(.2f, .12f, .24f); m.CloudTint = new Vector3(.93f, .76f, .97f); m.Clouds(9000, 15000, .75f, .03f); break;
                 case "Duna":
                     m.RayB = new Vector3(6e-6f, 4.6e-6f, 3.4e-6f) * k; m.MieB = new Vector3(20e-6f, 13e-6f, 8e-6f); m.MieA = new Vector3(1.2e-6f, 3e-6f, 6e-6f);
-                    m.OzB = Vector3.zero; m.MieH = m.RayH * .8f; m.MieG = .72f; m.Ground = new Vector3(.32f, .14f, .07f); break;
+                    m.OzB = Vector3.zero; m.MieH = m.RayH * .8f; m.MieG = .72f; m.Calm = .5f; m.Ground = new Vector3(.32f, .14f, .07f); break;
                 case "Jool":
                     m.RayB = new Vector3(1.6e-6f, 5e-6f, 1.6e-6f); m.MieB = new Vector3(.8e-6f, 1.6e-6f, .6e-6f); m.OzB = Vector3.zero; m.Ground = new Vector3(.2f, .4f, .12f); break;
             }

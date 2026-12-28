@@ -51,6 +51,7 @@ float ShadowP(Sh i) : SV_Target { return i.pos.z; }
 struct G { float4 a : SV_Target0; float4 b : SV_Target1; float4 c : SV_Target2; float d : SV_Target3; };
 G TreeP(V i, bool face : SV_IsFrontFace) {
     G g; float2 p = i.u.xy; float kind = i.u.z, near = saturate(1.7 - i.u.w / 130); bool crisp = H(i.pos.xy + 11) < near; float sd = i.o.y; float3 n = i.n;
+    if (kind > .5 && H(i.pos.xy + 3) > saturate((i.u.w - .9) / 1.8)) discard; // foliage right against the lens melts away
     if (kind > .5 && kind < 1.5) {
         float r = length(p), rag = N(p * 3.1 + sd * 40); if (r + (rag - .5) * .7 > .92) discard;
         if (crisp) { // two layers of leaves at odd angles, so no grid shows through
@@ -59,7 +60,7 @@ G TreeP(V i, bool face : SV_IsFrontFace) {
         else if (N(p * 5 + sd * 29) < .3) discard;
     } else if (kind > 1.5 && kind < 2.5) {
         float w = abs(p.x), full = (1 - p.y * .8) * saturate(p.y * 7 + .25); if (w > full * (.7 + .3 * N(float2(p.y * 23, sd * 50)))) discard;
-        if (crisp) { float run = p.y * 9 - w * 2.6 + sd, s = frac(run), twig = abs(s - .45), needle = H(floor(float2(run * 1.0 + (p.x > 0 ? 50 : 0), w * 34 + (s > .45 ? .5 : 0)))), bare = saturate(1 - w / max(full, .05)); if (w > .045 && twig > .09 + (.2 + .22 * needle) * (.35 + .65 * bare)) discard; /* side twigs, each fringed with needles of uneven length */ i.c *= .72 + .6 * needle * saturate(twig * 4) + .25 * (1 - bare); n += float3(s - .4, .2, p.x) * .3; }
+        if (crisp) { float run = p.y * 9 - w * 2.6 + sd, s = frac(run), twig = abs(s - .45), needle = H(floor(float2(run * 1.0 + (p.x > 0 ? 50 : 0), w * 34 + (s > .45 ? .5 : 0)))), bare = saturate(1 - w / max(full, .05)); if (w > .045 && twig > .09 + (.2 + .22 * needle) * (.35 + .65 * bare)) discard; if (i.u.w < 14 && w > .045 && twig > .055 && abs(frac(w * 75 - twig * 26) - .5) > lerp(.2, .5, saturate(i.u.w / 7 - 1))) discard; /* close by, single needles */ /* side twigs, each fringed with needles of uneven length */ i.c *= .72 + .6 * needle * saturate(twig * 4) + .25 * (1 - bare); n += float3(s - .4, .2, p.x) * .3; }
     } else if (kind > 2.5 && kind < 3.5) {
         float w = abs(p.x), full = sqrt(saturate(sin(3.1416 * (p.y * .88 + .1)))); if (w > full) discard;
         if (crisp) { float s = frac(p.y * 30 - w * 4.2 + sd); if (w > .06 && s > .66 - .25 * w) discard; i.c *= .8 + .4 * s + (w < .06 ? .25 : 0); }
