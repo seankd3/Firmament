@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.11.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.12.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -155,6 +155,11 @@ tails is gone (`docs/reentry-0.9.11.png`).
 109.0 / 87.5, orbit 108.9 / 92.9, reentry looking up 110.3 / 75.3, reentry looking down 89.8 / 60.7, woods hills 104.4 / 96.8, highland
 100.2 / 93.3. The woods lead is now 7 to 8%. Looking down, the rivals' fire is still the brighter
 (`docs/versus-reentry-down-0.9.11.jpg`). Raw: `docs/race-0.9.11.txt`, `docs/race-woods-0.9.11.txt`.
+
+**0.9.12:** reentry fire wraps the ship's flanks as well as the faces that meet the air, and burns harder when the sunlit planet is behind
+it (`docs/versus-reentry-down-0.9.12.jpg`, `docs/reentry-night-0.9.12.png`). No fire at Mach 1.2 or 2.8 low down. Not raced. Upper
+quartile on its own at 45 km: looking up 109 and 120, looking down 80 and 81. 0.9.11 averaged 89.8 looking down, but over desert, not
+cloud and sea, so how much of that is the fire is not known.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

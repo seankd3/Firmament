@@ -66,6 +66,8 @@ float4 SmokeBack(float2 uv, float z) {
     for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { int2 q = clamp(b + int2(x, y), 0, int2(n) - 1); float2 o = abs(float2(x, y) - f); float w = exp(-dot(o, o) * 1.1) * (abs(EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, (q + .5) / n, 0), 0)) - e) < e * .1 + .7 ? 1 : .001); s += _Shallow[q] * w; ws += w; }
     return s / ws;
 }
+// A bright planet behind the ship closes the eye, so there the fire has to burn harder to look as hot as it does against space.
+float Against() { return 1 + .85 * smoothstep(-.05, .15, dot(_SunDir, _Up)) * saturate(dot(normalize(_RayO + (_RayX + _RayY) * .5), -_Up) * 1.6); }
 // Fire that streams off the ship itself. From each pixel we look upwind along the screen; wherever that meets the hull,
 // the hull is shedding glowing gas over us. So the flames follow any shape, and faces that meet the air burn hottest.
 Texture2D<float4> _GNorm;
@@ -80,16 +82,16 @@ float4 Streamers(float2 uv, float z, float jit) { // rgb: light, a: how much of 
         float3 n = _GNorm.SampleLevel(sampler_PointClamp, w, 0).xyz * 2 - 1; float face = saturate(-dot(normalize(n), f)), al = dot(sp, f); float3 side = (sp - f * al) / (_PlasmaA.w * .9); float3 curl = _Base.SampleLevel(sampler_LinearRepeat, side * .45 + f * ((al + s) * .022 - _PlasmaC.w * 1.1), 0).gba - .5; side += curl * (.15 + 1.5 * u); // the wake tumbles more the further it trails
         float n1 = _Detail.SampleLevel(sampler_LinearRepeat, side * 2.6 + f * ((al + s) * .035 - _PlasmaC.w * 1.9), 0).r, n2 = _Base.SampleLevel(sampler_LinearRepeat, side * .8 + f * ((al + s) * .02 - _PlasmaC.w * 1.1), 0).r;
         float tear = (pow(smoothstep(.28, .98, n1 * .7 + n2 * .65), 1.3 + 2.4 * u) + .03) * (.6 + 1.3 * smoothstep(-.35, .35, curl.x)); /* soft everywhere: a hard cut shows the sampling as black grit */ float cool = saturate(u * 1.5 + (1 - face) * .25); float3 fire = lerp(lerp(float3(.8, .85, 1.05), float3(2.3, .46, .035), _PlasmaC.z), lerp(float3(.8, .85, 1.05), lerp(float3(1.7, .16, .012), lerp(float3(.6, .05, .2), float3(1.2, .13, .01), smoothstep(-.05, .15, dot(_SunDir, _Up))), saturate(u * 1.8 - .95)), _PlasmaC.z), cool);
-        sum += (fire * tear + float3(1.6, 1.1, .5) * lerp(1, 2.6, smoothstep(-.05, .15, dot(_SunDir, _Up))) * _PlasmaC.z * pow(saturate(tear * .8), 4) * exp(-u * 9)) * (.05 + face * face * face * 1.7) * exp(-u * 2.4) * lerp(.2, 1, smoothstep(.02, .16, u)); // the hull shows through its own thin sheath
+        sum += (fire * tear + float3(1.6, 1.1, .5) * lerp(1, 2.6, smoothstep(-.05, .15, dot(_SunDir, _Up))) * _PlasmaC.z * pow(saturate(tear * .8), 4) * exp(-u * 9)) * (.05 + .3 * (1 - u) + face * face * face * 1.7) * /* the glowing layer wraps the flanks as well */ exp(-u * 2.4) * lerp(.2, 1, smoothstep(.02, .16, u)); // the hull shows through its own thin sheath
     }
-    float3 fire_ = sum * _PlasmaB.w * _PlasmaC.z * lerp(30, 135, smoothstep(-.05, .15, dot(_SunDir, _Up))) / N; // by day it has to outshine sunlit hull and ground
+    float3 fire_ = sum * _PlasmaB.w * _PlasmaC.z * lerp(30, 135, smoothstep(-.05, .15, dot(_SunDir, _Up))) / N * Against(); // by day it has to outshine sunlit hull and ground
     return float4(fire_, 1 - exp(-dot(fire_, float3(.5, .3, .2)) * 1.3));
 }
 // The hull itself: faces that meet the air run red, then orange, then white. Sharp, so it is worked out for every pixel.
 float3 HullGlow(float2 uv, float z) {
     if (_PlasmaB.w * _PlasmaC.z <= .001 || z <= 0) return 0; float3 f = _PlasmaB.xyz, C = _PlasmaA.xyz, ray = Ray(uv); float reach = _PlasmaC.x + _PlasmaA.w + 2, zcur = EyeDepth(z);
     float3 glow = 0; if (z > 0) { float3 me = ray * zcur - C; if (dot(me, me) < reach * reach * 1.3) { // the hull itself: faces that meet the air run red, then orange, then white
-        float3 n = normalize(_GNorm.SampleLevel(sampler_PointClamp, uv, 0).xyz * 2 - 1); float hot = saturate(-dot(n, f) * 1.15 + .12), m = _Detail.SampleLevel(sampler_LinearRepeat, me / (_PlasmaA.w * 1.3) - f * _PlasmaC.w * .9, 0).r; hot *= .55 + .9 * m; glow = lerp(float3(1.4, .1, .008), float3(2.4, .75, .12), saturate(hot * 1.2 - .35)) * hot * hot * lerp(.32, 1.5, smoothstep(-.05, .15, dot(_SunDir, _Up))) * _PlasmaB.w * _PlasmaC.z; } }
+        float3 n = normalize(_GNorm.SampleLevel(sampler_PointClamp, uv, 0).xyz * 2 - 1); float hot = saturate(-dot(n, f) * .9 + .42), m = _Detail.SampleLevel(sampler_LinearRepeat, me / (_PlasmaA.w * 1.3) - f * _PlasmaC.w * .9, 0).r; hot *= .55 + .9 * m; glow = lerp(float3(1.4, .1, .008), float3(2.4, .75, .12), saturate(hot * 1.2 - .35)) * hot * hot * lerp(.32, 1.5, smoothstep(-.05, .15, dot(_SunDir, _Up))) * Against() * _PlasmaB.w * _PlasmaC.z; } }
     return glow;
 }
 [numthreads(8,8,1)] void Volumes(uint3 id : SV_DispatchThreadID) {
