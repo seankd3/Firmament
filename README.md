@@ -287,6 +287,10 @@ its foliage back over the last metre and keeps its shadow; both used to go in on
 A first package of 0.9.31 had no trees at all (code after a `//` comment again); caught in the pictures, never committed. The shader
 build now refuses any comment after code that ends in `;` or `}`. Installed copy: pad 3.95 ms, turning flicker 0.00% in the woods, clean log.
 
+**0.9.31 woods race**, four rounds, ours / rivals, upper quartile fps: hills 107.8 / 97.1 (rivals 108.2, 79.6, 101.0, 99.6), highland 102.8 / 93.7
+(rivals 98.4, 92.7, 92.4, 91.1). Ahead in 8 of 8 pairs. Best round against best round: hills 111.8 / 108.2, highland 103.9 / 98.4. Ours on the
+highland was 99.6 in 0.9.30. Same caveats: 1080p, llama-server holding about 3.5 GB of video memory.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
