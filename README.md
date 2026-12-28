@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.22.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.23.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -212,6 +212,13 @@ rivals'). 0.9.19's petal gaps had dulled the flowers at a distance; they now clo
 
 **0.9.22:** fern leaflets have matching rounded lobes with narrow cuts, where offset teeth had made them look like wavy ribbons at point-blank
 range: `docs/ferns-close-before-after-0.9.22.jpg` (same ferns, game paused). Matched view: `docs/versus-parallax-matched-0.9.22.jpg`. Not raced.
+
+**0.9.23:** a fresh sweep against the free rivals' saved views found two gaps. (1) They have city lights (EVE's pack) and we had none: Kerbin's
+night side now carries our own procedural towns, on land only, faded out close to the ground, with a switch in the settings
+(`docs/city-lights-0.9.23.png`, `docs/versus-city-lights-0.9.23.jpg`). 0.62 ms over the dark side at 100 km, game paused, on and off twice.
+(2) The cockpit's soft shadows had been off since 0.9.11: its light pass lacked an input added there, and the later log checks never
+entered the cockpit. Repaired. Also: clouds fade out at nightfall instead of ending at a straight line; ferns are larger, sparser,
+dark at the heart and light at the tips (`docs/versus-parallax-matched-0.9.23.jpg`). Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

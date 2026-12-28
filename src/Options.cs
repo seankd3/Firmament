@@ -7,7 +7,7 @@ namespace Firmament
     public class Options
     {
         public static Options Now = Load();
-        [Persistent] public bool Clouds = true, Grass = true, Stones = true, Trees = true, GroundDetail = true, Exhaust = true, AutoQuality = true, Smooth = true;
+        [Persistent] public bool Clouds = true, Grass = true, Stones = true, Trees = true, GroundDetail = true, Exhaust = true, CityLights = true, AutoQuality = true, Smooth = true;
         [Persistent] public float Exposure = 1, Bloom = .06f, Saturation = 1.14f, Vignette = .55f, Shimmer = 1, CloudCover = 1, GrassRange = 60, Target = 60;
         [Persistent] public float Quality = .75f; // 0 fastest, 1 best
 
@@ -41,7 +41,7 @@ namespace Firmament
         {
             var o = Options.Now;
             o.AutoQuality = GUILayout.Toggle(o.AutoQuality, "Adjust quality to hold frame rate"); if (o.AutoQuality) o.Target = Slide("Frame rate", o.Target, 30, 144, "0"); o.Quality = Slide("Quality", o.Quality, 0, 1);
-            o.Smooth = GUILayout.Toggle(o.Smooth, "Smooth edges (when KSP's own setting is off)"); o.Clouds = GUILayout.Toggle(o.Clouds, "Clouds"); o.CloudCover = Slide("Cloud cover", o.CloudCover, .5f, 1.3f); o.Grass = GUILayout.Toggle(o.Grass, "Grass"); o.GrassRange = Slide("Grass distance", o.GrassRange, 20, 120, "0"); o.Trees = GUILayout.Toggle(o.Trees, "Trees"); o.Stones = GUILayout.Toggle(o.Stones, "Stones"); o.GroundDetail = GUILayout.Toggle(o.GroundDetail, "Ground detail"); o.Exhaust = GUILayout.Toggle(o.Exhaust, "Engine exhaust and smoke");
+            o.Smooth = GUILayout.Toggle(o.Smooth, "Smooth edges (when KSP's own setting is off)"); o.Clouds = GUILayout.Toggle(o.Clouds, "Clouds"); o.CityLights = GUILayout.Toggle(o.CityLights, "City lights on Kerbin"); o.CloudCover = Slide("Cloud cover", o.CloudCover, .5f, 1.3f); o.Grass = GUILayout.Toggle(o.Grass, "Grass"); o.GrassRange = Slide("Grass distance", o.GrassRange, 20, 120, "0"); o.Trees = GUILayout.Toggle(o.Trees, "Trees"); o.Stones = GUILayout.Toggle(o.Stones, "Stones"); o.GroundDetail = GUILayout.Toggle(o.GroundDetail, "Ground detail"); o.Exhaust = GUILayout.Toggle(o.Exhaust, "Engine exhaust and smoke");
             o.Exposure = Slide("Brightness", o.Exposure, .5f, 2); o.Bloom = Slide("Glow", o.Bloom, 0, .2f); o.Saturation = Slide("Colour", o.Saturation, .6f, 1.5f); o.Vignette = Slide("Dark corners", o.Vignette, 0, 1.5f); o.Shimmer = Slide("Heat shimmer", o.Shimmer, 0, 2);
             GUILayout.BeginHorizontal(); if (GUILayout.Button("Reset")) Options.Now = new Options(); if (GUILayout.Button("Save and close")) { o.Save(); open = false; } GUILayout.EndHorizontal(); GUI.DragWindow();
         }

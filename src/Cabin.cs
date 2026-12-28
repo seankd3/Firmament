@@ -41,7 +41,7 @@ namespace Firmament
         int Kernel(CommandBuffer c, string name)
         {
             int k = light.FindKernel(name); c.SetComputeTextureParam(light, k, "_DepthTex", depth);
-            c.SetComputeTextureParam(light, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(light, k, "_G2", BuiltinRenderTextureType.GBuffer2); return k;
+            c.SetComputeTextureParam(light, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(light, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(light, k, "_ClassTex", Texture2D.blackTexture); /* no leaves in here, but an unset input stops the whole step */ return k;
         }
 
         void Drop() { if (depth != null) depth.Release(); if (history != null) history.Release(); }

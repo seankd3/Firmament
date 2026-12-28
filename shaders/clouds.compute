@@ -53,6 +53,8 @@ float4 PackSample(float3 n) {
     float4 m = PackSample(d); float c = any(_PackMask) ? dot(m, _PackMask) : _PackAlpha > 0 ? m.a : Lum(m.rgb); float fine = Fbm3(d * 26 + 300, 6);
     _Out[id.xy] = float4(saturate(c * .85 + fine * .5 * saturate(c * 3) + .08), saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6), 0, 1);
 }
+// The last light on a cloud dies away over a few degrees; the lookup table ends it at a line.
+float Dusk(float h, float smu) { float edge = -sqrt(2 * max(h, 0) / _R); return smoothstep(edge, edge + .075, smu); }
 float4 Heaps(uint3 id, out float dist) {
     dist = 0;
     float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0);
@@ -80,7 +82,7 @@ float4 Heaps(uint3 id, out float dist) {
         if (empty > 2) { empty = 0; t -= dt * 1.5; i--; continue; } // just met a cloud mid-stride: step back and enter it finely
         empty = 0;
         float smu = ((_R + _CamH) * sunUp + t * cs) / (_R + h), od = SunOd(bp, sb, h, smu, lod);
-        float3 sun = SunTrans(h, smu) * _SunE, S = 0; float a = 1, b = 1, c = 1;
+        float3 sun = SunTrans(h, smu) * _SunE * Dusk(h, smu), S = 0; float a = 1, b = 1, c = 1;
         // Wrenninge multiple-scattering octaves: light diffuses deeper with less direction.
         for (int k = 0; k < 4; k++) { S += sun * b * lerp(.0795775, phase, c) * exp(-od * a); a *= .38; b *= .58; c *= .5; }
         S *= 1 - .65 * exp(-d * 260) * saturate(.5 - cs * .5); // darker edges facing away from the sun
@@ -114,7 +116,7 @@ float4 Veil(uint3 id, out float t) {
     float body = smoothstep(.1, .8, w), thread = saturate((a * .42 + b * .32 + fine * .42 - .36 - .16 * (1 - body)) * 3.4), od = _CloudB.z * body * thread * thread * (1 + thread);
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
     float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
-    float3 S = SunTrans(h, smu) * _SunE * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
+    float3 S = SunTrans(h, smu) * _SunE * Dusk(h, smu) * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
     return float4(S * lerp(1, float3(.96, 1.02, 1.05), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
 }
 [numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
