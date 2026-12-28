@@ -79,6 +79,11 @@ at the median). Raw: `docs/race-0.6.1.txt`.
 **All twelve rounds measured this way (0.5.6, 0.5.8, 0.6.1, 0.8.0), ours / rivals:** pad 80.3 / 66.1, engines lit 77.6 / 64.0,
 orbit 67.4 / 52.6. Ours took nine rounds of twelve in each. None of them time the woods.
 
+**Firmament 0.8.2, the calmest race so far (load 5 to 9), three rounds, ours / rivals, upper quartile:** pad 123.9 / 97.8,
+engines lit 105.8 / 77.6, orbit 107.3 / 49.2. Ours took all nine rounds. The rivals had little free video memory while
+another program held 3.5 GB, which may cost them, most of all in orbit. Raw: `docs/race-0.8.2.txt`.
+All fifteen rounds with this measure: pad 89.0 / 72.4, engines lit 83.2 / 66.7, orbit 75.4 / 51.9, twelve of fifteen each.
+
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,
 while ours draws a forest and theirs mostly bare ground: `docs/versus-woods-0.8.2.jpg`. Raw: `docs/race-woods-0.8.2.txt`.
