@@ -197,6 +197,8 @@ could grow it past two metres and bury the flowers; pine cards fold away sooner 
 
 **0.9.19:** fern fronds carry half as many leaflets again, narrow and cut into rounded teeth; flower bells have five petals. Detail fades out
 where a pixel cannot show it. `docs/ferns-before-after-0.9.19.jpg`. No measurable cost, turning flicker 0.00%.
+Raced, ours / rivals, upper quartile, rounds won: reentry looking up 64.5 / 52.5 (2 of 3), reentry looking down 59.2 / 43.7 (3 of 3), engines lit 81.2 / 69.4 (2 of 3), orbit 77.0 / 61.4 (3 of 3), pad 85.0 / 81.0 (2 of 3), highland 91.1 / 66.8 (3 of 3), hills 83.9 / 73.6 (3 of 3).
+Raw: `docs/race-0.9.19.txt`, `docs/race-woods-0.9.19.txt`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
