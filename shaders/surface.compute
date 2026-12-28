@@ -5,7 +5,7 @@
 #include "common.hlsl"
 #include "clouds.hlsl"
 Texture2D<float4> _Color, _WaveTex, _EnvTex, _PlanetTex, _PlanetNrm; Texture2D<float> _DepthTex;
-SamplerState sampler_WaveTex; /* the wave tile's own settings, which sharpen shallow views */ StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float2 _Proj; float3 _WaterDeep, _WaterAbs; float _WaveAmp, _HasMap, _MapWidth; float4 _WaveOrg[4]; float3 _WaveU, _WaveV; // wave tile origins under the camera, wrapped in double
+SamplerState sampler_WaveTex; /* the wave tile's own settings, which sharpen shallow views */ StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float2 _Proj; float3 _WaterDeep, _WaterAbs; float _WaveAmp, _HasMap, _MapWidth; float4 _WaveOrg[5]; float3 _WaveU, _WaveV; // wave tile origins under the camera, wrapped in double
 
 // A tile of sea: 56 waves with whole-number wavelengths so it repeats exactly. xy = slope, z = height, w = squared slope.
 [numthreads(8,8,1)] void Waves(uint3 id : SV_DispatchThreadID) {
@@ -24,6 +24,16 @@ float CloudShade(float3 bp, float3 sb, float smu, bool far) {
     if (_CloudA.z <= 0 || smu < .02) return 1; float od = 0, x; float t0 = HitSphere(0, smu, _CloudA.x).y, dt = min(HitSphere(0, smu, _CloudA.y).y - t0, 30000); int n = far ? 2 : 4; dt /= n;
     for (int i = 0; i < n; i++) { float t = t0 + dt * (i + (far ? gJit : .5)); od += Density(bp + sb * t, HeightAt(0, smu, t), far ? 1 : .15, false, x) * dt; } return lerp(.15, 1, exp(-od * .5));
 }
+// Breaking crests, each placed by itself so no pattern shows: a cell of 16 m may hold one, which appears, spreads back, thins and
+// is gone, and then the cell throws the dice again.
+float Caps(float2 q, float ripple, float height, float px) {
+    float2 u = float2(q.x * .825 + q.y * .565, -q.x * .565 + q.y * .825) / 16 + _WaveOrg[4].xy * 128, w = u, c = floor(u); /* w: place on the water, whole tiles per 128 cells so nothing slides or jumps */ c -= 128 * floor(c / 128);
+    float age = _Time * .14 + Hash3(float3(c, 7)).x; float3 b = Hash3(float3(c, 20 + floor(frac(age / 64) * 64))); if (frac(b.x * 7.3) < .62) return 0;
+    float r = _WaveTex.SampleLevel(sampler_LinearRepeat, w * 3.015625, log2(max(px * 97, 1))).z, r2 = _WaveTex.SampleLevel(sampler_LinearRepeat, float2(w.y, -w.x) * 8.421875, log2(max(px * 270, 1))).z, life = frac(age);
+    float r3 = _WaveTex.SampleLevel(sampler_LinearRepeat, w * 21.0078125 + r, log2(max(px * 672, 1))).z; /* bubbles */ float2 d = ((frac(u) - .5 - (b.xy - .5) * .4) * 16).yx; /* waves run along x, so a crest lies along y */ d.x += r * 3; d.y -= d.x * d.x * .05 + ripple * 3 + r * 2.4 + r2 * .7;
+    float e = pow(d.x / (1.4 + 4 * b.z * b.z + life), 2) + pow(d.y / (d.y < 0 ? .35 + 2.6 * life : .18), 2), thick = saturate(1.15 - e) * (1 - life * .75);
+    return smoothstep(0, .08, life) * smoothstep(1 - thick, 1.5 - thick * .7, .58 + r * .8 + r2 * 1.3 + r3 * 1.6) * (1 - life * .6) * saturate(thick * 4) * smoothstep(-.03, .1, height) * .75;
+}
 float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float depth, float3 sunE, float shade, float3 sky) {
     float3 bp = mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH), a = normalize(cross(up, abs(up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), b = cross(up, a);
     float2 q = float2(dot(p, _WaveU), dot(p, _WaveV)); // metres east and north of the camera
@@ -35,7 +45,7 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     q2 += float2(w3.z * 2.2 + w2.z * .5, w2.z * .5 - w3.z * 1.4); float4 w1 = _WaveTex.SampleGrad(sampler_WaveTex, q2, gs / 96, gv / 96);
     // From high up dozens of copies of a tile fit in view and line up as a grid. Before that happens a layer gives up its pattern
     // and keeps only its roughness, so the glint stays as wide and as bright.
-    float3 fit = 1 / (1 + pow(px * sqrt(max(.06, abs(dot(dir, up)))) * float3(38, 75, 90) / float3(96, 341, 1733), float3(2, 2, 3))); /* mostly by distance: a shallow view stretches a pixel but hides most of the grid */ w1.xy *= fit.x; w2.xy *= fit.y; w3.xy *= fit.z; w1.z *= fit.x; w2.z *= fit.y;
+    float3 fit = 1 / (1 + pow(px * sqrt(max(.06, abs(dot(dir, up)))) * float3(33, 65, 90) / float3(96, 341, 1733), float3(4, 4, 3))); /* mostly by distance: a shallow view stretches a pixel but hides most of the grid */ w1.xy *= fit.x; w2.xy *= fit.y; w3.xy *= fit.z; w1.z *= fit.x; w2.z *= fit.y; { float even = _WaveTex.SampleLevel(sampler_LinearRepeat, .5, 9).w; w1.w = lerp(even, w1.w, fit.x); w2.w = lerp(even, w2.w, fit.y); w3.w = lerp(even, w3.w, fit.z); } /* the roughness repeats too */
     // Ripples: the same tile at a sixth of its size, turned, worth having only while a pixel is smaller than a hand.
     float2x2 turn = float2x2(.8, .6, -.6, .8) / 16; float4 w0 = _WaveTex.SampleGrad(sampler_WaveTex, mul(turn, q) + _WaveOrg[3].xy, mul(turn, gs), mul(turn, gv)); float near0 = 1 / (1 + pow(pn * 14, 2)); w0.xy *= near0; w0.w *= near0 * near0;
     // Every layer lies turned on the water, so its slopes turn back with it: x is east, y is north.
@@ -48,7 +58,7 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     float path = depth / nv; float3 ab = exp(-_WaterAbs * path), body = _WaterDeep * (sunE * shade * saturate(dot(up, _SunDir)) + sky * PI) / PI;
     { float3 tilt = n - up; float2 v_ = float2(dot(tilt, _SunDir), dot(tilt, -dir)); body *= clamp(1 + v_.x * 2.2 + v_.y * 3.2, .4, 2.2); } // faces turned to the light or to us let more of the water's own colour out
     float crest = saturate(w1.z * 2.2 + w2.z * 2.6 - .1) * exp(-px * .02); body += _WaterDeep * float3(.7, 1.5, 1.2) * crest * sunE * shade * .1 * pow(saturate(dot(dir, _SunDir) * .5 + .5), 3);
-    float foam = saturate(1 - depth * 2.2 + w1.z * 1.5) * saturate(depth * 6) * .5; // a line where water meets a hull or shore
+    float foam = (px < 4 && _WaveAmp > 3 ? Caps(q, w0.z, w1.z, px) : 0) + saturate(1 - depth * 2.2 + w1.z * 1.5) * saturate(depth * 6) * .5; // a line where water meets a hull or shore
     foam *= exp(-px * .15);
     float3 c = lerp(body + behind * ab * (1 - .3 * foam), refl, F) + spec; return lerp(c, .75 * (sunE * shade * saturate(dot(up, _SunDir)) + sky * PI) / PI, saturate(foam) * .8);
 }

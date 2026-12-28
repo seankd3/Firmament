@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.26.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.27.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -236,7 +236,13 @@ pixel's footprint, and swells bend the small tile so its copies no longer line u
 Open-water foam is gone: it repeated as blobs. Noon horizon and far haze lost their mauve tint on worlds with blue air. High
 cloud is whiter, palm trunks greyer. Installed copy: our stages 3.83 ms on the pad (3.62 in 0.9.25, busy PC both times), 4.69 ms on
 Eve's sea, turning flicker 0.00% at both, clean log including the cockpit. Not raced. `docs/seas-0.9.26.jpg`,
-`docs/versus-day-sky-0.9.26.jpg` (rivals left). The rivals' saved Eve sea picture was overwritten by mistake and needs retaking.
+`docs/versus-day-sky-0.9.26.jpg` (rivals left).
+
+**0.9.27, foam, glint and greenery.** Whitecaps are back, each placed by its own dice so nothing repeats: they form along crests, spread
+back and fade. The rows in the far glint are gone (wave roughness repeated after the pattern had been faded). Ferns: half of each
+leaflet no longer turns black in low sun, natural greens, a few dead fronds. Pines were painted nearly black and are lighter; bark is
+less orange. Installed copy: our stages 3.82 ms pad, 3.92 ms woods, 4.78 ms Eve's sea; turning flicker 0.01% woods, 0.00% Eve; clean log
+including the cockpit. The rivals' Eve sea picture was retaken: `docs/versus-eve-sea-0.9.27.jpg` (rivals left). `docs/meadow-0.9.27.png`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

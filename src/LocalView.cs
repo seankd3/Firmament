@@ -230,7 +230,7 @@ namespace Firmament
             Vector3d n = camBody.normalized, east = Vector3d.Cross(n, Vector3d.up).normalized, north = Vector3d.Cross(east, n);
             double x = Math.Atan2(n.z, n.x) * b.Radius * Math.Sqrt(Math.Max(0, 1 - n.y * n.y)), y = Math.Asin(n.y) * b.Radius;
             Vector4 F(double u, double v, double tile) => new Vector4((float)(u / tile - Math.Floor(u / tile)), (float)(v / tile - Math.Floor(v / tile)), 0, 0);
-            surf.SetVectorArray("_WaveOrg", new[] { F(-x, y, 96), F(y, x, 341), F(-x * .8 - y * .6, -x * .6 + y * .8, 1733), F(-x * .8 + y * .6, x * .6 + y * .8, 16) });
+            surf.SetVectorArray("_WaveOrg", new[] { F(-x, y, 96), F(y, x, 341), F(-x * .8 - y * .6, -x * .6 + y * .8, 1733), F(-x * .8 + y * .6, x * .6 + y * .8, 16), F(-x * .825 + y * .565, x * .565 + y * .825, 2048) });
             surf.SetVector("_WaveU", (Vector3)(rot * east)); surf.SetVector("_WaveV", (Vector3)(rot * north));
         }
 

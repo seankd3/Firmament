@@ -34,7 +34,7 @@ Leaf Part(uint t, uint k, float seed, uint species) {
     } else { // conifer: ninety drooping branches round a dark heart
         if (m < 90) {
             float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.25, .04, f) * (.8 + .4 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0));
-            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * .5 + .008) - float3(0, abs(c.x) * len * .1 * u, 0); l.flat = normalize(cross(d, side)); l.mid = float3(0, y, 0) + d * len * .4; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.55, 1, u) * lerp(.85, 1, f); l.dye = lerp(.95, 1.35, r3); done = true;
+            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * .5 + .008) - float3(0, abs(c.x) * len * .1 * u, 0); l.flat = normalize(cross(d, side)); l.mid = float3(0, y, 0) + d * len * .4; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.55, 1, u) * lerp(.85, 1, f); l.dye = lerp(1.35, 1.95, r3) * lerp(1, float3(1.15, 1.05, .82), u); done = true;
         }
         if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.024, .01, y); l.q = float3(cs * w, y * .4, sn * w); l.n = float3(cs, 0, sn); l.shade = .7; done = true; }
         if (!done && m < 10) { uint s = t - 192; sincos((s + (k == 2)) * .7854, sn, cs); l.q = k == 0 ? float3(0, .93, 0) : float3(cs * .055, .13, sn * .055); l.n = float3(cs, .3, sn); l.kind = 4; l.shade = .4; done = true; } }
@@ -50,7 +50,7 @@ V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     if (l.kind == 4) l.q.xz *= smoothstep(5, 22, length(b.root)); // the dark heart only fills gaps seen from afar
     float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012, flutter = l.kind > 0 && l.kind < 4 ? sin(_GrassWind.w * 3.1 + l.q.x * 40 + l.q.z * 33 + b.turn) * .0022 : 0;
     float3 w = b.root + (a * l.q.x + b.up * (l.q.y + flutter) + d * l.q.z) * b.height + _GrassWind.xyz * sway * l.q.y * l.q.y * b.height * 2; r.pos = l.kind < 0 ? float4(0, 0, 0, 1) : mul(_GrassVP, float4(w, 1)); r.n = normalize(a * l.n.x + b.up * l.n.y + d * l.n.z);
-    r.c = l.kind == 0 || l.kind == 5 ? (species == 2 ? float3(.3, .26, .21) : float3(.2, .165, .135)) * l.dye * l.shade : b.tint * l.dye * lerp(.5, 1.1, l.shade); r.u = float4(l.uv, l.kind, length(w)); float3 fl = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; r.o = float3(l.shade, seed + (v / 6) * .137, dot(l.flat, l.flat) > 0 ? abs(dot(fl, normalize(w))) : 1); return r;
+    r.c = l.kind == 0 || l.kind == 5 ? (species == 2 ? float3(.3, .26, .21) : float3(.175, .158, .14)) * l.dye * l.shade : b.tint * l.dye * lerp(.5, 1.1, l.shade); r.u = float4(l.uv, l.kind, length(w)); float3 fl = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; r.o = float3(l.shade, seed + (v / 6) * .137, dot(l.flat, l.flat) > 0 ? abs(dot(fl, normalize(w))) : 1); return r;
 }
 struct Sh { float4 pos : SV_Position; };
 Sh TreeS(uint v : SV_VertexID, uint i : SV_InstanceID) { // the sun map is too coarse for leaves, so cards shrink to let the right share of light through
@@ -75,5 +75,5 @@ G TreeP(V i, bool face : SV_IsFrontFace) {
         if (crisp) { float s = frac(p.y * 30 - w * 4.2 + sd); if (w > .06 && s > .66 - .25 * w) discard; i.c *= .8 + .4 * s + (w < .06 ? .25 : 0); }
     } else if (kind > 4.5) { float ring = frac((p.y * .5 + .5) * 9 + .5 * N(float2(atan2(i.n.z, i.n.x) * 3, sd * 9))); i.c *= .66 + .24 * smoothstep(0, .75, ring) * (1 - smoothstep(.85, 1, ring)) + .34 * N(float2(atan2(i.n.z, i.n.x) * 14, i.u.y * 3)); n.y += .3 - ring * .5; }
     else if (kind < .5) i.c *= .7 + .6 * N(float2(atan2(i.n.z, i.n.x) * 6, i.u.y * 9 + sd * 30));
-    g.a = float4(i.c, lerp(.45, 1, i.o.x)); g.b = float4(.07, .075, .06, kind < .5 || kind > 4.5 ? .1 : .18); g.c = float4(normalize(n) * .5 + .5, 1); g.d = i.pos.z; return g;
+    g.a = float4(i.c, lerp(.68, 1, i.o.x)); g.b = float4(.07, .075, .06, kind < .5 || kind > 4.5 ? .1 : .18); g.c = float4(normalize(n) * .5 + .5, 1); g.d = i.pos.z; return g;
 }

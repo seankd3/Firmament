@@ -6,7 +6,7 @@ free_gb() { awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo; }
 free_video() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits; }
 until [ "$(free_gb)" -ge "${NEED_GB:-20}" ] && [ "$(free_video)" -ge "${NEED_VIDEO:-3000}" ]; do sleep 15; done; echo "memory ok: $(free_gb) GB, video $(free_video) MB"
 rm -f run/player.log; TURN_GPU=1 TURN_LIMIT=90m nohup turn ksp-gfx "cd $ROOT && scripts/launch.sh ${INST:-retooled} ${W:-1920} ${H:-1080}" > run/launch.out 2>&1 &
-( sleep 60; while sleep 2; do P=$(pgrep -f '^Z:.*ksp-graphics.*KSP_x64.exe'); [ -z "$P" ] && { [ -n "${SEEN:-}" ] && exit; continue; }; SEEN=1; if [ "$(free_gb)" -lt 10 ]; then echo "low memory: closing the test game" >> run/up.out; kill $P; exit; fi; done ) &
+( sleep 60; while sleep 2; do P=$(pgrep -f '^Z:.*ksp-graphics.*KSP_x64.exe'); [ -z "$P" ] && { [ -n "${SEEN:-}" ] && exit; continue; }; SEEN=1; if [ "$(free_gb)" -lt 10 ]; then echo "low memory: closing the test game" >> run/up.out; kill $P; exit; fi; done ) >/dev/null 2>&1 &
 GUARD=$!
 until timeout 20 scripts/ksph run --instance $I -e 'HighLogic.LoadedScene.ToString()' 2>/dev/null | grep -q MAINMENU; do sleep 5; turn | grep -q ksp-gfx || { echo "GONE: the game ended before the menu"; exit 1; }; done
 sed 's/@A0@/gfx/' scripts/snippets/StartSandbox.csx > run/s.csx; timeout 120 scripts/ksph run --instance $I run/s.csx
