@@ -2,7 +2,7 @@
 //@pass Tree vs=TreeV ps=TreeP ztest=4 zwrite=1 cull=0 stencil=32 read=255 write=35 comp=8 op=2
 //@pass Shadow vs=TreeS ps=ShadowP ztest=4 zwrite=1 cull=0
 #include "grass.hlsl"
-StructuredBuffer<Blade> _Blades; float _TreeFar; // 1 while drawing the distant trees, which sit in the second part of the buffer and use a third of the cards
+StructuredBuffer<Blade> _Blades; float _GrassPx, _TreeFar; // 1 while drawing the distant trees, which sit in the second part of the buffer and use a third of the cards
 #define NEAR 4096
  float4x4 _GrassVP, _SunVP; float4 _GrassWind;
 struct V { float4 pos : SV_Position; float3 n : TEXCOORD0; float3 c : TEXCOORD1; float4 u : TEXCOORD2; float3 o : TEXCOORD3; }; // o.z: how squarely the card faces us; u: card coordinates, kind, distance; o: shelter, seed
@@ -48,6 +48,7 @@ V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     // Foliage about to touch the lens draws back into its stem, a whole card at a time.
     if (l.kind > .5 && l.kind < 3.5) { float3 m = b.root + (a * l.mid.x + b.up * l.mid.y + d * l.mid.z) * b.height; float k = smoothstep(.7, 2.4, length(m)) * (1 - fold); if (l.kind < 2.5) { float3 fw = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; k *= smoothstep(.1, .42, abs(dot(fw, normalize(m)))); } /* and a card seen edge on, which is only a streak, folds away */ l.q = lerp(l.mid, l.q, k); }
     if (l.kind == 4) l.q.xz *= (1 - fold) * smoothstep(16, 60, length(b.root)); // the dark heart only fills gaps seen from afar
+    if (l.kind == 0 || l.kind == 5) l.q.xz += l.n.xz * max(0, .85 * length(b.root) / (_GrassPx * b.height) - .01); /* a far trunk never thins below a pixel, or its crown would float */
     float sway = sin(_GrassWind.w * .9 + b.turn * 7 + dot(b.root, _GrassWind.xyz) * .05) * .012, flutter = l.kind > 0 && l.kind < 4 ? sin(_GrassWind.w * 3.1 + l.q.x * 40 + l.q.z * 33 + b.turn) * .0022 : 0;
     float3 w = b.root + (a * l.q.x + b.up * (l.q.y + flutter) + d * l.q.z) * b.height + _GrassWind.xyz * sway * l.q.y * l.q.y * b.height * 2; r.pos = l.kind < 0 ? float4(0, 0, 0, 1) : mul(_GrassVP, float4(w, 1)); r.n = normalize(a * l.n.x + b.up * l.n.y + d * l.n.z);
     r.c = l.kind == 0 || l.kind == 5 ? (species == 2 ? float3(.3, .26, .21) : float3(.175, .158, .14)) * l.dye * l.shade : b.tint * l.dye * lerp(.5, 1.1, l.shade); r.u = float4(l.uv, l.kind, length(w)); float3 fl = a * l.flat.x + b.up * l.flat.y + d * l.flat.z; r.o = float3(l.shade, seed + (v / 6) * .137, dot(l.flat, l.flat) > 0 ? abs(dot(fl, normalize(w))) : 1); return r;

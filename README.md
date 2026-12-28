@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.31.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.32.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -290,6 +290,12 @@ build now refuses any comment after code that ends in `;` or `}`. Installed copy
 **0.9.31 woods race**, four rounds, ours / rivals, upper quartile fps: hills 107.8 / 97.1 (rivals 108.2, 79.6, 101.0, 99.6), highland 102.8 / 93.7
 (rivals 98.4, 92.7, 92.4, 91.1). Ahead in 8 of 8 pairs. Best round against best round: hills 111.8 / 108.2, highland 103.9 / 98.4. Ours on the
 highland was 99.6 in 0.9.30. Same caveats: 1080p, llama-server holding about 3.5 GB of video memory.
+
+**0.9.32, beach grass and trees that stay put.** Dune grass stood on a square 34 cm grid; it now grows in round uneven clumps that thicken into cover
+away from the water (`docs/versus-parallax-shore-0.9.32.jpg`: Parallax left, ours right, headings differ). Far palms popped in at full size: logging every
+tree frame by frame (`scripts/snippets/TreeJumps.csx`) showed sound trees on hilltops being condemned again and again, because the pixel at their root can
+show another hill far behind, and half-grown ones snapped to full size before shrinking. Both fixed: 131, 0 to 179 events a glide before, 0 on six glides after.
+Far trunks keep about a pixel of width, so crowns no longer float. Pad 3.89 ms, turning flicker 0.00%, clean log including the cockpit.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
