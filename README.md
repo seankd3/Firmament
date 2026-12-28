@@ -164,6 +164,9 @@ Settled since, on one frozen view: all our stages take 6.3 ms with the 0.9.12 fi
 
 **0.9.13:** the lookup table for air is used up to 95% of the atmosphere's height, not 45%: 5.99 to 5.47 ms at 45 km, 5.95 to 5.39 at
 60 km. Mean difference between the pictures 0.2 to 0.5% on Kerbin, Eve, Duna, Laythe and Jool.
+Raced, load 4 to 9, ours / rivals, upper quartile, all fifteen rounds ours: pad 126.6 / 108.4, engines lit 110.7 / 87.8, orbit 110.2 / 97.2,
+reentry looking up 118.7 / 76.4, looking down 96.9 / 58.7. The rivals' steadiest and best orbit so far, so 13% is the figure to trust
+there. Raw: `docs/race-0.9.13.txt`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
