@@ -17,7 +17,7 @@ namespace Firmament
         Camera cam;
         CommandBuffer begin, lit, air, shadowCopy; Light sun;
         ComputeShader atm, clouds, comp, light, surf; ComputeShader[] all;
-        public static Vector4 LightP = new Vector4(1f, 1.25f, .9f, .004f); // GI strength, AO power, GI history, night floor
+        public static float Swell = 6f; public static Vector4 LightP = new Vector4(1f, 1.25f, .9f, .004f); // GI strength, AO power, GI history, night floor
         RenderTexture trans, ms, baseNoise, detail, weather, history, shadow, env, giHist, waves, depth, airL, airT, skyL, skyT, treeShadow;
         ComputeBuffer ambient, sh;
         BodyModel model; CelestialBody body;
@@ -33,7 +33,7 @@ namespace Firmament
             var s = Loader.Instance.Shaders; atm = s["atmosphere"]; clouds = s["clouds"]; comp = s["composite"]; light = s["lighting"]; surf = s["surface"]; fx = s["fx"]; grass = s["grass"]; all = new[] { atm, clouds, comp, light, surf, fx, grass };
             blades = new ComputeBuffer(MaxBlades, 48); bladeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); bladeArgs.SetData(new uint[] { 15, 0, 0, 0 }); claims = new ComputeBuffer(262144, 4); trees = new ComputeBuffer(16384, 48); forest = new ComputeBuffer(32768, 36); forestTag = new ComputeBuffer(32768, 4); forestTag.SetData(new uint[32768]); treeArgs = new ComputeBuffer(8, 4, ComputeBufferType.IndirectArguments); treeArgs.SetData(new uint[] { 600, 0, 0, 0, 204, 0, 0, 0 }); farTrees = new MaterialPropertyBlock(); farTrees.SetFloat("_TreeFar", 1);
             stones = new ComputeBuffer(40000, 48); root = new ComputeBuffer(65536, 16); rest = new ComputeBuffer(131072, 16); rest.SetData(new Vector4[131072]); root.SetData(new Vector4[65536]); stoneArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); stoneArgs.SetData(new uint[] { 144, 0, 0, 0 }); lawn = new CommandBuffer { name = "Firmament grass" }; cam.AddCommandBuffer(CameraEvent.BeforeLighting, lawn);
-            waves = Tex(512, 512, RenderTextureFormat.ARGBHalf, true); waves.wrapMode = TextureWrapMode.Repeat; waves.filterMode = FilterMode.Trilinear;
+            waves = Tex(512, 512, RenderTextureFormat.ARGBHalf, true); waves.wrapMode = TextureWrapMode.Repeat; waves.filterMode = FilterMode.Trilinear; waves.anisoLevel = 8;
             trans = Tex(256, 128, RenderTextureFormat.ARGBHalf); ms = Tex(32, 32, RenderTextureFormat.ARGBHalf);
             weather = Tex(2048, 1024, RenderTextureFormat.ARGBHalf); weather.wrapModeU = TextureWrapMode.Repeat;
             env = Tex(128, 128, RenderTextureFormat.ARGBHalf, true); sh = new ComputeBuffer(4, 16); sh.SetData(new Vector4[4]);
@@ -105,7 +105,7 @@ namespace Firmament
             light.SetMatrix("_Reproj", fast ? prevVp * Matrix4x4.Translate(camV - prevCamV) : prevVp * world); prevCamV = camV;
             var gpu = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * view;
             prevVp = proj * view; prevRot = rot; prevCamBody = camBody; havePrev = true;
-            foreach (var cs in new[] { surf, comp }) { cs.SetVector("_WaterDeep", model.WaterDeep); cs.SetVector("_WaterAbs", model.WaterAbs); } surf.SetFloat("_WaveAmp", 1); surf.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); light.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); WaveOrigin(b, camBody, rot, (Vector3)up); surf.SetFloat("_HasMap", planetTex != null ? 1 : 0); light.SetFloat("_HasMap", planetTex != null && body.bodyName == "Tylo" ? 1 : 0); /* the one stock world whose ground shows it; elsewhere the terrain is sharper than the map */ surf.SetFloat("_Time", Time.time % 3600);
+            foreach (var cs in new[] { surf, comp }) { cs.SetVector("_WaterDeep", model.WaterDeep); cs.SetVector("_WaterAbs", model.WaterAbs); } surf.SetFloat("_WaveAmp", Swell); surf.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); light.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); WaveOrigin(b, camBody, rot, (Vector3)up); surf.SetFloat("_HasMap", planetTex != null ? 1 : 0); light.SetFloat("_HasMap", planetTex != null && body.bodyName == "Tylo" ? 1 : 0); /* the one stock world whose ground shows it; elsewhere the terrain is sharper than the map */ surf.SetFloat("_Time", Time.time % 3600);
             comp.SetFloat("_SunAng", (float)(Planetarium.fetch.Sun.Radius / (Planetarium.fetch.Sun.position - (Vector3d)transform.position).magnitude) * .62f);
                         Vector4 Tile(double n) => new Vector4((float)(camBody.x / n - Math.Floor(camBody.x / n)), (float)(camBody.y / n - Math.Floor(camBody.y / n)), (float)(camBody.z / n - Math.Floor(camBody.z / n)), 0);
             light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail && !Loader.Instance.GroundTaken ? 1 : 0);
@@ -230,7 +230,7 @@ namespace Firmament
             Vector3d n = camBody.normalized, east = Vector3d.Cross(n, Vector3d.up).normalized, north = Vector3d.Cross(east, n);
             double x = Math.Atan2(n.z, n.x) * b.Radius * Math.Sqrt(Math.Max(0, 1 - n.y * n.y)), y = Math.Asin(n.y) * b.Radius;
             Vector4 F(double u, double v, double tile) => new Vector4((float)(u / tile - Math.Floor(u / tile)), (float)(v / tile - Math.Floor(v / tile)), 0, 0);
-            surf.SetVectorArray("_WaveOrg", new[] { F(-x, y, 96), F(y, x, 341), F(-x * .8 - y * .6, -x * .6 + y * .8, 1733) });
+            surf.SetVectorArray("_WaveOrg", new[] { F(-x, y, 96), F(y, x, 341), F(-x * .8 - y * .6, -x * .6 + y * .8, 1733), F(-x * .8 + y * .6, x * .6 + y * .8, 16) });
             surf.SetVector("_WaveU", (Vector3)(rot * east)); surf.SetVector("_WaveV", (Vector3)(rot * north));
         }
 

@@ -42,17 +42,20 @@ def reflect(dx):
     ncb, ocb, nres, ores = struct.unpack_from("<4I", r, 0)
     ent = lambda name, bind, dim=-1: dict(name=name, generatedName="", bindPoint=bind, samplerBindPoint=-1, texDimension=dim)
     k = dict(cbs=[], textures=[], builtinSamplers=[], inBuffers=[], outBuffers=[])
-    samplers = {}
+    own = {}
     for i in range(nres):
         nm, typ, _, dim, _, bind, _, _ = struct.unpack_from("<8I", r, ores + 32 * i)
         nm = cstr(r, nm)
         if typ == 0: k["cbs"].append(ent(nm, bind))
         elif typ == 2: k["textures"].append(ent(nm, bind, DIM.get(dim, 2)))
         elif typ == 3:
+            if nm not in SAMPLERS and nm.startswith("sampler_"): own[nm[7:]] = bind; continue  # a texture's own sampler
             if nm not in SAMPLERS: sys.exit(f"unknown sampler {nm}")
             k["builtinSamplers"].append(dict(sampler=SAMPLERS[nm], bindPoint=bind))
         elif typ in (5, 7): k["inBuffers"].append(ent(nm, bind))
         else: k["outBuffers"].append(ent(nm, bind, DIM.get(dim, 2) if typ == 4 else -1))
+    for t in k["textures"]: t["samplerBindPoint"] = own.pop(t["name"], -1)
+    if own: sys.exit(f"unknown sampler for {own}")
     cbs = {}
     for i in range(ncb):
         nm, nv, ov, size, _, ctype = struct.unpack_from("<6I", r, ocb + 24 * i)

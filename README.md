@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.25.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.26.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -228,6 +228,15 @@ view of the second sweep where the rivals looked bolder: `docs/versus-launch-0.9
 **0.9.25:** launch flames dim as the camera nears, so shock beads and orange edges show instead of clipping to white
 (`docs/flames-close-before-after-0.9.25.jpg`). A clear daytime sky is a deeper blue; dusk, Eve and Duna looked unaffected
 (`docs/versus-day-sky-0.9.25.jpg`). Turning flicker 0.03% in the woods. Not raced.
+
+**0.9.26, the sea and the noon sky.** Wave slopes had been mirrored north to south, and two of the turned wave layers did not turn
+their slopes back, so light fell on waves that were not there and the sea looked flat and smeared. Fixed; the 0.9.10 distance fade was
+not the main cause, as an earlier note guessed. Waves are taller, ripples show close by, shallow views are sampled along the
+pixel's footprint, and swells bend the small tile so its copies no longer line up from the air (faint rows remain in the glint far off at 1.5 km up).
+Open-water foam is gone: it repeated as blobs. Noon horizon and far haze lost their mauve tint on worlds with blue air. High
+cloud is whiter, palm trunks greyer. Installed copy: our stages 3.83 ms on the pad (3.62 in 0.9.25, busy PC both times), 4.69 ms on
+Eve's sea, turning flicker 0.00% at both, clean log including the cockpit. Not raced. `docs/seas-0.9.26.jpg`,
+`docs/versus-day-sky-0.9.26.jpg` (rivals left). The rivals' saved Eve sea picture was overwritten by mistake and needs retaking.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

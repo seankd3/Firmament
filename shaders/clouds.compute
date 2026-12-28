@@ -119,7 +119,7 @@ float4 Veil(uint3 id, out float t) {
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
     float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
     float3 S = SunTrans(h, smu) * _SunE * Dusk(h, smu) * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
-    return float4(S * lerp(1, float3(.96, 1.02, 1.05), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
+    return float4(S * lerp(float3(1.16, 1.24, 1.34) * lerp(.8, 1, saturate(smu * 4)), float3(.96, 1.02, 1.05), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
 }
 [numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
     float dh, dv; float4 heaps = Heaps(id, dh), veil = Veil(id, dv);
