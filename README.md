@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.0.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.1.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -110,7 +110,12 @@ Those checks cover a few metres of slow travel, game paused.
 **Fast, low flight** (`scripts/arrive.sh`: 160 frames at 2 m a frame, stop, compare with two seconds later; game paused): 0.4 to
 0.7% of the picture differs over the woods in 0.8.9 and 0.5 to 1.0% on another run of 0.9.0, against 0.03% with plants off; 0.2 to
 0.5% on the Mun against 0.1% without rocks. Seen: edges sharpening, and a few far trees on the skyline filling in late. 0.9.0 also removes a straight line across the lawn where
-grass changed detail. The terrain was already loaded, so streaming of new ground at speed is untested.
+grass changed detail. The terrain was already loaded there.
+
+**Real flight over fresh ground** (`scripts/fastflight.sh`): 4.2 km in 14 s at 300 m/s, about 50 m up, unpaused. At the instant of
+stopping the forest was in place; three seconds later 0.9% of the picture differed (measured just before 0.9.1). One route, one
+speed. 0.9.1 also looks for trees at a different pixel in nine each frame and eases trees onto refined ground; the arrival test
+does not show a clear gain from that (0.6 to 1.5%).
 
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,
