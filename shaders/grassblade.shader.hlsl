@@ -15,7 +15,9 @@ V GrassV(uint v : SV_VertexID, uint i : SV_InstanceID) {
     } else if (kind == 2) { // an arching frond, laid out from the crown of the plant
         float y = k.y, x = k.y < 1 ? sign(k.x) : 0; float3 lie = fwd * (.38 * y + .5 * y * y) + b.up * (1.75 * y - 1.05 * y * y); p = b.root + lie * b.height + side * x * wide + blow * bend * .4 - b.up * abs(x) * wide * .3; k = float2(x, y);
         o.n = normalize(b.up * 1.5 + fwd * (y - .3) + side * x * .3); o.c = b.tint * lerp(.7, 1.15, y); o.h = lerp(.55, 1, y); o.k = .6;
-    } else if (kind == 3) { float x = k.y < 1 ? sign(k.x) : 0; p = b.root + b.up * k.y * b.height + side * x * wide + (fwd * .3 * b.height + blow * .8) * bend - b.up * bend * k.y * .14 * b.height; k = float2(x, k.y); o.n = normalize(b.up + fwd * .5 + side * x * .8); o.c = b.tint; o.h = lerp(.7, 1, k.y); o.k = .5; }
+    } else if (kind == 3) { // a flower spike: a rounded column, so it always shows its full width whichever way we look
+        float x = k.y < 1 ? sign(k.x) : 0; float3 look = normalize(b.root), sd = normalize(cross(b.up, look) + 1e-4); p = b.root + b.up * k.y * b.height + (fwd * .3 * b.height + blow * .8) * bend - b.up * bend * k.y * .14 * b.height + sd * x * wide; k = float2(x, k.y);
+        o.n = normalize(b.up * .55 - look * .75 + sd * x * .95); o.c = b.tint; o.h = lerp(.7, 1, k.y); o.k = .5; }
     else {
         p = b.root + b.up * k.y * b.height * (1 - bend * .12) + side * k.x * wide + fwd * (.32 + .2 * s) * bend * b.height + blow * bend;
         o.n = normalize(b.up * 1.4 + (fwd * .5 + side * k.x * .45) * cover); o.c = b.tint * lerp(1, lerp(.8, 1.25, k.y), cover); o.h = lerp(1, k.y, cover); o.k = cover; } // A blade thinner than a pixel cannot show its own shading without sparkling: widen it and let it take the lawn's.
@@ -31,12 +33,13 @@ G GrassP(V i) {
         float w = abs(p.x), full = min(p.y * 5 + .12, 1) * pow(saturate(1.02 - p.y), .8), run = p.y * 21 - w * 2.2 + (p.x > 0 ? .5 : 0), s = frac(run) - .5, len = full * (.88 + .12 * H1(floor(run))), along = saturate(w / max(len, .02));
         float lobe = .75 + .25 * abs(sin(along * 22)), half_ = .46 * (1 - along * along) * lobe; if (w > .035 * (1.2 - p.y) && (w > len || abs(s) > half_)) discard;
         i.c *= (.72 + .5 * saturate(.5 - s) + .25 * along) * (abs(s) < .05 && w > .03 ? 1.2 : 1) * (.9 + .2 * abs(sin(along * 22 + 1.5))) * (.85 + .3 * H1(floor(run) + 9)); if (w < .03) i.c = float3(.2, .2, .08); i.n += float3(s, .3, s) * .5; }
-    else if (i.u.z > 2.5) { float w = abs(p.x); if (p.y < .38) { if (w > .13) discard; i.c = float3(.2, .3, .1); } else { // a loose spire of small bells round a green stem, opening from the bottom up
-        float y = (p.y - .38) / .62, bud = pow(1 - y, .6), run = y * 15 + .35 * w, row = floor(run), s = frac(run) - .5, lane = p.x * 1.9 / max(bud, .12) + (fmod(row, 2) < 1 ? 0 : .5) + (H1(row) - .5) * .25, col = floor(lane), x = frac(lane) - .5, h = H1(row * 7 + col * 3 + 1);
-        float open = lerp(.54, .36, y) * (.8 + .35 * h), dx = x + (h - .5) * .2, dy = s + (H1(row + col * 5) - .5) * .25, r = length(float2(dx, dy * 1.15)) / open; bool stem = w < .07;
-        if (w > bud * (.86 + .3 * h) || (r > 1 && !stem)) discard;
-        if (r > 1) i.c = float3(.17, .27, .1); else { i.c *= lerp(1.35, .55, saturate(r * .4 + dy + .35)) * (.75 + .5 * h) * (1 - .3 * w); i.c = lerp(i.c, float3(.5, .45, .42) * Lum1(i.c) * 3, .3 * smoothstep(.25, .5, -dy) * (1 - y)); i.c = lerp(i.c, float3(.22, .3, .13), .6 * smoothstep(.75, 1, y));
-            // each bell is rounded, folded down the middle, pale at the lip and dark in the throat
-            float lx = dx / open, ly = dy * 1.15 / open; i.c *= (.78 + .4 * sqrt(saturate(1 - lx * lx))) * (1 - .3 * exp(-lx * lx * 60)) * (1 + .1 * sin(lx * 26)); i.c = lerp(i.c, i.c * 1.5 + .05, .7 * smoothstep(.62, .95, r) * step(ly, 0)); i.c *= 1 - .55 * exp(-((lx * lx) + (ly + .62) * (ly + .62)) * 16); i.n += float3(lx, ly, lx * .5) * .6; } } }
+    else if (i.u.z > 2.5) { float w = abs(p.x); if (p.y < .38) { if (w > .13) discard; i.c = float3(.2, .3, .1); } else { // a spire of small bells round a stem, opening from the bottom up: a front layer, and a darker one showing between
+        float y = (p.y - .38) / .62, bud = pow(1 - y, .5) * (.9 + .1 * sin(y * 40)), turn_ = asin(clamp(p.x / max(bud, .1), -1, 1)); float3 base = i.c; bool hit = false; if (w > bud) discard;
+        for (int L = 0; L < 2 && !hit; L++) {
+            float run = y * 17 + L * .5 + .55 * w * w, row = floor(run), s = frac(run) - .5, lane = turn_ * 1.1 + (fmod(row, 2) < 1 ? 0 : .5) + L * .37, col = floor(lane), x = frac(lane) - .5, h = H1(row * 7 + col * 3 + 1 + L * 40);
+            float open = lerp(.56, .38, y) * (.8 + .35 * h), lx = (x + (h - .5) * .16) / open, ly = (s + (H1(row + col * 5) - .5) * .2) * 1.05 / open, r = length(float2(lx, ly)); if (r > 1 || w > bud * (.72 + .28 * h + .2 * sqrt(saturate(1 - ly * ly)) - .2)) continue; hit = true; /* bells of different reach make a ragged edge */
+            float3 c = base * (L ? .5 : 1) * (.72 + .5 * h) * lerp(1.25, .7, saturate(.5 - ly * .5)); c *= (.8 + .35 * sqrt(saturate(1 - lx * lx))) * (1 - .22 * exp(-lx * lx * 50)); c = lerp(c, c * 1.55 + .05, .7 * smoothstep(.6, .95, r) * step(ly, 0)); c *= 1 - .6 * exp(-(lx * lx + (ly + .6) * (ly + .6)) * 14);
+            i.c = lerp(c, float3(.24, .3, .13), .55 * smoothstep(.8, 1, y)); i.n = normalize(i.n) + float3(lx, ly, -lx * .5) * .35; }
+        if (!hit) { if (w > bud * .3) discard; i.c = float3(.1, .15, .06); } } }
     g.a = float4(i.c, lerp(.7, 1, i.h)); g.b = lerp(float4(.05, .05, .05, .1), float4(.16, .17, .13, .42), i.k * (i.u.z > .5 ? .4 : 1)); g.c = float4(normalize(i.n) * .5 + .5, 1); g.d = i.pos.z; return g;
 }

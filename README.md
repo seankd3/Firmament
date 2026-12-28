@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.6.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.7.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -121,6 +121,10 @@ between 3 and 16 km so it still meets the view from orbit. Flower fields side by
 all nine rounds ours. This is the rivals' best orbit average so far (49 to 80 before), so earlier orbit leads overstated the gap. Woods: hills 99.9 / 84.1
 (two of three), highland 97.9 / 81.9 (three of three), but three of the six rival readings were disturbed (55 to 76); in the other three
 the sides are within 1 to 4. Raw: `docs/race-0.9.6.txt`, `docs/race-woods-0.9.6.txt`.
+
+**0.9.7:** flower spikes always face the camera and are shaded as rounded columns with two layers of bells, where flat strips had often
+been seen edge on; ferns larger. No measurable cost. `docs/versus-parallax-flowers-0.9.7.jpg` (different light and place). Trimming ground
+relief beyond 900 m was tried for speed and saved nothing. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
