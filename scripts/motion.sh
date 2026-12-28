@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# On a paused game the heading below has no effect: use turnhead.sh to test a turning camera.
 # motion.sh <name> [degrees-per-frame] : 16 consecutive frames, still or panning, then a flicker report.
 # Still view: per-pixel spread over time shows shimmer. Heat map saved as run/shots/<name>_flicker.png.
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"; mkdir -p run/motion; rm -f run/motion/$1_*

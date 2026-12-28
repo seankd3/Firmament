@@ -89,6 +89,14 @@ All fifteen rounds with this measure: pad 89.0 / 72.4, engines lit 83.2 / 66.7, 
 memory pressure may be holding them back. Raw: `docs/race-0.8.5.txt`.
 All eighteen rounds with this measure: pad 94.9 / 76.4, engines lit 87.5 / 68.9, orbit 81.0 / 53.3, fifteen of eighteen each.
 
+**0.8.8, calm machine, ours / rivals, upper quartile:** pad 123.2 / 102.4, engines lit 110.5 / 70.9, orbit 108.5 / 79.1. All
+nine rounds ours, for the third time. Raw: `docs/race-0.8.8.txt`.
+
+**Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
+comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
+our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
+`motion.sh` on a paused game are void: pausing also held the camera still. Walking or flying past, and wind, are not covered.
+
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,
 while ours draws a forest and theirs mostly bare ground: `docs/versus-woods-0.8.2.jpg`. Raw: `docs/race-woods-0.8.2.txt`.
