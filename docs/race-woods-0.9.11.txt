@@ -1,0 +1,61 @@
+== round 1 retooled: UP
+"quality fixed"
+"retooled1_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 49
+"retooled1_hills q3 105.0 median 104.4 low 93.2 high 105.9 | was vsync 1 cap 120 | 1920x1080 alt 1305 sun 49"
+"retooled1_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 99
+"retooled1_highland q3 101.2 median 98.5 low 91.4 high 101.4 | was vsync 0 cap -1 | 1920x1080 alt 853 sun 56"
+load 5.86
+the game exited
+== round 1 classic: UP
+"none"
+"classic1_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 95
+"classic1_hills q3 88.5 median 87.1 low 63.8 high 95.3 | was vsync 0 cap 120 | 1920x1080 alt 1306 sun 49"
+"classic1_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 46
+"classic1_highland q3 96.8 median 93.4 low 87.8 high 98.0 | was vsync 0 cap -1 | 1920x1080 alt 856 sun 56"
+load 6.49
+the game exited
+== round 2 retooled: UP
+"quality fixed"
+"retooled2_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 59
+"retooled2_hills q3 103.2 median 101.8 low 83.9 high 104.3 | was vsync 1 cap 120 | 1920x1080 alt 1306 sun 49"
+"retooled2_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 89
+"retooled2_highland q3 99.9 median 99.7 low 76.3 high 100.1 | was vsync 0 cap -1 | 1920x1080 alt 853 sun 56"
+load 6.41
+the game exited
+== round 2 classic: UP
+"none"
+"classic2_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 86
+"classic2_hills q3 99.2 median 97.4 low 91.2 high 105.6 | was vsync 0 cap 120 | 1920x1080 alt 1307 sun 49"
+"classic2_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 41 worst 74
+"classic2_highland q3 91.0 median 87.9 low 82.0 high 92.3 | was vsync 0 cap -1 | 1920x1080 alt 856 sun 56"
+load 7.19
+the game exited
+== round 3 retooled: UP
+"quality fixed"
+"retooled3_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 49
+"retooled3_hills q3 104.9 median 103.0 low 90.4 high 105.4 | was vsync 1 cap 120 | 1920x1080 alt 1306 sun 49"
+"retooled3_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 95
+"retooled3_highland q3 99.4 median 98.8 low 92.0 high 99.7 | was vsync 0 cap -1 | 1920x1080 alt 853 sun 56"
+load 6.35
+the game exited
+== round 3 classic: UP
+"none"
+"classic3_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 84
+"classic3_hills q3 102.7 median 100.8 low 93.0 high 108.1 | was vsync 0 cap 120 | 1920x1080 alt 1306 sun 49"
+"classic3_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 0
+"classic3_highland q3 92.2 median 89.9 low 75.0 high 97.0 | was vsync 0 cap -1 | 1920x1080 alt 855 sun 56"
+load 7.54
+the game exited
+DONE

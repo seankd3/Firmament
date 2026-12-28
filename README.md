@@ -151,6 +151,11 @@ swung from 56 to 98. Raw: `docs/race-0.9.10.txt`.
 leaves and grass. All our stages: hills spot 4.71 to 4.54 ms, highland 3.88 to 3.60. Reentry flames are smoothed, so the grain in their
 tails is gone (`docs/reentry-0.9.11.png`).
 
+**0.9.11 raced, calm machine (load 3 to 10), ours / rivals, upper quartile, all twenty-one rounds ours:** pad 124.4 / 107.2, engines lit
+109.0 / 87.5, orbit 108.9 / 92.9, reentry looking up 110.3 / 75.3, reentry looking down 89.8 / 60.7, woods hills 104.4 / 96.8, highland
+100.2 / 93.3. The woods lead is now 7 to 8%. Looking down, the rivals' fire is still the brighter
+(`docs/versus-reentry-down-0.9.11.jpg`). Raw: `docs/race-0.9.11.txt`, `docs/race-woods-0.9.11.txt`.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
