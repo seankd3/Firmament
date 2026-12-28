@@ -96,6 +96,11 @@ nine rounds ours, for the third time. Raw: `docs/race-0.8.8.txt`.
 nine rounds ours. Raw: `docs/race-0.9.0.txt`. The four calm races together (0.8.2, 0.8.5, 0.8.8, 0.9.0; twelve rounds a place): pad
 123.6 / 99.6, engines lit 108.4 / 78.3, orbit 108.0 / 67.0, all thirty-six rounds ours.
 
+**0.9.2, calm machine (load 4 to 8), ours / rivals, upper quartile:** pad 122.8 / 93.5, engines lit 110.2 / 76.4, orbit 109.1 / 79.0,
+all nine rounds ours. Woods: hills 98.2 / 93.0 (two of three; one rival round of 76.7 pulls theirs down, the others were 105.4 and 97.0),
+highland 95.4 / 95.0 (two of three). So the woods are level again, with about a third more trees than in 0.8.7, which led there. Raw:
+`docs/race-0.9.2.txt`, `docs/race-woods-0.9.2.txt`.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
