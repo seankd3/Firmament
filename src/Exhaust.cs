@@ -42,7 +42,7 @@ namespace Firmament
             if (air) return new Look { Core = new Vector3(.8f, .75f, 1f), Edge = new Vector3(.9f, .38f, .2f), Power = 2.6f, Length = .6f, Diamonds = .9f };
             if (mono) return new Look { Core = new Vector3(.9f, .9f, .95f), Edge = new Vector3(.35f, .4f, .5f), Power = .8f, Length = .6f };
             if (!ox) return new Look { Core = new Vector3(.75f, .8f, 1.2f), Edge = new Vector3(.35f, .22f, .75f), Power = 2.4f, Length = 1.2f, Diamonds = .4f };
-            return new Look { Core = new Vector3(1.35f, 1.05f, .78f), Edge = new Vector3(1.15f, .4f, .12f), Power = 8, Length = 1, Soot = .06f, Diamonds = .8f };
+            return new Look { Core = new Vector3(1.4f, 1.02f, .6f), Edge = new Vector3(1.15f, .4f, .12f), Power = 8, Length = 1, Soot = .06f, Diamonds = .8f };
         }
 
         public void Update(CelestialBody b, Vector3d centre, QuaternionD rot, Vector3 cam, Vector3 up)
@@ -63,7 +63,7 @@ namespace Firmament
                     var k = LookOf(e); int count = Mathf.Max(1, e.thrustTransforms.Count); float level = Mathf.Clamp01(e.finalThrust / e.maxThrust), radius = Mathf.Clamp(.0235f * Mathf.Sqrt(e.maxThrust / count), .05f, 2.5f);
                     for (int i = 0; i < e.thrustTransforms.Count && PlumeCount < MaxPlumes; i++)
                     {
-                        var t = e.thrustTransforms[i]; float spread = .018f + .42f * Mathf.Exp(-atm * 9), len = radius * k.Length * Mathf.Lerp(24, 62, Mathf.Exp(-atm * 6)) * (.45f + .55f * level);
+                        var t = e.thrustTransforms[i]; float spread = .018f + .42f * Mathf.Exp(-atm * 9), len = radius * k.Length * Mathf.Lerp(33, 66, Mathf.Exp(-atm * 6)) * (.45f + .55f * level);
                         var look = k; Design(part, t.forward, radius, ref look, ref len, ref spread);
                         plumes[PlumeCount++] = new Plume { Pos = t.position - cam, Dir = t.forward, Radius = radius, Length = len, Spread = spread, Core = look.Core, Edge = look.Edge, Power = k.Power * (.35f + .65f * level) * Mathf.Lerp(.3f, 1, Mathf.Clamp01(atm * 5)) /* with no air to burn in, exhaust barely glows */, Soot = k.Soot * Mathf.Clamp01(atm * 3), Diamonds = k.Diamonds * Mathf.Clamp01(atm * 4), Seed = (part.flightID % 97) * .37f + i, Haze = Mathf.Clamp01(atm * 1.4f) * (.4f + .6f * level) };
                         if (atm < .02f) continue;

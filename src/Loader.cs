@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.9.23.0")]
-[assembly: KSPAssembly("Firmament", 0, 9, 23)]
+[assembly: AssemblyVersion("0.9.24.0")]
+[assembly: KSPAssembly("Firmament", 0, 9, 24)]
 
 namespace Firmament
 {

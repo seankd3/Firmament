@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.23.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.24.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -219,6 +219,11 @@ night side now carries our own procedural towns, on land only, faded out close t
 (2) The cockpit's soft shadows had been off since 0.9.11: its light pass lacked an input added there, and the later log checks never
 entered the cockpit. Repaired. Also: clouds fade out at nightfall instead of ending at a straight line; ferns are larger, sparser,
 dark at the heart and light at the tips (`docs/versus-parallax-matched-0.9.23.jpg`). Not raced.
+
+**0.9.24:** city lights 0.62 to 0.14 ms: the towns' places are kept in the weather map's spare channel and looked up (skipping work with
+branches had made them slower, 3.27 to 3.45 ms for the whole stage). Launch flames are longer, wider and brighter from afar, the one
+view of the second sweep where the rivals looked bolder: `docs/versus-launch-0.9.24.jpg`; the rest, shot just before this build:
+`docs/versus-sweep-0.9.24.jpg`. Turning flicker 0.08% in the woods. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

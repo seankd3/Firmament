@@ -20,6 +20,8 @@ float4x4 _Reproj; // current camera-relative position to previous clip space
     float3 p = (id + .5) / 32.0; _Out3[id] = float4(WorleyFbm(p * 2, 2), WorleyFbm(p * 4, 4), WorleyFbm(p * 8, 8), 1);
 }
 float Fbm3(float3 p, int o) { float a = .5, s = 0; for (int i = 0; i < o; i++) { s += a * Perlin(p, 4096); p = p * 2.03 + 11.7; a *= .5; } return s; }
+// Where people live, kept beside the weather because its fourth channel is free: regions, and towns within them.
+float TownMap(float3 d) { float3 p = d * 600000; float region = Perlin(p / 71000, 4096) + .5 * Perlin(p / 23000 + 7, 4096); return smoothstep(.02, .42, region) * smoothstep(.05, .5, Perlin(p / 7300 + 3, 4096) + .35 * region) * smoothstep(.93, .72, abs(d.y)); }
 // Planet weather in latitude and longitude: r = coverage, g = cloud type (0 flat, 1 towering), b = cirrus.
 [numthreads(8,8,1)] void Weather(uint3 id : SV_DispatchThreadID) {
     float2 uv = (id.xy + .5) / float2(2048, 1024); float lon = (uv.x * 2 - 1) * PI, lat = (uv.y - .5) * PI;
@@ -37,7 +39,7 @@ float Fbm3(float3 p, int o) { float a = .5, s = 0; for (int i = 0; i < o; i++) {
     float cov = saturate(.47 + n * 1.25 + fine * .55 + arms * .5 + (band - .5) * .16 + storm * .38);
     float type = saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6 + storm * .3);
     float cir = saturate(Fbm3(s * float3(4, 10, 4) + w * 2.5 + 600, 7) * 2.2 + .12 + storm * .3);
-    _Out[id.xy] = float4(cov, type, cir, 1);
+    _Out[id.xy] = float4(cov, type, cir, TownMap(d));
 }
 // A pack's own cloud map, with finer structure added where it runs out of detail.
 // Face and coordinate rules follow EVE's cubeMap.cginc (MIT, copyright rbray89 and contributors), so maps land where their authors put them.
@@ -51,7 +53,7 @@ float4 PackSample(float3 n) {
 [numthreads(8,8,1)] void WeatherFromMap(uint3 id : SV_DispatchThreadID) {
     float2 uv = (id.xy + .5) / float2(2048, 1024); float lon = (uv.x * 2 - 1) * PI, lat = (uv.y - .5) * PI; float3 d = float3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
     float4 m = PackSample(d); float c = any(_PackMask) ? dot(m, _PackMask) : _PackAlpha > 0 ? m.a : Lum(m.rgb); float fine = Fbm3(d * 26 + 300, 6);
-    _Out[id.xy] = float4(saturate(c * .85 + fine * .5 * saturate(c * 3) + .08), saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6), 0, 1);
+    _Out[id.xy] = float4(saturate(c * .85 + fine * .5 * saturate(c * 3) + .08), saturate(.45 + Fbm3(d * 7 + 500, 4) * 1.6), 0, TownMap(d));
 }
 // The last light on a cloud dies away over a few degrees; the lookup table ends it at a line.
 float Dusk(float h, float smu) { float edge = -sqrt(2 * max(h, 0) / _R); return smoothstep(edge, edge + .075, smu); }
