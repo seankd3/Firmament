@@ -94,6 +94,9 @@ highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed;
 while ours draws a forest and theirs mostly bare ground: `docs/versus-woods-0.8.2.jpg`. Raw: `docs/race-woods-0.8.2.txt`.
 0.8.6, same places, load 5 to 7: hills 95.0 / 89.1, highland 94.8 / 89.8, ours ahead in five of six. Still level in truth: the
 gap comes from one slow rival round (70.9 and 81.5); in the other two the sides are within 1 to 7. Raw: `docs/race-woods-0.8.6.txt`.
+0.8.7, same places, load 6 to 8: hills 100.6 / 92.9, highland 97.1 / 87.7, ours ahead in all six, a modest lead (the rivals
+have touched 103 to 105 on the hills in earlier races). Raw: `docs/race-woods-0.8.7.txt`. Contact shadows had cost 1.0 ms
+there, more than the trees; they now stop at 260 m and look up less.
 4K, Parallax and the paid volumetric clouds have not been raced.
 Parallax has been compared by picture only (`docs/versus-parallax-0.7.0.jpg`, 0.7.0): it filled the card's free memory, so its speed here
 would be unfair to it. Judged by eye on 0.8.4 (`docs/versus-parallax-0.8.4.jpg`): ours ahead on
