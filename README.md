@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.1.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.2.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -116,6 +116,12 @@ grass changed detail. The terrain was already loaded there.
 stopping the forest was in place; three seconds later 0.9% of the picture differed (measured just before 0.9.1). One route, one
 speed. 0.9.1 also looks for trees at a different pixel in nine each frame and eases trees onto refined ground; the arrival test
 does not show a clear gain from that (0.6 to 1.5%).
+
+**0.9.2 corrects two older faults.** (1) Every plant and rock was re-rolled whenever the camera crossed a grid line, one every 5570 m
+along each axis: 30% of the picture changed in one frame (`docs/border-before-after-0.9.2.jpg`). Now a crossing changes no more than
+the frames after it (5.4% each; `scripts/border.sh`). (2) Trees shared 8192 fixed places and a clash left one out: at one spot 2654
+trees became 3598. Cost about the same. Flights with 0.9.2: Kerbin 300 and 600 m/s, Duna 300 m/s, forest and rocks in place on
+arrival. On the Mun only the paused camera run was done, because the ship broke up in the real one.
 
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,

@@ -12,7 +12,7 @@ namespace Firmament
         const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 260000;
         static Options O => Options.Now;
         float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
-        readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest; double wrapped; CommandBuffer lawn; ComputeShader fx, grass;
+        readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
 
         Camera cam;
         CommandBuffer begin, lit, air, shadowCopy; Light sun;
@@ -31,7 +31,7 @@ namespace Firmament
         {
             cam = GetComponent<Camera>();
             var s = Loader.Instance.Shaders; atm = s["atmosphere"]; clouds = s["clouds"]; comp = s["composite"]; light = s["lighting"]; surf = s["surface"]; fx = s["fx"]; grass = s["grass"]; all = new[] { atm, clouds, comp, light, surf, fx, grass };
-            blades = new ComputeBuffer(MaxBlades, 48); bladeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); bladeArgs.SetData(new uint[] { 15, 0, 0, 0 }); claims = new ComputeBuffer(262144, 4); trees = new ComputeBuffer(8192, 48); forest = new ComputeBuffer(8192, 32); forestTag = new ComputeBuffer(8192, 4); forestTag.SetData(new uint[8192]); treeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); treeArgs.SetData(new uint[] { 600, 0, 0, 0 });
+            blades = new ComputeBuffer(MaxBlades, 48); bladeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); bladeArgs.SetData(new uint[] { 15, 0, 0, 0 }); claims = new ComputeBuffer(262144, 4); trees = new ComputeBuffer(16384, 48); forest = new ComputeBuffer(32768, 32); forestTag = new ComputeBuffer(32768, 4); forestTag.SetData(new uint[32768]); treeArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); treeArgs.SetData(new uint[] { 600, 0, 0, 0 });
             stones = new ComputeBuffer(40000, 48); rest = new ComputeBuffer(131072, 16); rest.SetData(new Vector4[131072]); stoneArgs = new ComputeBuffer(4, 4, ComputeBufferType.IndirectArguments); stoneArgs.SetData(new uint[] { 144, 0, 0, 0 }); lawn = new CommandBuffer { name = "Firmament grass" }; cam.AddCommandBuffer(CameraEvent.BeforeLighting, lawn);
             waves = Tex(512, 512, RenderTextureFormat.ARGBHalf, true); waves.wrapMode = TextureWrapMode.Repeat; waves.filterMode = FilterMode.Trilinear;
             trans = Tex(256, 128, RenderTextureFormat.ARGBHalf); ms = Tex(32, 32, RenderTextureFormat.ARGBHalf);
@@ -113,8 +113,8 @@ namespace Firmament
             foreach (var cs in new[] { light, fx }) { cs.SetInt("_PlumeCount", fire.PlumeCount); cs.SetInt("_PuffCount", fire.PuffCount); cs.SetVector("_PlasmaA", fire.PlasmaA); cs.SetVector("_PlasmaB", flight && O.Exhaust ? fire.PlasmaB : Vector4.zero); cs.SetVector("_PlasmaC", fire.PlasmaC); } fx.SetFloat("_Clock", Time.time % 600); fx.SetVector("_SmokeAt", fire.SmokeAt); fx.SetFloat("_Shimmer", O.Shimmer);
             // Cells must keep their identity as the camera moves, so the origin wraps far outside the range of the grass.
             const double wrap = 5570.56;
-            // Remembered trees are stored relative to the wrapped origin and planet; when either changes they must be found again.
-            double tile = Math.Floor(camBody.x / wrap) * 7919 + Math.Floor(camBody.y / wrap) * 104729 + Math.Floor(camBody.z / wrap) + b.flightGlobalsIndex * 1e7; if (tile != wrapped) { wrapped = tile; forestTag.SetData(new uint[8192]); rest.SetData(new Vector4[131072]); }
+            // Remembered trees and rocks survive the wrap, but not a change of world or a leap to another place on it.
+            if (b.flightGlobalsIndex != wrapped || (camBody - rootedAt).magnitude > 1500) { wrapped = b.flightGlobalsIndex; forestTag.SetData(new uint[32768]); rest.SetData(new Vector4[131072]); } rootedAt = camBody;
             Vector3 ksc = b.isHomeWorld && SpaceCenter.Instance != null ? SpaceCenter.Instance.transform.position - transform.position : Vector3.one * 1e7f; grass.SetFloat("_Palms", b.isHomeWorld ? 1 : 0); grass.SetVector("_Clear", new Vector4(ksc.x, ksc.y, ksc.z, 2600));
             grass.SetVector("_GrassOrg", new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)));
              comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
@@ -303,12 +303,12 @@ namespace Firmament
             var m = Loader.Instance; bool free = !m.GroundTaken, lush = free && O.Grass && m.Grass != null && b.atmosphere, stony = free && O.Stones && m.Stone != null, woods = free && O.Trees && m.Tree != null && b.atmosphere && b.ocean; if (alt > 20000 || !lush && !stony && !woods || b.pqsController == null) return;
             Classify(c, Class2, w, h); 
             // Everything that settles on the ground must read it bare: trees choose their places first, stones land next, grass fills in last.
-            if (woods) { int k = grass.FindKernel("Seed"); c.SetComputeVectorParam(grass, "_GrassP", new Vector4(1400, 8192, 0, 0)); c.SetComputeBufferParam(grass, k, "_Forest", forest); c.SetComputeBufferParam(grass, k, "_ForestTag", forestTag); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w / 3), Groups(h / 3), 1); }
+            if (woods) { int k = grass.FindKernel("Seed"); c.SetComputeVectorParam(grass, "_GrassP", new Vector4(1400, 16384, 0, 0)); c.SetComputeBufferParam(grass, k, "_Forest", forest); c.SetComputeBufferParam(grass, k, "_ForestTag", forestTag); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w / 3), Groups(h / 3), 1); }
             if (stony) Sow(c, "Scatter", m.Stone, stones, stoneArgs, 144, vp, b, w, h); if (lush) Sow(c, "Plant", m.Grass, blades, bladeArgs, 15, vp, b, w, h);
             if (woods)
             {
                 int k = grass.FindKernel("Begin"); c.SetComputeIntParam(grass, "_Verts", 600); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
-                k = grass.FindKernel("Grove"); c.SetComputeVectorParam(grass, "_GrassP", new Vector4(1400, 8192, 0, 0)); /* the grass has set its own reach since the trees were placed */ c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeBufferParam(grass, k, "_Forest", forest); c.SetComputeBufferParam(grass, k, "_ForestTag", forestTag); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Blades", trees); c.DispatchCompute(grass, k, 128, 1, 1);
+                k = grass.FindKernel("Grove"); c.SetComputeVectorParam(grass, "_GrassP", new Vector4(1400, 16384, 0, 0)); /* the grass has set its own reach since the trees were placed */ c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeBufferParam(grass, k, "_Forest", forest); c.SetComputeBufferParam(grass, k, "_ForestTag", forestTag); c.SetComputeBufferParam(grass, k, "_Args", treeArgs); c.SetComputeBufferParam(grass, k, "_Blades", trees); c.DispatchCompute(grass, k, 512, 1, 1);
                 Draw(c, m.Tree, trees, treeArgs, vp, b);
                 m.Tree.SetMatrix("_SunVP", sunVp); c.SetRenderTarget(treeShadow); c.ClearRenderTarget(true, true, Color.clear); c.DrawProceduralIndirect(Matrix4x4.identity, m.Tree, 1, MeshTopology.Triangles, treeArgs, 0);
             }
