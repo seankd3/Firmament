@@ -184,6 +184,8 @@ Raw: `docs/race-0.9.15.txt`, `docs/race-woods-0.9.15.txt`.
 **0.9.16:** distant grass is thinned faster and widened to match. Hills spot, frozen view: 173 504 blades to 80 739, plants 1.34 to 1.23 ms,
 104.9 to 108.8 frames a second. Highland spot: no change (94.5 and 94.1); all our stages take 3.5 of its 13 ms, so the plants do not set
 its speed.
+Woods race, ours / rivals: hills 105.4 / 97.1 (3 of three), highland 98.7 / 94.3 (3 of three). Raw: `docs/race-woods-0.9.16.txt`.
+Hills before and after: `docs/grass-before-after-0.9.16.jpg`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
