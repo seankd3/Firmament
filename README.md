@@ -104,6 +104,8 @@ highland 95.4 / 95.0 (two of three). So the woods are level again, with about a 
 **0.9.3:** trees beyond 170 m use a third of the triangles: plants and stones 1.34 to 0.99 ms at one woods spot, 1.75 to 1.50 at the
 other, the picture the same by eye. Trees found late, as when a hill is cleared, now grow in over about half a second; on the glide
 that showed five sudden changes among far trees there are none.
+Woods race, load 4 to 7, ours / rivals: hills 100.0 / 99.1 (one round of three), highland 98.8 / 95.3 (three of three). Ours gained 2 to 3
+frames on 0.9.2; ahead on the highland, level on the hills. Raw: `docs/race-woods-0.9.3.txt`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
