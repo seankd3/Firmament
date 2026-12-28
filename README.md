@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.13.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.14.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -167,6 +167,11 @@ Settled since, on one frozen view: all our stages take 6.3 ms with the 0.9.12 fi
 Raced, load 4 to 9, ours / rivals, upper quartile, all fifteen rounds ours: pad 126.6 / 108.4, engines lit 110.7 / 87.8, orbit 110.2 / 97.2,
 reentry looking up 118.7 / 76.4, looking down 96.9 / 58.7. The rivals' steadiest and best orbit so far, so 13% is the figure to trust
 there. Raw: `docs/race-0.9.13.txt`.
+
+**0.9.14:** seen at Parallax's own distance, height and hour, our flowers had been small and evenly scattered. They now stand taller and
+wider in drifts two or three metres across, ferns are half as large again, meadow grass is taller:
+`docs/versus-parallax-matched-0.9.14.jpg` (another place on Kerbin). Ferns and flowers remember where they settled, so fronds no longer
+jump when their roots are off screen: turning flicker 0.41 to 0.00%. All our stages 3.6 ms at the highland spot. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
