@@ -129,6 +129,9 @@ relief beyond 900 m was tried for speed and saved nothing. Not raced.
 **0.9.8:** each flower spike has its own wandering whorls, bell sizes and gaps; fern fronds are lanceolate with lobed leaflets, young ones
 upright and old ones laid out (`docs/flowers-0.9.8.png`, `docs/ferns-0.9.8.png`). Contact shadows are skipped on ground hidden by
 grass: lighting 2.31 to 2.12 ms at the hills spot, 1.67 to 1.62 at the highland one. Skipping far trees in the shadow map saved nothing.
+Woods race, load 4 to 8, ours / rivals: hills 101.9 / 99.1 (two of three), highland 97.6 / 89.9 (three of three). Raw:
+`docs/race-woods-0.9.8.txt`. The five woods races since 0.8.7 together, fifteen rounds a place, medians: hills 100.3 / 96.7, highland
+97.5 / 93.0. A small lead of 4 to 5%, by medians because some rival rounds were disturbed.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
