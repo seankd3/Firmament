@@ -254,6 +254,9 @@ cut), pine trunks to the very top. Installed copy: woods 4.20 ms (3.92 in 0.9.27
 Woods race of 0.9.27 (three rounds, ours / rivals, upper quartile): hills 105.7 / 96.2, highland 96.6 / 94.3, ahead in 5 of 6 pairs.
 `docs/woods-0.9.28.png`, and an unmatched look beside older Parallax pictures, `docs/versus-parallax-0.9.27.jpg`.
 
+**0.9.28 woods race**, three rounds, ours / rivals: hills 105.5 / 81.1 (rivals 95.8, 62.9, 84.7, so their mean is dragged down by a bad
+round), highland 96.7 / 93.7. Ahead in 5 of 6 pairs, highland is close to a tie. The new trees cost no measurable frame rate (0.9.27: 105.7, 96.6).
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
