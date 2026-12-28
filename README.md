@@ -265,6 +265,10 @@ at 22 m 1; at 2.5 m what is left on the crops looked at is close branches and gr
 Tried and dropped: single-triangle distant grass (0.86 to 0.93 ms, no gain). Installed copy: pad 3.70 ms, clean log including the cockpit.
 `docs/versus-parallax-matched-0.9.29.jpg`: Parallax left, ours right, same spots and hours, headings differ.
 
+**0.9.29 woods race**, three rounds, ours / rivals: hills 105.0 / 86.0 (rivals 92.8, 74.8, 90.3), highland 98.2 / 79.1 (rivals 48.2, 97.1,
+92.1: the first is a bad round, the other two average 94.6). Ahead in 6 of 6 pairs; in undisturbed rounds the highland lead is only a few
+frames. Ours on the highland went 96.7 to 98.2 from 0.9.28, within what rounds vary by.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
