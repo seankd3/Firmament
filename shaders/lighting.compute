@@ -107,7 +107,7 @@ float CloudShadow(float3 p, float h, float smu) {
 }
 // Fine shadows where parts touch, traced through the depth buffer beneath the shadow map's resolution.
 float Contact(float3 p, float3 n, float z, float jit) {
-    const int N = 6; float len = min(z * .035, 6), s = 1; float3 v0 = mul((float3x3)_ViewRot, p + n * z * .0012), vd = mul((float3x3)_ViewRot, _SunDir) * len;
+    int N = z < 60 ? 6 : 4; /* far off, a step or two fewer cannot be seen */ float len = min(z * .035, 6), s = 1; float3 v0 = mul((float3x3)_ViewRot, p + n * z * .0012), vd = mul((float3x3)_ViewRot, _SunDir) * len;
     for (int i = 0; i < N; i++) { float3 q = v0 + vd * ((i + jit) / N); if (q.z < .1) break; float2 uv = q.xy * _Proj / q.z * .5 + .5; if (any(uv < 0) || any(uv > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (d <= 0) continue; float dz = q.z - EyeDepth(d); if (dz > z * .0012 && dz < len * .35 && _ClassTex[uint2(uv * _Size.xy)] < .9) { /* a blade is a hair, not a wall */ s = saturate(i / (float)N - .2); break; } }
     return s;
 }
@@ -130,7 +130,7 @@ float TreeShade(float3 p, float3 n) {
     if (_SceneZ[id.xy] <= 0) e = 0; // a plant or stone of ours in front of open sky: what glowed there is now behind it
     Surf s = Load(id.xy, uv, z); Keep(id.xy, s); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
-    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < 420) sh *= TreeShade(s.p, s.n); if (s.z < 260 && _ClassTex[id.xy] < .9) sh *= lerp(1, Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)), saturate((260 - s.z) / 80)); /* farther off the shadow map and the bounce step already say it */ }
+    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < 420) sh *= TreeShade(s.p, s.n); if (sh > .02 && s.z < 260 && _ClassTex[id.xy] < .9) sh *= lerp(1, Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)), saturate((260 - s.z) / 80)); /* farther off the shadow map and the bounce step already say it */ }
     // Dust on airless worlds throws light back toward the sun, so a full Mun looks flat and bright to its edge.
     if (_HasBody <= 0 && abs(_ClassTex[id.xy] - .5) < .1) { float mu0 = saturate(dot(s.n, _SunDir)), mu = saturate(dot(s.n, s.v)) + .02, g = dot(s.v, _SunDir); f = s.alb / PI * (2 / (mu0 + mu + .05) * .5 * (1 + .9 / (1 + tan(acos(clamp(g, -.999, 1)) * .5) / .06))); f = min(f, s.alb); }
     float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;

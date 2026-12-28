@@ -13,9 +13,9 @@ V GrassV(uint v : SV_VertexID, uint i : SV_InstanceID) {
         if (v < 3) { p = v == 2 ? top : b.root + side * (v ? 1 : -1) * .004; k = float2(0, 2); } else if (v < 9) { float2 C[6] = { {-1,-1},{1,-1},{-1,1}, {-1,1},{1,-1},{1,1} }; q = C[v - 3]; p = top + (side * q.x + cross(face, side) * q.y) * wide; k = q; } else { p = b.root; k = 0; }
         o.n = v < 3 ? b.up : normalize(face + b.up * .5); o.c = v < 3 ? float3(.2, .3, .1) : b.tint; o.h = 1; o.k = 1;
     } else if (kind == 2) { // an arching frond, laid out from the crown of the plant
-        float y = k.y, x = k.y < 1 ? sign(k.x) : 0; float3 lie = fwd * (.85 * y) + b.up * (1.25 * y - .95 * y * y); p = b.root + lie * b.height + side * x * wide + blow * bend * .4 - b.up * abs(x) * wide * .3; k = float2(x, y);
+        float y = k.y, x = k.y < 1 ? sign(k.x) : 0; float3 lie = fwd * (.38 * y + .5 * y * y) + b.up * (1.75 * y - 1.05 * y * y); p = b.root + lie * b.height + side * x * wide + blow * bend * .4 - b.up * abs(x) * wide * .3; k = float2(x, y);
         o.n = normalize(b.up * 1.5 + fwd * (y - .3) + side * x * .3); o.c = b.tint * lerp(.7, 1.15, y); o.h = lerp(.55, 1, y); o.k = .6;
-    } else if (kind == 3) { float x = k.y < 1 ? sign(k.x) : 0; p = b.root + b.up * k.y * b.height + side * x * wide + (fwd * .14 * b.height + blow * .8) * bend; k = float2(x, k.y); o.n = normalize(b.up + fwd * .5 + side * x * .8); o.c = b.tint; o.h = lerp(.7, 1, k.y); o.k = .5; }
+    } else if (kind == 3) { float x = k.y < 1 ? sign(k.x) : 0; p = b.root + b.up * k.y * b.height + side * x * wide + (fwd * .3 * b.height + blow * .8) * bend - b.up * bend * k.y * .14 * b.height; k = float2(x, k.y); o.n = normalize(b.up + fwd * .5 + side * x * .8); o.c = b.tint; o.h = lerp(.7, 1, k.y); o.k = .5; }
     else {
         p = b.root + b.up * k.y * b.height * (1 - bend * .12) + side * k.x * wide + fwd * (.32 + .2 * s) * bend * b.height + blow * bend;
         o.n = normalize(b.up * 1.4 + (fwd * .5 + side * k.x * .45) * cover); o.c = b.tint * lerp(1, lerp(.8, 1.25, k.y), cover); o.h = lerp(1, k.y, cover); o.k = cover; } // A blade thinner than a pixel cannot show its own shading without sparkling: widen it and let it take the lawn's.
