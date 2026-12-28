@@ -37,7 +37,7 @@ void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
         float cell = k ? .34 : 1.36; int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + 555u + (uint)k * 91u), r2 = Rnd(key.yzx + 99u); if (r.x > (k ? .85 * bloom : .75 * wood + .05)) continue; if (!Claim(Slot(key, 11 + k), Tag(key, 11 + k))) continue;
         float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue; Ground(spot, gs, cell);
         uint count = k ? 1 : 9, i; InterlockedAdd(_Args[1], count, i); if (i + count > (uint)_GrassP.y) { InterlockedAdd(_Args[1], -(int)count); return; }
-        float hue = Rnd((uint3)(floor(b / 65.28) + 4096)).y; float3 dye = hue < .5 ? float3(.46, .2, .44) : hue < .75 ? float3(.3, .28, .56) : float3(.62, .3, .4);
+        float hue = Rnd((uint3)(floor(b / 69.632) + 4096)).y; float3 dye = hue < .5 ? float3(.46, .2, .44) : hue < .75 ? float3(.3, .28, .56) : float3(.62, .3, .4);
         for (uint f = 0; f < count; f++) { Blade o; o.root = spot; o.up = normalize(_Up + mul(r2 - .5, (float3x3)_ToBody) * .3); if (k) { o.height = (.42 + .38 * r.y) * lerp(.3, 1, fade); o.turn = r.z * 6.283; o.width = 30 + .032 + .014 * r2.x; o.tint = dye * (.8 + .4 * r.z); } else { o.height = (.45 + .4 * r.y) * (.8 + .4 * frac(f * .618 + r.z)) * lerp(.3, 1, fade); o.turn = r.z * 6.283 + f * .698; o.width = 20 + .085 + .04 * r.y; o.tint = float3(.17, .27, .1) * (.85 + .4 * r2.y); } _Blades[i + f] = o; }
     }
 }
@@ -91,7 +91,7 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
     uint2 px = id.xy * 3 + 1; if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px]; if (z <= 0 || abs(_ClassTex[px] - .5) > .1) return; float eye = EyeDepth(z); if (eye > _GrassP.x) return;
     float3 g = _G0[px].rgb; float3 n = normalize(_G2[px].xyz * 2 - 1); if (dot(n, _Up) < .8) return;
     float3 p = Ray(PxToUv(px, _Size)) * eye; if (distance(p, _Clear.xyz) < _Clear.w) return; float tide = _Ocean > 0 ? HeightAt(_CamH, dot(normalize(p), _Up), length(p)) : 1e4; bool sand = !(g.g > g.r * 1.04 && g.g > g.b * 1.35); if (tide < 3 || (sand && (_Palms <= 0 || tide > 45 || g.r < g.b * 1.2))) return;
-    float3 b = mul((float3x3)_ToBody, p) + _GrassOrg; const float cell = 10.88; int3 c = floor(b / cell); float3 r = Rnd((uint3)(c + 1048576)); float wood = Rnd((uint3)(floor(b / 261.12) + 65536)).x, copse = Rnd((uint3)(floor(b / 43.52) + 32768)).y;
+    float3 b = mul((float3x3)_ToBody, p) + _GrassOrg; const float cell = 10.88; int3 c = floor(b / cell); float3 r = Rnd((uint3)(c + 1048576)); float wood = Rnd((uint3)(floor(b / 278.528) + 65536)).x, copse = Rnd((uint3)(floor(b / 43.52) + 32768)).y;
     if (r.x > saturate(wood * 1.7 - .45) * saturate(copse * 1.6) + .012) return;
     uint key = ((uint)c.x * 73856093u ^ (uint)c.y * 19349663u ^ (uint)c.z * 83492791u) | 1u, slot = (key >> 5) % SLOTS, old; InterlockedCompareExchange(_ForestTag[slot], 0u, key, old);
     if (old == key) {
@@ -101,7 +101,7 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
         float3 nB = mul((float3x3)_ToBody, n); float rise = dot(off, nB) / max(dot(upB, nB), .5); if (abs(rise) > .35) _Forest[slot].at = at + upB * rise; return;
     }
     if (old != 0) return;
-    Tree t; t.at = b; t.size = 6 + 9 * r.y * r.y + 2 * wood; float land = Rnd((uint3)(floor(b / 522.24) + 16384)).x, pick = frac(r.z * 7.3); uint species = sand || tide < 14 ? 2 : pick < lerp(.15, .8, smoothstep(.35, .6, land)) ? 1 : 0; if (species == 1) t.size = t.size * .85 + 1; if (species == 2) t.size = 7 + 4 * r.y; t.seed = species + clamp(r.z, .001, .998); t.tint = (species == 2 ? float3(.29, .37, .15) : species == 1 ? lerp(g * float3(.8, .95, .5), float3(.27, .37, .14), .5) : g * float3(.5, .68, .42)) * (.85 + .3 * r.y); _Forest[slot] = t;
+    Tree t; t.at = b; t.size = 6 + 9 * r.y * r.y + 2 * wood; float land = Rnd((uint3)(floor(b / 557.056) + 16384)).x, pick = Rnd((uint3)(c.zxy + 2097152)).y; /* its own number: frac() of a scaled r.z compiles to zero here */ float leafy = .15 + .65 * saturate((land - .35) * 4); uint species = 0; if (pick < leafy) species = 1; if (sand || tide < 14) species = 2; if (species == 1) t.size = t.size * .85 + 1; if (species == 2) t.size = 7 + 4 * r.y; t.seed = species + clamp(r.z, .001, .998); t.tint = (species == 2 ? float3(.29, .37, .15) : species == 1 ? lerp(g * float3(.8, .95, .5), float3(.27, .37, .14), .5) : g * float3(.5, .68, .42)) * (.85 + .3 * r.y); _Forest[slot] = t;
 }
 [numthreads(64,1,1)] void Grove(uint3 id : SV_DispatchThreadID) {
     if (_ForestTag[id.x] == 0) return; Tree t = _Forest[id.x]; float3 p = mul(t.at - _GrassOrg, (float3x3)_ToBody); float d = length(p); if (d > _GrassP.x * 1.3) { _ForestTag[id.x] = 0; return; }

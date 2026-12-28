@@ -29,11 +29,11 @@ Leaf Part(uint t, uint k, float seed, uint species) {
         if (!done) { m -= 60; if (m < 20) { uint s = m / 5, h = m % 5; sincos((h + (c.x > 0)) * 1.25664, sn, cs); float y = (s + (c.y > 0)) / 4.0, w = lerp(.022, .012, sqrt(y)); l.q = float3(cs * w + .11 * sin(seed * 9) * y * y, y * .81, sn * w); l.n = float3(cs, 0, sn); l.shade = .7 + .3 * frac(y * 8); l.dye = float3(1.35, 1.25, 1.1); done = true; } }
     } else { // conifer: ninety drooping branches round a dark heart
         if (m < 90) {
-            float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.26, .035, f) * (.78 + .42 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0));
-            l.q = float3(0, y, 0) + d * len * u + side * c.x * len * .44; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.38, 1, u) * lerp(.75, 1, f); l.dye = lerp(.85, 1.18, r3); done = true;
+            float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.25, .04, f) * (.8 + .4 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0));
+            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * .5 + .008); l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.55, 1, u) * lerp(.85, 1, f); l.dye = lerp(.95, 1.35, r3); done = true;
         }
         if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.024, .01, y); l.q = float3(cs * w, y * .4, sn * w); l.n = float3(cs, 0, sn); l.shade = .7; done = true; }
-        if (!done && m < 10) { uint s = t - 192; sincos((s + (k == 2)) * .7854, sn, cs); l.q = k == 0 ? float3(0, .93, 0) : float3(cs * .1, .15, sn * .1); l.n = float3(cs, .3, sn); l.kind = 4; l.shade = .4; done = true; } }
+        if (!done && m < 10) { uint s = t - 192; sincos((s + (k == 2)) * .7854, sn, cs); l.q = k == 0 ? float3(0, .93, 0) : float3(cs * .055, .13, sn * .055); l.n = float3(cs, .3, sn); l.kind = 4; l.shade = .4; done = true; } }
     }
     if (!done) l.kind = -1; return l;
 }
@@ -59,7 +59,7 @@ G TreeP(V i, bool face : SV_IsFrontFace) {
         else if (N(p * 5 + sd * 29) < .3) discard;
     } else if (kind > 1.5 && kind < 2.5) {
         float w = abs(p.x), full = (1 - p.y * .8) * saturate(p.y * 7 + .25); if (w > full * (.7 + .3 * N(float2(p.y * 23, sd * 50)))) discard;
-        if (crisp) { float s = frac(p.y * 10 - w * 3.2 + sd); if (w > .07 && s > .64) discard; i.c *= .78 + .5 * s; n += float3(s - .4, .2, p.x) * .3; }
+        if (crisp) { float s = frac(p.y * 17 - w * 5 + sd); if (w > .07 && s > .74) discard; i.c *= .85 + .4 * s; n += float3(s - .4, .2, p.x) * .3; }
     } else if (kind > 2.5 && kind < 3.5) {
         float w = abs(p.x), full = sqrt(saturate(sin(3.1416 * (p.y * .88 + .1)))); if (w > full) discard;
         if (crisp) { float s = frac(p.y * 24 - w * 2.6 + sd); if (w > .06 && s > .66 - .25 * w) discard; i.c *= .8 + .4 * s + (w < .06 ? .25 : 0); }

@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.8.0.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.8.1.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -73,8 +73,11 @@ third round, the one where both games had a similar quiet machine (load 6 to 11)
 by a hair), pad 67.5 / 72.2 (two of three; other programs were on our graphics card in all three pad readings, 22 to 51%
 at the median). Raw: `docs/race-0.6.1.txt`.
 
-**All nine rounds measured this way (0.5.6, 0.5.8, 0.6.1), ours / rivals:** pad 90.2 / 71.5, engines lit 81.8 / 69.1, orbit
-74.2 / 56.6. Ours took seven rounds of nine in each.
+0.8.0, same measure (ours / rivals): pad 50.5 / 49.7 and engines lit 65.1 / 48.5 (two rounds of three each), orbit 47.1 / 40.4
+(two of three), on a crowded machine (load 10 to 18). Raw: `docs/race-0.8.0.txt`.
+
+**All twelve rounds measured this way (0.5.6, 0.5.8, 0.6.1, 0.8.0), ours / rivals:** pad 80.3 / 66.1, engines lit 77.6 / 64.0,
+orbit 67.4 / 52.6. Ours took nine rounds of twelve in each. None of them time the woods.
 4K, Parallax and the paid volumetric clouds have not been raced.
 Parallax has been compared by picture only (`docs/versus-parallax-0.7.0.jpg`, 0.7.0): it filled the card's free memory, so its speed here
 would be unfair to it. Judged by eye: ours ahead on Minmus, close on
