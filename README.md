@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.8.8.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.8.9.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -95,7 +95,13 @@ nine rounds ours, for the third time. Raw: `docs/race-0.8.8.txt`.
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
-`motion.sh` on a paused game are void: pausing also held the camera still. Walking or flying past, and wind, are not covered.
+`motion.sh` on a paused game are void: pausing also held the camera still. Wind is not covered.
+
+**Popping while travelling** (`scripts/glide.sh`, `scripts/blinks.py`): 0.8.8 and earlier made whole rocks vanish for single
+frames on the Mun and Duna, because each rock had to be found again every frame. From 0.8.9 rocks are remembered, as trees are.
+Spots that could not be found again in the next frame, same check, before and after: Mun 22 to 1, Duna 226 to 14 on the harder
+route and 4 to 0 on the other. What is left on the ones looked at is large rocks sweeping past close by. Woods: none, at 22 m and at 2.5 m.
+The checks cover a few metres of slow travel, game paused; fast flight is untested.
 
 **Woods, 0.8.2, calm machine (load 5 to 9), three rounds, ours / rivals:** hills 95.4 / 98.0 (rivals two rounds of three),
 highland 97.0 / 87.9 (ours three of three, though one rival round was disturbed; the other two were 95.8 and 93.9). Level,

@@ -114,7 +114,7 @@ namespace Firmament
             // Cells must keep their identity as the camera moves, so the origin wraps far outside the range of the grass.
             const double wrap = 5570.56;
             // Remembered trees are stored relative to the wrapped origin and planet; when either changes they must be found again.
-            double tile = Math.Floor(camBody.x / wrap) * 7919 + Math.Floor(camBody.y / wrap) * 104729 + Math.Floor(camBody.z / wrap) + b.flightGlobalsIndex * 1e7; if (tile != wrapped) { wrapped = tile; forestTag.SetData(new uint[8192]); }
+            double tile = Math.Floor(camBody.x / wrap) * 7919 + Math.Floor(camBody.y / wrap) * 104729 + Math.Floor(camBody.z / wrap) + b.flightGlobalsIndex * 1e7; if (tile != wrapped) { wrapped = tile; forestTag.SetData(new uint[8192]); rest.SetData(new Vector4[131072]); }
             Vector3 ksc = b.isHomeWorld && SpaceCenter.Instance != null ? SpaceCenter.Instance.transform.position - transform.position : Vector3.one * 1e7f; grass.SetFloat("_Palms", b.isHomeWorld ? 1 : 0); grass.SetVector("_Clear", new Vector4(ksc.x, ksc.y, ksc.z, 2600));
             grass.SetVector("_GrassOrg", new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)));
              comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
@@ -320,6 +320,7 @@ namespace Firmament
             int k = grass.FindKernel("Begin"); c.SetComputeMatrixParam(grass, "_SpotVP", vp); c.SetComputeIntParam(grass, "_Verts", verts); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.DispatchCompute(grass, k, 4096, 1, 1);
             c.SetComputeVectorParam(grass, "_GrassP", new Vector4(O.GrassRange, store.count, .2f, Mathf.Lerp(.45f, 1, O.Quality)));
             k = grass.FindKernel(kernel); if (kernel == "Scatter") c.SetComputeBufferParam(grass, k, "_Rest", rest); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Claims", claims); c.SetComputeBufferParam(grass, k, "_Blades", store); c.SetComputeTextureParam(grass, k, "_G0", BuiltinRenderTextureType.GBuffer0); c.SetComputeTextureParam(grass, k, "_G2", BuiltinRenderTextureType.GBuffer2); c.SetComputeTextureParam(grass, k, "_DepthTex", depth); c.SetComputeTextureParam(grass, k, "_ClassTex", Class2); c.DispatchCompute(grass, k, Groups(w), Groups(h), 1);
+            if (kernel == "Scatter") { k = grass.FindKernel("Strew"); c.SetComputeBufferParam(grass, k, "_Rest", rest); c.SetComputeBufferParam(grass, k, "_Args", args); c.SetComputeBufferParam(grass, k, "_Blades", store); c.DispatchCompute(grass, k, 1024, 1, 1); }
             Draw(c, m, store, args, vp, b);
         }
 

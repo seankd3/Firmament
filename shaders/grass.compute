@@ -3,6 +3,7 @@
 #pragma kernel Begin
 #pragma kernel Plant
 #pragma kernel Scatter
+#pragma kernel Strew
 #pragma kernel Seed
 #pragma kernel Grove
 #include "common.hlsl"
@@ -22,10 +23,15 @@ void Settle(inout float3 spot, inout float3 g, float cell) {
 // own spot, so it does not matter which pixel asked.
 static bool gSure; // whether that spot was really seen
 static float3 gLie; // slope of the ground at the last settled spot
+// Yes only if the settled spot lies in the very cell that asked. A cell the ground merely grazes would otherwise own a
+// plant or rock that comes and goes with whichever pixels happen to catch the sliver.
+bool Home(float3 spot, int3 c, float cell) { return all((int3)floor((mul((float3x3)_ToBody, spot) + _GrassOrg) / cell) == c); }
+// Which of a few colours grows here: patches with wandering edges.
+float Hue(float3 at, float size, uint salt) { float3 q = at + 9 * sin(at.zxy * .083 + 1.7 * sin(at.yzx * .031)) + 3.5 * sin(at.yzx * .29); return Rnd((uint3)(floor(q / size) + salt)).y; }
 void Ground(inout float3 spot, inout float3 g, float cell) {
     gSure = false; for (int i = 0; i < 2; i++) {
         float4 c = mul(_SpotVP, float4(spot, 1)); if (c.w <= .1) return; float2 u = float2(c.x, -c.y) / c.w * .5 + .5; if (any(u <= 0) || any(u >= 1)) return; uint2 q = u * _Size.xy; float z = _DepthTex[q], cl = _ClassTex[q]; if (z <= 0 || cl < .4 || cl > .9) return;
-        float3 p = Ray(PxToUv(q, _Size)) * EyeDepth(z), n = normalize(_G2[q].xyz * 2 - 1); if (distance(p, spot) > cell * 2 + .1) return; spot += _Up * clamp(dot(p - spot, n) / max(dot(_Up, n), .5), -cell, cell); g = _G0[q].rgb; gLie = n; gSure = true;
+        float3 p = Ray(PxToUv(q, _Size)) * EyeDepth(z), n = normalize(_G2[q].xyz * 2 - 1); if (distance(p, spot) > cell * 2 + .1) return; spot += _Up * clamp(dot(p - spot, n) / max(dot(_Up, n), .5), -cell, cell); g = _G0[q].rgb; gLie = n; gSure = distance(p, spot) < cell * .3;
     }
 }
 [numthreads(64,1,1)] void Begin(uint3 id : SV_DispatchThreadID) { _Claims[id.x] = 0; if (id.x == 0) { _Args[0] = _Verts; _Args[1] = 0; _Args[2] = 0; _Args[3] = 0; } }
@@ -36,10 +42,10 @@ uint Tag(uint3 key, uint salt) { return (key.x * 2246822519u ^ key.y * 326648991
 void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
     float wood = saturate(sin(b.x * .061 + 2 * sin(b.z * .043)) * sin(b.z * .057 + 2 * sin(b.y * .039)) * 1.5 - .1), bloom = saturate(sin(b.x * .047 + 2.3 * sin(b.z * .031 + 1)) * sin(b.z * .053 + 2 * sin(b.y * .037)) * 2.2 - .05), fade = saturate((_GrassP.x - eye) / (_GrassP.x * .3));
     for (int k = 0; k < 2; k++) {
-        float cell = k ? .34 : 1.36; int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + 555u + (uint)k * 91u), r2 = Rnd(key.yzx + 99u); if (r.x > (k ? .85 * bloom : .75 * wood + .05)) continue; if (!Claim(Slot(key, 11 + k), Tag(key, 11 + k))) continue;
-        float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue; Ground(spot, gs, cell);
+        float cell = k ? .34 : 1.36; int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + 555u + (uint)k * 91u), r2 = Rnd(key.yzx + 99u); if (r.x > (k ? 1.45 * bloom : 1.2 * wood + .08)) continue; if (!Claim(Slot(key, 11 + k), Tag(key, 11 + k))) continue;
+        float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue; Ground(spot, gs, cell); if (!Home(spot, c, cell)) continue;
         uint count = k ? 5 : 9, i; InterlockedAdd(_Args[1], count, i); if (i + count > (uint)_GrassP.y) { InterlockedAdd(_Args[1], -(int)count); return; }
-        float hue = Rnd((uint3)(floor(b / 69.632) + 4096)).y; float3 dye = hue < .5 ? float3(.38, .18, .34) : hue < .75 ? float3(.27, .25, .46) : float3(.52, .28, .34);
+        float hue = Hue((c + .5) * cell, 69.632, 4096); float3 dye = hue < .5 ? float3(.38, .18, .34) : hue < .75 ? float3(.27, .25, .46) : float3(.52, .28, .34);
         for (uint f = 0; f < count; f++) { Blade o; o.root = spot; o.up = normalize(_Up + mul(r2 - .5, (float3x3)_ToBody) * .3); if (k) { float3 q = Rnd(key + 313u + f * 17u); float3 ax = normalize(cross(_Up, abs(_Up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(_Up, ax), off = (ax * (q.x - .5) + ay * (q.y - .5)) * .42; off -= _Up * dot(off, n) / max(dot(_Up, n), .5); o.root = spot + off; o.up = normalize(_Up + (ax * (q.y - .5) + ay * (q.z - .5)) * .5); o.height = (.4 + .5 * q.z) * lerp(.3, 1, fade); o.turn = q.x * 6.283; o.width = 30 + .036 + .02 * q.y; o.tint = dye * (.62 + .4 * q.x); } /* spikes stand in loose clumps, each leaning its own way */ else { o.height = (.45 + .4 * r.y) * (.8 + .4 * frac(f * .618 + r.z)) * lerp(.3, 1, fade); o.turn = r.z * 6.283 + f * .698; o.width = 20 + .085 + .04 * r.y; o.tint = float3(.15, .25, .09) * (.85 + .4 * r2.y); } _Blades[i + f] = o; }
     }
 }
@@ -60,29 +66,42 @@ void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
     // Slide the root to the cell's own spot, staying on the pixel's ground plane.
     float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody); spot -= n * dot(spot - p, n); if (length(spot - p) > cell * 1.5) spot = p; float3 own = g; Settle(spot, g, cell); if (!green || !(g.g > g.r * 1.04 && g.g > g.b * 1.35)) g = own;
     Blade o; o.root = spot; o.up = normalize(lerp(_Up, n, .35) + (mul(r2 - .5, (float3x3)_ToBody)) * .55); o.height = _GrassP.z * (.45 + r.y * .9) * lerp(.2, 1, fade) * (1 + 2.1 * mead * mead); o.turn = r.z * 6.283; o.width = .006 * exp2(lod * .8) * (.7 + r.x); float close = saturate(1.35 - eye / 26); o.tint = g * (1.02 + .18 * close + (r.y - .5) * .6 * close) + float3(.06, .035, 0) * (r2.x > .8 ? close : 0);
-    if (r2.y < .02 * bloom && lod < 3) { float hue = Rnd((uint3)(floor(b / 87.04) + 65536)).z; o.height = _GrassP.z * (1.2 + r.y) * (1 + mead) * lerp(.3, 1, fade); o.width = 10 + .028 + .014 * r.z; o.tint = (hue < .35 ? float3(.8, .68, .2) : hue < .6 ? float3(.72, .2, .16) : float3(.8, .79, .76)) * (.85 + .2 * r.z); }
+    if (r2.y < .02 * bloom && lod < 3) { float hue = Hue((c + .5) * cell, 87.04, 65536); o.height = _GrassP.z * (1.2 + r.y) * (1 + mead) * lerp(.3, 1, fade); o.width = 10 + .028 + .014 * r.z; o.tint = (hue < .35 ? float3(.8, .68, .2) : hue < .6 ? float3(.72, .2, .16) : float3(.8, .79, .76)) * (.85 + .2 * r.z); }
     _Blades[i] = o;
 }
-// Stones on bare ground, in three sizes that never change as you walk up to them: rubble, rocks and boulders. Each size
-// has its own planet-fixed cells and its own reach, and grows in at the edge of that reach.
-RWStructuredBuffer<float4> _Rest; // where each rock settled last time, and which rock that was
+// Stones on bare ground, in three sizes that never change as you walk up to them: rubble, rocks and boulders. Each size has its
+// own planet-fixed cells and its own reach, and grows in at the edge of that reach. Like trees they are remembered: Scatter
+// finds them and notes where they settled, Strew draws every one it knows, so none depends on which pixels show its base.
+#define RESTS 65536
+RWStructuredBuffer<float4> _Rest; // two per rock: where it settled and its name (low bits: size class); slope and packed ground colour
+static const float Cell[3] = { .68, 2.72, 10.88 }, Reach[3] = { .7, 2.6, 10 }, Small[3] = { .05, .17, .55 }, Big[3] = { .24, .85, 2.7 }, Odds[3] = { 2, 1.5, .52 };
+// Fields of stone with clear ground between, broad drifts carrying smaller ones. Everything comes from the cell, never from a pixel.
+float Field(float3 m) { return saturate(sin(m.x * .037 + 2 * sin(m.z * .021)) * sin(m.z * .031 + 2 * sin(m.y * .027 + m.x * .011)) * .7 + .45); }
+float Rich(float3 m) { float field = Field(m), drift = saturate(sin(m.x * .29 + sin(m.y * .23) * 2) * sin(m.z * .33 + sin(m.x * .19) * 2) * .6 + .55); return _Ocean > 0 ? field * drift * .14 : lerp(.22, 1, field) * lerp(.3, 1, drift); }
+void Dice(int3 c, int k, out uint3 key, out float3 r, out float3 r2) { key = (uint3)(c + 1048576); r = Rnd(key + (uint)k * 104729u); r2 = Rnd(key.yzx + 31u + (uint)k * 7u); }
 [numthreads(8,8,1)] void Scatter(uint3 id : SV_DispatchThreadID) {
     uint2 px = id.xy; if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px]; if (z <= 0 || abs(_ClassTex[px] - .5) > .1) return; float eye = EyeDepth(z); if (eye > _GrassP.x * 11) return;
     float3 g = _G0[px].rgb; if (g.g > g.r * 1.04 && g.g > g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg;
     if (HeightAt(_CamH, dot(normalize(p), _Up), length(p)) < 1.5 && _Ocean > 0) return; if (distance(p, _Clear.xyz) < _Clear.w) return;
-    // Fields of stone with clear ground between, broad drifts carrying smaller ones.
-    static const float Cell[3] = { .68, 2.72, 10.88 }, Reach[3] = { .7, 2.6, 10 }, Small[3] = { .05, .17, .55 }, Big[3] = { .24, .85, 2.7 }, Odds[3] = { 1.2, .85, .3 };
     for (int k = 0; k < 3; k++) {
-        float far = _GrassP.x * Reach[k]; if (eye > far * 1.1) continue; float cell = Cell[k]; int3 c = floor(b / cell); uint3 key = (uint3)(c + 1048576); float3 r = Rnd(key + (uint)k * 104729u), r2 = Rnd(key.yzx + 31u + (uint)k * 7u); 
-        // Whether it is there, what it is and how big: all from the cell itself, never from the pixel that found it, or rocks blink.
-        float3 m = (c + .5) * cell; float field = saturate(sin(m.x * .037 + 2 * sin(m.z * .021)) * sin(m.z * .031 + 2 * sin(m.y * .027 + m.x * .011)) * .7 + .45), drift = saturate(sin(m.x * .29 + sin(m.y * .23) * 2) * sin(m.z * .33 + sin(m.x * .19) * 2) * .6 + .55), rich = _Ocean > 0 ? field * drift * .14 : lerp(.22, 1, field) * lerp(.3, 1, drift); // dry worlds are littered with it
-        if (r.x > Odds[k] * rich * _GrassP.w + .004) continue; float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue;
-        uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)k * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u ^ (uint)k * 40503u) | 1u; if (!Claim(slot, tag)) continue; gLie = _Up; Ground(spot, gs, cell); float away = length(spot); if (away >= far) continue;
-        uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
-        float size = lerp(Small[k], Big[k], pow(r.y, 1.7)); { // stay put unless the ground has truly moved, as it does when the terrain sharpens
-            uint at = (slot & 65535u) * 2; float3 now = mul((float3x3)_ToBody, spot) + _GrassOrg; float4 was = _Rest[at]; if (asuint(was.w) == (tag & 0x7F7FFFFFu) && (!gSure || distance(was.xyz, now) < size * .4)) { spot = mul(was.xyz - _GrassOrg, (float3x3)_ToBody); float4 keep = _Rest[at + 1]; gLie = mul(keep.xyz, (float3x3)_ToBody); uint cc = (uint)keep.w; gs = float3(cc & 255, (cc >> 8) & 255, (cc >> 16) & 255) / 255; } else { uint3 cq = (uint3)(saturate(gs) * 255 + .5); _Rest[at] = float4(now, asfloat(tag & 0x7F7FFFFFu)); _Rest[at + 1] = float4(mul((float3x3)_ToBody, gLie), (float)(cq.x | (cq.y << 8) | (cq.z << 16))); } }
-        bool slab = _HasBody > 0 && _Ocean <= 0 && Rnd(key.zxy + 5u).x < .45 + .25 * field; /* dry worlds with wind: bedrock flakes into plates */ Blade o; o.height = size * (slab ? 2.3 : 1) * saturate((far - away) / (far * .3)); o.root = spot + _Up * o.height * (slab ? .1 : .12); o.up = normalize((slab ? gLie : _Up) + (mul(r2 - .5, (float3x3)_ToBody)) * (slab ? .3 : .5)); o.turn = r.z * 6.283; o.width = r2.y * .99 + (slab ? 10 : 0); if (_Ocean > 0 && gs.g > gs.r * .97 && gs.g > gs.b * 1.25) gs = Lum(gs) * float3(.82, .78, .7); /* grey stone, not grass-coloured */ o.tint = min(gs * (.95 + r2.z * .6) + .035, .9); _Blades[i] = o;
+        float far = _GrassP.x * Reach[k]; if (eye > far * 1.1) continue; float cell = Cell[k]; int3 c = floor(b / cell); uint3 key; float3 r, r2; Dice(c, k, key, r, r2);
+        if (r.x > Odds[k] * Rich((c + .5) * cell) * _GrassP.w + .004) continue; float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue;
+        uint slot = (key.x * 73856093u ^ key.y * 19349663u ^ key.z * 83492791u ^ (uint)k * 2654435761u) & 262143u, tag = (key.x * 2246822519u ^ key.y * 3266489917u ^ key.z * 668265263u ^ (uint)k * 40503u) | 1u; if (!Claim(slot, tag)) continue;
+        gLie = _Up; Ground(spot, gs, cell); if (!gSure) continue; bool home = Home(spot, c, cell);
+        uint at = (slot & (RESTS - 1)) * 2, name = (tag & 0x3F7FFFF8u) | 0x20000000u | (uint)k; float4 was = _Rest[at]; uint had = asuint(was.w); float3 now = mul((float3x3)_ToBody, spot) + _GrassOrg;
+        if (had == name) { if (distance(was.xyz, now) < max(lerp(Small[k], Big[k], pow(r.y, 1.7)) * .4, cell * .06)) continue; if (!home) { _Rest[at] = 0; continue; } } // stays put unless the ground has truly moved, as it does when the terrain sharpens
+        else if (had != 0 || !home) continue; // the place in memory is taken until its rock is left behind
+        uint3 cq = (uint3)(saturate(gs) * 255 + .5); _Rest[at + 1] = float4(mul((float3x3)_ToBody, gLie), (float)(cq.x | (cq.y << 8) | (cq.z << 16))); _Rest[at] = float4(now, asfloat(name));
     }
+}
+[numthreads(64,1,1)] void Strew(uint3 id : SV_DispatchThreadID) {
+    float4 was = _Rest[id.x * 2]; uint name = asuint(was.w); if (name == 0) return; int k = name & 3; float cell = Cell[k], far = _GrassP.x * Reach[k]; float3 spot = mul(was.xyz - _GrassOrg, (float3x3)_ToBody); float away = length(spot); if (away > far) { if (away > far * 1.15) _Rest[id.x * 2] = 0; return; }
+    if (dot(spot, normalize(_RayO + (_RayX + _RayY) * .5)) < away * .3 - 6) return; // behind us
+    int3 c = floor(was.xyz / cell); uint3 key; float3 r, r2; Dice(c, k, key, r, r2); float4 keep = _Rest[id.x * 2 + 1]; float3 lie = mul(keep.xyz, (float3x3)_ToBody); uint cc = (uint)keep.w; float3 gs = float3(cc & 255, (cc >> 8) & 255, (cc >> 16) & 255) / 255;
+    uint i; InterlockedAdd(_Args[1], 1, i); if (i >= (uint)_GrassP.y) { InterlockedAdd(_Args[1], -1); return; }
+    float size = lerp(Small[k], Big[k], pow(r.y, 1.7)); bool slab = _HasBody > 0 && _Ocean <= 0 && Rnd(key.zxy + 5u).x < .45 + .25 * Field((c + .5) * cell); // dry worlds with wind: bedrock flakes into plates
+    if (_Ocean > 0 && gs.g > gs.r * .97 && gs.g > gs.b * 1.25) gs = Lum(gs) * float3(.82, .78, .7); // grey stone, not grass-coloured
+    Blade o; o.height = size * (slab ? 2.3 : 1) * saturate((far - away) / (far * .3)); o.root = spot + _Up * o.height * (slab ? .1 : .12); o.up = normalize((slab ? lie : _Up) + mul(r2 - .5, (float3x3)_ToBody) * (slab ? .3 : .5)); o.turn = r.z * 6.283; o.width = r2.y * .99 + (slab ? 10 : 0); o.tint = min(gs * (.95 + r2.z * .6) + .035, .9); _Blades[i] = o;
 }
 
 // Trees are found the same way as grass but remembered: a planted tree keeps its slot until the camera leaves the area,
