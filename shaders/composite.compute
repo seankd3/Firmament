@@ -59,17 +59,19 @@ float3 Towns(float3 p, float t) {
     else Scatter(dir, 0, t, sky ? 15 : 9, Ign(id.xy, _Frame), L, T);
     // The film curve greys a clear noon sky and turns its horizon mauve. Give worlds with blue air their blue back, in the sky and
     // in the haze over far hills alike so the two still meet; dusk and other worlds are left alone.
-    if (_LowAir > 0) { float day = smoothstep(.02, .3, dot(_SunDir, _Up)) * saturate(_RayB.b / max(_RayB.r, 1e-9) - 2), blue = saturate((L.b - L.r) / max(L.b, 1e-4) * 1.6); L *= lerp(1, lerp(float3(.72, 1.02, 1.3), float3(.68, .92, 1.2), blue), day); }
+    if (_LowAir > 0) { float day = smoothstep(.02, .3, dot(_SunDir, _Up)) * saturate(_RayB.b / max(_RayB.r, 1e-9) - 2) * (1 - smoothstep(.12, .7, _CamH / max(_AtmH, 1))) /* gone well before the top of the air */, blue = saturate((L.b - L.r) / max(L.b, 1e-4) * 1.6); L *= lerp(1, lerp(float3(.72, 1.02, 1.3), float3(.68, .92, 1.2), blue), day); }
+    // From space the air over the sunlit middle of a world is a thin veil: hold it back there, so seas go deep and land keeps its colour, and leave the limb its glow.
+    if (_LowAir <= 0 && ground && _CamH > 0) { float3 at = normalize(dir * g.x + _Up * (_R + _CamH)); float down = smoothstep(.04, .5, -dot(dir, at)) * smoothstep(.96, 1.4, _CamH / max(_AtmH, 1)); L *= lerp(1, float3(.62, .62, .72), down); }
     if (sky && !ground) {
         // The sun: limb-darkened disc, dimmed and reddened by the air in front of it.
         float cs = dot(dir, _SunDir), r = acos(clamp(cs, -1, 1)) / _SunAng; if (r < 1) c += _SunE * 260 * pow(1 - r * r, .35) * _SunVis;
     }
     c = c * T + L;
     float4 cl = CloudAt(uv, z);
-    if (_FrayH > 0 && cl.a < .995 && cl.a > .005) { // From space the clouds are drawn coarsely; fray them again at the screen's own sharpness.
+    if (_FrayH > 0 && cl.a < .995) { // From space the clouds are drawn coarsely; fray them again at the screen's own sharpness.
         float2 s = HitSphere(_CamH, mu, _FrayH); if (s.x > 0 && s.x < s.y) {
             float3 b = _BodyCam * (_R + _CamH) + mul((float3x3)_ToBody, dir) * s.x; float n = _Detail.SampleLevel(sampler_LinearRepeat, b / 9100, 0).g * .5 + _Detail.SampleLevel(sampler_LinearRepeat, b.zxy / 4300 + .3, 0).g * .5;
-            float body = 1 - cl.a, near = 1 - smoothstep(150000, 700000, s.x), thin = body * (1 - body) * 4, to = saturate(body * (1 + (n - .5) * (1.1 * thin + .35) * near * 1.7)); cl.rgb *= (.4 + .6 * to / body) * lerp(1, .82 + .36 * n, near); cl.a = 1 - to; } }
+            float body = 1 - cl.a, near = 1 - smoothstep(150000, 700000, s.x), thin = body * (1 - body) * 4, to = saturate(body * (1 + (n - .5) * (1.1 * thin + .35) * near * 1.7)); float lump = _Detail.SampleLevel(sampler_LinearRepeat, b.yzx / 24000 + .6, 0).r, hill = lerp(1, clamp(.42 + 1.15 * (n * .45 + lump * .55), .55, 1.2), near * smoothstep(.3, .95, body)); /* towers and hollows on thick cloud */ cl.rgb *= (.4 + .6 * to / body) * hill; cl.a = 1 - to; } }
     c = c * cl.a + cl.rgb;
     if (_Ocean > 0 && _CamH < 0) { // below the surface: red fades first, and the water glows with whatever light gets down here
         float d = mu > 0 ? min(t, HitSphere(_CamH, mu, 0).y) : t, sm = dot(_SunDir, _Up); float3 down = exp(_WaterAbs * _CamH * .45), glow = _WaterDeep * (SunTrans(0, sm) * saturate(sm) + MultiScat(0, sm) * PI) * _SunE / PI * 2.6 * down * (.55 + .45 * mu + .5 * pow(saturate(dot(dir, _SunDir)), 6));
@@ -84,7 +86,7 @@ float3 Towns(float3 p, float t) {
     // Black space must not push a sunlit planet to white: when a fair part of the view is far brighter than the rest, expose for that part.
     float hs = 0, hw = 0; for (int i = 0; i < 960; i++) if (ls[i] > m / w) { hs += ls[i] * ks[i]; hw += ks[i]; }
     float black = 0; for (int j = 0; j < 960; j++) black += ls[j] * hw < hs * .003 ? ks[j] : 0; // only true space counts, not a shaded landscape at dusk
-    if (hw > 0) target = min(target, lerp(target, max(.78 / pow(max(hs / hw, 1e-4), .86), .3), smoothstep(.06, .2, hw / w) * smoothstep(.05, .25, black / w) * _Space));
+    if (hw > 0) target = min(target, lerp(target, max(.63 / pow(max(hs / hw, 1e-4), .86), .3), smoothstep(.06, .2, hw / w) * smoothstep(.05, .25, black / w) * _Space));
     if (!(cur > 0) || cur > 100) cur = target;
     _Exposure[0] = lerp(cur, target, 1 - exp(-_Dt * (target > cur ? 1.1 : 2.6)));
 }

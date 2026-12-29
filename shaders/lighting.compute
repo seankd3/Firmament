@@ -55,12 +55,19 @@ float Relief(float3 b, float fine, float mid) {
 }
 // Far below, the game's ground textures stretch into a checkerboard. The planet's own map takes over there.
 Texture2D<float4> _PlanetTex, _PlanetNrm; float _HasMap, _MapWidth;
+// Smooth curves through a map's texels. Plain filtering shows them as squares once each covers many pixels, and round craters turn boxy.
+float4 Curved(Texture2D<float4> t, float2 uv, float lod) {
+    float2 wh; t.GetDimensions(wh.x, wh.y); wh /= exp2(floor(lod)); float2 x = uv * wh - .5, f = frac(x), b = floor(x) + .5, f2 = f * f, f3 = f2 * f;
+    float2 w0 = (1 - f) * (1 - f) * (1 - f) / 6, w1 = (4 - 6 * f2 + 3 * f3) / 6, w3 = f3 / 6, w2 = 1 - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, h0 = (b - 1 + w1 / g0) / wh, h1 = (b + 1 + w3 / g1) / wh;
+    return (t.SampleLevel(sampler_LinearRepeat, float2(h0.x, h0.y), floor(lod)) * g0.x + t.SampleLevel(sampler_LinearRepeat, float2(h1.x, h0.y), floor(lod)) * g1.x) * g0.y + (t.SampleLevel(sampler_LinearRepeat, float2(h0.x, h1.y), floor(lod)) * g0.x + t.SampleLevel(sampler_LinearRepeat, float2(h1.x, h1.y), floor(lod)) * g1.x) * g1.y;
+}
 void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
-    float w = smoothstep(9000, 30000, z); if (_HasMap <= 0 || w <= 0) return; float3 d = normalize(mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH)); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5);
-    float px = z * 2 / (_Proj.y * _Size.y) / max(dot(normalize(-p), n), .15), lod = max(0, log2(px * _MapWidth / (2 * PI * _R)) - .4); float4 a = _PlanetTex.SampleLevel(sampler_LinearRepeat, m, lod), nm = _PlanetNrm.SampleLevel(sampler_LinearRepeat, m, lod);
-    float2 s = float2(nm.r * nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e); n = normalize(lerp(n, normalize(mul(d + (-e * s.x + no * s.y) * 1.5, (float3x3)_ToBody)), w)); // Rock the map is too coarse to hold: hills, ridges and rubble, each fading out where a pixel can no longer show it.
+    float w = smoothstep(9000, 30000, z); /* farther out the game's own ground smears into streaks on some worlds, so the map takes over */ if (_HasMap <= 0 || w <= 0) return; float3 d = normalize(mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH)); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5);
+    float px = z * 2 / (_Proj.y * _Size.y) / max(dot(normalize(-p), n), .15), lod = max(0, log2(px * _MapWidth / (2 * PI * _R)) - .4); float4 a, nm; [branch] if (lod < 1) { a = Curved(_PlanetTex, m, 0); nm = Curved(_PlanetNrm, m, 0); } else { a = _PlanetTex.SampleLevel(sampler_LinearRepeat, m, lod); nm = _PlanetNrm.SampleLevel(sampler_LinearRepeat, m, lod); }
+    float2 s = float2(nm.r * nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e); n = normalize(lerp(n, normalize(mul(d + (-e * s.x + no * s.y) * 2.1, (float3x3)_ToBody)), w)); // Rock the map is too coarse to hold: hills, ridges and rubble, each fading out where a pixel can no longer show it.
     float3 b = d * _R; float3 k = saturate(1.6 - px / float3(2600, 700, 170)); float3 t0 = _Base.SampleLevel(sampler_LinearRepeat, b / 52000, 0).rga, t1 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 13000 + .3, 0).rga, t2 = _Base.SampleLevel(sampler_LinearRepeat, b.yzx / 3300 + .7, 0).rga;
-    float3 bump = mul((t0 - .45) * .34 * k.x + (t1 - .45) * .28 * k.y + (t2 - .45) * .2 * k.z, (float3x3)_ToBody); float3 plain = normalize(p + _Up * (_R + _CamH)); n = normalize(lerp(n, plain, .35 * w) + (bump - n * dot(bump, n)) * w * saturate(dot(plain, _SunDir) * 2.5)); /* low sun turns small bumps into black specks */
+    float3 bump = mul((t0 - .45) * .34 * k.x + (t1 - .45) * .28 * k.y + (t2 - .45) * .2 * k.z, (float3x3)_ToBody); float3 plain = normalize(p + _Up * (_R + _CamH)); n = normalize(lerp(n, plain, (.35 + .45 * saturate(1 - dot(plain, _SunDir) * 1.6)) * w) + (bump - n * dot(bump, n)) * w * saturate(dot(plain, _SunDir) * 2.5)); /* low sun turns small bumps into black specks */
+    n = normalize(n + _SunDir * max(0, .3 * saturate(dot(plain, _SunDir)) - dot(n, _SunDir)) * w); // the map exaggerates cliffs: by day even a slope turned away keeps the light its surroundings throw on it
     float tone = (t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z; float3 mean = ToLin(_PlanetTex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), tint = lerp(mean, ToLin(a.rgb), .55); /* the map's patches are drawn for a distant eye and look like holes up close */ alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w);
 }
 // Gravel and grit on bare ground, close to the eye: rounded grains of two sizes with gaps between them.

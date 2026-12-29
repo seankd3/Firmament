@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.34.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.35.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -320,6 +320,14 @@ pixel that wins a cell asks where dunes and drifts lie, and most flower cells ar
 **0.9.34 beach and highland race**, four rounds, ours / rivals, upper quartile fps: beach 106.0, 105.0, 106.5, 106.5 / 91.3, 98.5, 95.1, 98.1 (mean 106.0 / 95.8);
 highland 101.3, 95.3, 101.9, 102.0 / 89.9, 90.9, 91.1, 88.1 (mean 100.1 / 90.0). Ahead in 8 of 8 pairs, no collapsed rounds. Our slowest beach round is
 above the rivals' best there in any race so far (101.2). Same caveats: 1080p, llama-server holding about 3.5 GB of video memory.
+
+**0.9.35, worlds from space.** Same views as the saved rival pictures. Ship close-ups needed nothing. From orbit: seas were a flat pastel (space views are now
+exposed a fifth lower and the haze over the sunlit middle of a world is held back), thick cloud was plain white (now shaded by its own lumps), Tylo had black
+scabs (steep map slopes in low sun; by day no slope goes fully black now), planet maps are filtered in curves so craters are less square. The Mun is still
+softer than the rivals' there: the map holds no more, and the game's own terrain streaks badly on Tylo. `docs/versus-worlds-0.9.35.jpg` (rivals left; place and
+ship heading differ), `docs/kerbin-orbit-0.9.34-0.9.35.jpg` (other places on Kerbin). Also fixed: since 0.9.26 the noon tint switched off in one step at about 66.5 km; it now fades out by 49 km.
+Close beach view, turning flicker 0.06 to 0.10% (0.12 in 0.9.34): a few blades at the bottom edge still shift, their ground is estimated. The usual beach
+view reads 0.00 to 0.03%. Using true distance for blade size did not help and was dropped. Pad 3.83 ms, reentry 2.98 ms, clean log including the cockpit.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
