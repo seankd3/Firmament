@@ -117,6 +117,8 @@ void Sprout(float3 p, float3 b, float3 g, float3 n, float eye, bool green) {
     // Tall blades stand in view while their roots are just below the screen: carry the ground on past the lower edge for them too.
     int2 e = int2(px.x < 2 ? -1 : px.x + 2 >= (uint)_Size.x ? 1 : 0, px.y == 0 ? -1 : px.y + 1 == (uint)_Size.y ? 1 : 0); if (!any(e != 0) || eye > 7 || ((e.y != 0 ? px.x >> 1 : px.y) & (eye < 4.5 ? 3 : 1)) != 0) return; /* never skipping a whole cell */
     float3 on = Ray((px + .5 + e) * _Size.zw) - Ray(PxToUv(px, _Size)); if (dot(on, _Up) >= 0) return; float per = length(Ray(_Size.zw) - Ray(float2(0, _Size.w))) * eye;
+    // One pixel's slope is too rough a guide to ground that cannot be seen: take the lie of the land round about.
+    { float3 lie = n; for (int k = 0; k < 6; k++) { int2 at = clamp(int2(px) + int2((k % 3 - 1) * 70, -(k / 3) * 60 - 8), 0, int2(_Size.xy) - 1); float cl = _ClassTex[at]; if (cl > .4 && cl < .9) lie += normalize(_G2[at].xyz * 2 - 1); } n = normalize(lie); }
     for (int i = 1; i <= 14; i++) { float3 q = Ray((px + .5 + e * (i * .03 / per)) * _Size.zw); float t = dot(p, n) / min(dot(q, n), -1e-3); if (t <= 0) break; q *= t; if (distance(q, p) > .8) break; Sprout(q, mul((float3x3)_ToBody, q) + _GrassOrg, g, n, t, green); }
 }
 // Stones on bare ground, in three sizes that never change as you walk up to them: rubble, rocks and boulders. Each size has its

@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.35.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.36.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -333,6 +333,14 @@ view reads 0.00 to 0.03%. Using true distance for blade size did not help and wa
 reentry up 111.0 / 66.5, down 93.9 / 48.6. Ahead in 15 of 15 pairs. Load was 7 to 16, much of it disk waiting (processor 66 to 69% idle when sampled at the
 start), above the usual limit of 8. Ours barely moved between rounds; the rivals ran below their calm figures (orbit 97, reentry 69 to 80 and 53 to 67), so these
 gaps are wider than in quiet races. 12 to 156 MB of video memory was left with the rivals running, about 170 with ours.
+
+**0.9.36, craters from orbit, steadier beach edge.** Airless worlds get small craters with bowls and rims, fixed to the ground, seen from about 9 km out and
+fully from 30; they are drawn, not terrain, and fade as you near. The 0.9.35 note that the Mun's map was the limit was wrong: only Tylo used the map near the ground,
+the rest kept the game's own terrain and none of our detail. Terrain slopes and colour are still kept there; the craters and hills are now added. The far-planet
+path uses the same code (`shaders/ground.hlsl`). Seen on the Mun (15, 25, 40, 65 km and the sunset line), Tylo, Minmus, Moho, Dres: `docs/versus-mun-0.9.36.jpg`
+(rivals left), `docs/mun-sunset-line-0.9.36.png`. Known: Dres shows faint blocky streaks from the game's own ground, as Tylo did. Blades planted past the screen edge take the
+slope of the ground round about: close beach view 0.01 to 0.02% turning flicker (0.06 to 0.10 before). Mun orbit turning flicker 0.47%, 0.56% before the
+craters. Pad 3.43 ms, Mun orbit 2.25 ms, clean log including the cockpit. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
