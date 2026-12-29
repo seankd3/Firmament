@@ -364,7 +364,7 @@ and each size fades before you are close enough to tell. Spruces are darker, sha
 Only the Mun and Minmus keep the game's ground up to 9 km. This corrects 0.9.37, which called Dres fixed: that was true from orbit only. `docs/moons-before-after-0.9.41.jpg` (Vall and Pol, before left).
 0.9.40 and 0.9.41 were checked as installed: clean log, flicker 0.00% in the woods and 0.17 to 0.19% at the Mun (mostly stars).
 
-**0.9.42, craters with depth.** The drawn craters are now bowls to the eye: the view ray is followed down into each, so far walls rise and near rims hide the floor, and a low sun leaves the floor in shade. The terrain itself stays flat for landing legs.
+**0.9.42, craters with depth.** Checked as installed (version, clean log, cockpit, pad, launch, Mun, Vall, Minmus). The drawn craters are now bowls to the eye: the view ray is followed down into each, so far walls rise and near rims hide the floor, and a low sun leaves the floor in shade. The terrain itself stays flat for landing legs.
 Ground steady while turning near the Mun (0.13 to 0.40%, stars). Launch smoke takes 26 steps instead of 36: 4.40 to 3.93 ms best for air, clouds and effects, settings taking turns in one scene (`scripts/snippets/ShaderTurns.csx`). Fewer steps in the
 reentry fire saved nothing measurable, and skipping clear air in the smoke did not either, so neither was kept. High ice cloud checked from just below: threads, not blotches. `docs/mun-bowls-0.9.42.png`, `docs/ice-cloud-0.9.42.png` (test build).
 
@@ -404,7 +404,7 @@ gap comes from one slow rival round (70.9 and 81.5); in the other two the sides 
 0.8.7, same places, load 6 to 8: hills 100.6 / 92.9, highland 97.1 / 87.7, ours ahead in all six, a modest lead (the rivals
 have touched 103 to 105 on the hills in earlier races). Raw: `docs/race-woods-0.8.7.txt`. Contact shadows had cost 1.0 ms
 there, more than the trees; they now stop at 260 m and look up less.
-4K and the paid volumetric clouds have not been raced.
+The paid volumetric clouds have not been raced, nor 4K against anyone. 0.9.42 alone at 3840x2160 on a busy PC (load about 32): our GPU cost 11.5 to 12.3 ms on the pad, 17.6 ms with engines lit (1080p: 4.5 and 5.2), 24.6 fps upper quartile, 5.9 GB of video memory used by everything on the card. Lighting is the largest part (6.8 to 8.6 ms).
 0.9.41 against Parallax (its stock settings, with the free rivals) and the free rivals alone, llama-server off, two rounds of three on a very busy PC (load 15 to 38). Upper quartile fps, ours / Parallax / free: hills 61.3 / 11.2 / 51.4 and
 75.2 / 22.3 / 8.1, beach 56.7 / 12.8 / 54.7 and 35.8 / 31.3 / 24.3, highland 48.4 / 18.7 / 11.5 and 63.9 / 40.9 / 5.0. Ours was ahead in all six, but the free set alone swung from 51 to 8 in one spot, the PC was usually busier in the
 rivals' turns, and in two of the last three stops the rival ship was still in the air. So this says who was ahead, not by how much. Stopped before round three. Raw: `docs/race-parallax-0.9.41.txt`.
