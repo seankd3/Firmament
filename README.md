@@ -307,6 +307,10 @@ so the machine was busier; our own cost there is 3.89 ms. llama-server held abou
 frame more (10.3 to between 10.55 and 10.8). `gpucost.sh` misjudges the grass stage: it repeats the draw behind blades already there; use `scripts/snippets/SwitchOff.csx`, which switches
 features off. Known: at eye level, blades at the very bottom of the screen go when their roots leave the picture. Turning flicker 0.03% on the beach, clean log.
 
+**0.9.33 beach and hills race**, three rounds, ours / rivals: beach 99.0, 103.1, 103.5 / 101.2, 43.4, 34.2; hills 110.1, 107.8, 109.6 / 99.8, 72.0, 77.1.
+Ahead in 5 of 6 pairs. The rivals' second and third rounds collapsed (video memory is the likely reason, not checked), so on the beach only the first round is a
+fair pair, and there they were 2 fps ahead: call the beach level. Hills best round against best round 110.1 / 99.8.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
