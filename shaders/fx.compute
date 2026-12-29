@@ -35,6 +35,7 @@ void Plasma(float3 dir, float tMax, float jit, inout float3 L) { // pale vapour 
     for (int i = 0; i < N; i++) {
         float3 q = dir * (s.x + dt * (i + jit)) - c; float x = dot(q, f) + nose * 1.12; if (x < 0 || x > tail) continue; float r = length(q - f * dot(q, f)), u = x / tail;
         float shell = lerp(R * 1.06 * sqrt(saturate(x / (nose * 1.1))) * (1 + .5 * u) + R * .04, R * .95 * sqrt(x / (nose * 1.1)) + R * .05, _PlasmaC.z) /* at entry the shock is an open bowl that never bends back */, w = max(R * lerp(.07, .3, saturate(u * 1.5)) * lerp(1, .4, _PlasmaC.z), dt * .9); // never thinner than the march can see
+        if (abs(r - shell) > w * 2.4) continue; // nowhere near the shell
         float3 nq = (q - f * _PlasmaC.w * 160) / (R * 2.6); nq -= f * dot(nq, f) * .88; float n = _Base.SampleLevel(sampler_LinearRepeat, nq, 0).r, n2 = _Detail.SampleLevel(sampler_LinearRepeat, nq * 2.3, 0).r; float tear = lerp(1, pow(saturate((n * .8 + n2 * .5 - .45) * 2.4), 2) * 1.6, saturate(u * 7));
         float e = exp(-pow((r - shell) / w, 2)) * tear * pow(1 - u, 3) * (.4 + 5 * exp(-x / (nose * .55 + .1)));
         L += PlasmaColor(u * 1.6 + abs(r - shell) / w * .45) * e * _PlasmaB.w * (.4 * (1 - _PlasmaC.z) + _PlasmaC.z * exp(-x / (nose * .7 + R * .5)) * lerp(.045, .2, smoothstep(-.05, .15, dot(_SunDir, _Up))) * Against()) * dt / R;
@@ -47,15 +48,16 @@ float PuffDensity(Puff f, float3 rel, float fine) {
 }
 void Smoke(float3 dir, float tMax, float jit, inout float3 L, inout float T) {
     uint3 hit = 0; float a = 1e9, z = 0; for (int i = 0; i < min(_PuffCount, 72); i++) { float2 s = Sphere(_Puffs[i].pos, _Puffs[i].radius, dir); if (s.x < s.y && s.x < tMax && _Puffs[i].density > .002) { hit[i / 32u] |= 1u << (i & 31); a = min(a, s.x); z = max(z, s.y); } }
-    if (z <= 0) return; z = min(z, tMax); const int N = 36; float dt = (z - a) / N; if (dt <= 0) return; float ph = lerp(.0796, PhaseHG(dot(dir, _SunDir), .55), .6), sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm) * _SunE, amb = max(_Sh[0].rgb + _Sh[2].rgb * _Up.y, 0);
+    if (z <= 0) return; z = min(z, tMax); const int N = 26; float dt = (z - a) / N; if (dt <= 0) return; float ph = lerp(.0796, PhaseHG(dot(dir, _SunDir), .55), .6), sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm) * _SunE, amb = max(_Sh[0].rgb + _Sh[2].rgb * _Up.y, 0);
     for (int s = 0; s < N && T > .01; s++) {
         float3 p = dir * (a + dt * (s + jit)); float d = 0, od = 0, heat = 0;
         // Fine billows come from one field shared by every puff, so a thick bank costs no more texture reads than a thin one.
         float3 fq = mul((float3x3)_ToBody, p) + _SmokeAt; float fine = _Detail.SampleLevel(sampler_LinearRepeat, fq / 11.3 + _Clock * .011, 0).r * .32 + _Detail.SampleLevel(sampler_LinearRepeat, fq.zxy / 3.7 - _Clock * .035, 0).g * .2;
+        for (uint g = 0; g < 3; g++) for (uint m = hit[g]; m != 0; m &= m - 1) { Puff f = _Puffs[g * 32 + firstbitlow(m)]; float3 rel = p - f.pos; if (dot(rel, rel) > f.radius * f.radius * 2.6) continue; float q = PuffDensity(f, rel, fine); d += q; heat += q * f.heat; float3 o = rel + _SunDir * f.radius * .45; od += f.density * saturate(1.15 - length(o) / f.radius) * f.radius * .7; }
+        d *= saturate((tMax - a - dt * (s + jit)) / .7) * smoothstep(1, 9, a + dt * (s + jit)); /* no hard cut at walls or in the lens, and never a fog over the whole view */ if (d <= 1e-5) continue;
         // The same billows a little nearer the sun: where they rise that way this spot lies in their shade, where they fall it faces the light.
         float3 fs = fq + mul((float3x3)_ToBody, _SunDir) * 1.7; float lee = _Detail.SampleLevel(sampler_LinearRepeat, fs / 11.3 + _Clock * .011, 0).r * .32 + _Detail.SampleLevel(sampler_LinearRepeat, fs.zxy / 3.7 - _Clock * .035, 0).g * .2, swell = _Base.SampleLevel(sampler_LinearRepeat, fq / 34 + _Clock * .004, 0).g - _Base.SampleLevel(sampler_LinearRepeat, (fq + (fs - fq) * 2.4) / 34 + _Clock * .004, 0).g, relief = clamp(1 + (fine - lee) * 9 + swell * 7, .22, 1.9);
-        for (uint g = 0; g < 3; g++) for (uint m = hit[g]; m != 0; m &= m - 1) { Puff f = _Puffs[g * 32 + firstbitlow(m)]; float3 rel = p - f.pos; if (dot(rel, rel) > f.radius * f.radius * 2.6) continue; float q = PuffDensity(f, rel, fine); d += q; heat += q * f.heat; float3 o = rel + _SunDir * f.radius * .45; od += f.density * saturate(1.15 - length(o) / f.radius) * f.radius * .7; }
-        d *= saturate((tMax - a - dt * (s + jit)) / .7) * smoothstep(1, 9, a + dt * (s + jit)); /* no hard cut at walls or in the lens, and never a fog over the whole view */ if (d <= 1e-5) continue; float3 S = sun * (ph * exp(-od) * relief + .05 * exp(-od * .25) * lerp(1, relief, .7)) + amb * .9 * exp(-od * .12) * lerp(1, relief, .55);
+        float3 S = sun * (ph * exp(-od) * relief + .05 * exp(-od * .25) * lerp(1, relief, .7)) + amb * .9 * exp(-od * .12) * lerp(1, relief, .55);
         for (int k = 0; k < min(_PlumeCount, 6); k++) for (int m = 0; m < 2; m++) { float3 at, li = PlumeLamp(_Plumes[k], m, at); li = lerp(li, Lum(li), .5); /* white smoke, however orange the flame */ float3 v = at - p; S += li / (dot(v, v) + _Plumes[k].radius * _Plumes[k].radius * 4) * .055; }
         S += float3(1, .5, .2) * heat / d * .9; float st = exp(-d * dt); L += T * (1 - st) * S; T *= st;
     }

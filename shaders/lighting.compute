@@ -57,7 +57,7 @@ float Relief(float3 b, float fine, float mid) {
 Texture2D<float4> _PlanetTex, _PlanetNrm; float _HasMap, _MapWidth;
 #include "ground.hlsl"
 void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
-    bool map = _HasMap > .7; float w = map ? smoothstep(900, 3500, z) : smoothstep(9000, 30000, z); /* farther out the game's own ground smears into streaks on some worlds, so the map takes over */ if (_HasMap <= 0) return; gPits = smoothstep(12, 90, z); gAway = z; if (gPits <= 0) return; float3 d = normalize(mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH)); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5);
+    bool map = _HasMap > .7; float w = map ? smoothstep(900, 3500, z) : smoothstep(9000, 30000, z); /* farther out the game's own ground smears into streaks on some worlds, so the map takes over */ if (_HasMap <= 0) return; gPits = smoothstep(12, 90, z); gAway = z; if (gPits <= 0) return; gEye = mul((float3x3)_ToBody, -normalize(p)); float3 d = normalize(mul((float3x3)_ToBody, p) + _BodyCam * (_R + _CamH)); float2 m = float2(.25 - atan2(d.z, d.x) / (2 * PI), asin(d.y) / PI + .5);
     float3 plain = normalize(p + _Up * (_R + _CamH)); MapGround(_PlanetTex, _PlanetNrm, d, m, plain, z * 2 / (_Proj.y * _Size.y) / max(dot(normalize(-p), n), .15), w, map, n, alb);
 }
 // Gravel and grit on bare ground, close to the eye: rounded grains of two sizes with gaps between them.
