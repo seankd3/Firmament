@@ -362,7 +362,7 @@ and each size fades before you are close enough to tell. Spruces are darker, sha
 
 **0.9.41, moons without stripes.** The game's own ground on Moho, Gilly, Ike, Dres, Tylo, Vall, Bop, Pol and Eeloo smears into stripes, blocks and seams beyond a kilometre or so, so their planet map takes over between 0.9 and 3.5 km.
 Only the Mun and Minmus keep the game's ground up to 9 km. This corrects 0.9.37, which called Dres fixed: that was true from orbit only. `docs/moons-before-after-0.9.41.jpg` (Vall and Pol, before left).
-0.9.40 was checked as installed: clean log, flicker 0.00% in the woods and 0.17% at the Mun (stars).
+0.9.40 and 0.9.41 were checked as installed: clean log, flicker 0.00% in the woods and 0.17 to 0.19% at the Mun (mostly stars).
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
