@@ -400,7 +400,10 @@ gap comes from one slow rival round (70.9 and 81.5); in the other two the sides 
 0.8.7, same places, load 6 to 8: hills 100.6 / 92.9, highland 97.1 / 87.7, ours ahead in all six, a modest lead (the rivals
 have touched 103 to 105 on the hills in earlier races). Raw: `docs/race-woods-0.8.7.txt`. Contact shadows had cost 1.0 ms
 there, more than the trees; they now stop at 260 m and look up less.
-4K, Parallax and the paid volumetric clouds have not been raced.
+4K and the paid volumetric clouds have not been raced.
+0.9.41 against Parallax (its stock settings, with the free rivals) and the free rivals alone, llama-server off, two rounds of three on a very busy PC (load 15 to 38). Upper quartile fps, ours / Parallax / free: hills 61.3 / 11.2 / 51.4 and
+75.2 / 22.3 / 8.1, beach 56.7 / 12.8 / 54.7 and 35.8 / 31.3 / 24.3, highland 48.4 / 18.7 / 11.5 and 63.9 / 40.9 / 5.0. Ours was ahead in all six, but the free set alone swung from 51 to 8 in one spot, the PC was usually busier in the
+rivals' turns, and in two of the last three stops the rival ship was still in the air. So this says who was ahead, not by how much. Stopped before round three. Raw: `docs/race-parallax-0.9.41.txt`.
 Parallax has been compared by picture only (`docs/versus-parallax-0.7.0.jpg`, 0.7.0): it filled the card's free memory, so its speed here
 would be unfair to it. Judged by eye on 0.8.4 (`docs/versus-parallax-0.8.4.jpg`): ours ahead on
 Duna, the Mun and Minmus. On Kerbin (`docs/versus-parallax-plants-0.8.8.jpg`) 0.8.8 matches it for amount of plants
