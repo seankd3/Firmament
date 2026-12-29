@@ -317,6 +317,10 @@ pixel that wins a cell asks where dunes and drifts lie, and most flower cells ar
 10.6 to 10.7 for 0.9.33, but leftover test rockets differed between those runs, so treat the gain as likely, not measured. Tried and dropped: lighter far palms
 (0.04 ms, no gain). Pad 3.62 ms, turning flicker 0.12% on the beach (0.03% in 0.9.33), clean log including the cockpit.
 
+**0.9.34 beach and highland race**, four rounds, ours / rivals, upper quartile fps: beach 106.0, 105.0, 106.5, 106.5 / 91.3, 98.5, 95.1, 98.1 (mean 106.0 / 95.8);
+highland 101.3, 95.3, 101.9, 102.0 / 89.9, 90.9, 91.1, 88.1 (mean 100.1 / 90.0). Ahead in 8 of 8 pairs, no collapsed rounds. Our slowest beach round is
+above the rivals' best there in any race so far (101.2). Same caveats: 1080p, llama-server holding about 3.5 GB of video memory.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
