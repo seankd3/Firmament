@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.39.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.40.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -355,6 +355,10 @@ denser, shaded by the sun and by its own folds. Hull panels are slightly uneven,
 and tree shade reaches farther when seen from higher up. The Space Center's painted contact shadows are hidden (they shone through smoke; ours are worked out from the scene) and its lamps are now covered by smoke and haze.
 Installed 0.9.39 checked in full (version, clean log, cockpit, pad, launch, reentry, woods, Space Center); 0.9.38 likewise: clean log, turning flicker 0.00% at the pad, 0.95% in orbit (nearly all stars, a little on some clouds). GPU cost on a busy PC: launch 5 to 6 ms, reentry about 4.3 ms; the old version was not measured in the same scenes.
 `docs/reentry-0.9.38.png`, `docs/launch-0.9.38.png`, `docs/space-center-0.9.39.png` (all test builds). `scripts/sky.sh` switches our fire off for its pictures and back on after; before that fix it left it off and the next reentry pictures showed the game's own.
+
+**0.9.40, craters all the way down, finer trees.** Airless worlds get small craters at every size from 1.3 km cells down to 37 m, seen from about 100 m up to orbit; before, the ground between 1.5 and 9 km had none. They are drawn, not terrain,
+and each size fades before you are close enough to tell. Spruces are darker, shaded within and finer twigged; broad leaves are smaller and in three layers. Wood view 3.8 ms, turning flicker 0.00%; Mun 0.45%.
+`docs/highland-0.9.40.png`, `docs/mun-descent-0.9.40.png` (test build). Known: stones can hang in the air for a moment after a jump to a new place, until the ground there has loaded.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
