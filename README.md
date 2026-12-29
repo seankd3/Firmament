@@ -297,6 +297,11 @@ tree frame by frame (`scripts/snippets/TreeJumps.csx`) showed sound trees on hil
 show another hill far behind, and half-grown ones snapped to full size before shrinking. Both fixed: 131, 0 to 179 events a glide before, 0 on six glides after.
 Far trunks keep about a pixel of width, so crowns no longer float. Pad 3.89 ms, turning flicker 0.00%, clean log including the cockpit.
 
+**0.9.32 race, 2026-12-28, 1080p**, taking turns, upper quartile fps, ours / free rivals. Three rounds: pad 120.8 / 102.7, engines lit 105.8 / 81.1,
+orbit 108.4 / 54.7 (rivals 44.4, 64.4, 55.3, against 97 in calm races, so do not trust that gap), reentry up 107.1 / 70.1, down 93.7 / 50.7. Two rounds: hills
+105.5 / 87.3 (rivals 99.6, 75.0), highland 103.5 / 92.0. Ours ahead in 19 of 19 pairs. On the pad both sides were about 5 fps below the 0.9.30 race,
+so the machine was busier; our own cost there is 3.89 ms. llama-server held about 3.5 GB throughout.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
