@@ -1,0 +1,4 @@
+// Saves the planet weather map the clouds are drawn from.
+var L = AppDomain.CurrentDomain.GetAssemblies().Last(x => x.GetName().Name.StartsWith("Firmament")).GetType("Firmament.LocalView"); var o = UnityEngine.Object.FindObjectsOfType(L)[0]; var rt = (RenderTexture)L.GetField("weather", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(o);
+var tmp = RenderTexture.GetTemporary(rt.width, rt.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); Graphics.Blit(rt, tmp); RenderTexture.active = tmp; var t = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false, true); t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); t.Apply(); RenderTexture.active = null; RenderTexture.ReleaseTemporary(tmp);
+System.IO.File.WriteAllBytes(@"Z:/tmp/weather.png", t.EncodeToPNG()); return "saved " + rt.width;

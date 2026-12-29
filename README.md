@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.36.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.37.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -341,6 +341,14 @@ path uses the same code (`shaders/ground.hlsl`). Seen on the Mun (15, 25, 40, 65
 (rivals left), `docs/mun-sunset-line-0.9.36.png`. Known: Dres shows faint blocky streaks from the game's own ground, as Tylo did. Blades planted past the screen edge take the
 slope of the ground round about: close beach view 0.01 to 0.02% turning flicker (0.06 to 0.10 before). Mun orbit turning flicker 0.47%, 0.56% before the
 craters. Pad 3.43 ms, Mun orbit 2.25 ms, clean log including the cockpit. Not raced.
+
+**0.9.37, new weather.** The home world's weather map now has hurricanes near the equator, broad spiral storms farther out, long fronts and
+sheets of low broken cloud. Clouds grow to different heights (the layer now reaches 7.8 km, was 5.2), so tops catch the sun and valleys fall into blue shade, and high ice
+cloud is thinner from space. Laythe and Eve share the weather. Dres uses its planet map like Tylo, which removes its streaks. Installed copy: version confirmed, clean log,
+turning flicker 0.00% at the pad and in orbit, 0.29% above a storm. Cost on a busy PC: clouds at the pad about 1.1 to 1.45 ms against 0.95 to 1.2 before; orbit too noisy to call. Not raced.
+`docs/hurricane-0.9.37.png` (test build), `docs/pad-0.9.37.png`, `docs/orbit-clouds-0.9.36-0.9.37.jpg` (different places, old left, test build right). Known: high ice cloud still looks woolly from orbit and blotchy from just below.
+A Parallax speed race was tried on 2026-12-29 and gave up: the PC stayed too busy.
+`scripts/sky.sh` aims a camera at the sky; `scripts/snippets/OverStorm.csx` parks above a hurricane.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

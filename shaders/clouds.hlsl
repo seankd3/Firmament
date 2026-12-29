@@ -13,14 +13,16 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
     float3 dir = normalize(bp); float4 w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(dir), 0);
     float cov = saturate((w.r - (1 - _CloudA.z)) / max(_CloudA.z, .01));
     if (cov <= 0) return 0;
-    float top = lerp(.28, 1, w.g * saturate(cov * 1.4));
-    float shape = saturate(hf / .09) * saturate((top - hf) / (top * .55));
-    if (shape <= 0) return 0;
+    float peak = lerp(.2, 1, w.g * saturate(cov * 1.4)); if (hf >= peak * 1.1) return 0; /* above anything that can grow here */
     float3 q = bp + float3(_Wind.x, 0, _Wind.y);
+    // Every cloud climbs to its own height, so systems have towers and valleys that the sun can carve.
+    float2 big2 = _Base.SampleLevel(sampler_LinearRepeat, q.zxy / 31000 + .37, 0).rg; float climb = smoothstep(.25, .8, big2.x);
+    float top = peak * lerp(.45, 1.1, climb); if (hf >= top) return 0;
+    float shape = saturate(hf / .06) * saturate((top - hf) / (top * .5));
     float4 n = _Base.SampleLevel(sampler_LinearRepeat, q / 9200, 0);
     float base = Remap(n.r, n.g * .625 + n.b * .25 + n.a * .125 - 1, 1, 0, 1);
     // Two scales of the same volume break up repetition and give towers and gaps inside each system.
-    base = lerp(base, _Base.SampleLevel(sampler_LinearRepeat, q.zxy / 31000 + .37, 0).r, .3);
+    base = lerp(base, big2.x, .3);
     float d = Remap(base * shape, 1 - cov * .82, 1, 0, 1) * lerp(.4, 1, cov);
     d = lerp(d, shape * smoothstep(.35, 1, cov) * .4, saturate(lod)); // beyond noise resolution the weather map carries the look
     if (d > 0) { // without the fine noise its average still erodes the cloud, so nothing changes size where detail ends
