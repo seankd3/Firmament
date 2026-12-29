@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.40.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.41.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -359,6 +359,10 @@ Installed 0.9.39 checked in full (version, clean log, cockpit, pad, launch, reen
 **0.9.40, craters all the way down, finer trees.** Airless worlds get small craters at every size from 1.3 km cells down to 37 m, seen from about 100 m up to orbit; before, the ground between 1.5 and 9 km had none. They are drawn, not terrain,
 and each size fades before you are close enough to tell. Spruces are darker, shaded within and finer twigged; broad leaves are smaller and in three layers. Wood view 3.8 ms, turning flicker 0.00%; Mun 0.45%.
 `docs/highland-0.9.40.png`, `docs/mun-descent-0.9.40.png` (test build). Known: stones can hang in the air for a moment after a jump to a new place, until the ground there has loaded.
+
+**0.9.41, moons without stripes.** The game's own ground on Moho, Gilly, Ike, Dres, Tylo, Vall, Bop, Pol and Eeloo smears into stripes, blocks and seams beyond a kilometre or so, so their planet map takes over between 0.9 and 3.5 km.
+Only the Mun and Minmus keep the game's ground up to 9 km. This corrects 0.9.37, which called Dres fixed: that was true from orbit only. `docs/moons-before-after-0.9.41.jpg` (Vall and Pol, before left).
+0.9.40 was checked as installed: clean log, flicker 0.00% in the woods and 0.17% at the Mun (stars).
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

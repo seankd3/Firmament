@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -9,6 +10,7 @@ namespace Firmament
     /// <summary>Renders the air, clouds and final image for the camera that draws the vessel and terrain.</summary>
     public class LocalView : MonoBehaviour
     {
+        static readonly HashSet<string> Streaky = new HashSet<string> { "Moho", "Gilly", "Ike", "Dres", "Tylo", "Vall", "Bop", "Pol", "Eeloo" }; // stock ground that smears into stripes and blocks beyond a kilometre or so
         const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 320000;
         static Options O => Options.Now;
         float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
@@ -106,7 +108,7 @@ namespace Firmament
             light.SetMatrix("_Reproj", fast ? prevVp * Matrix4x4.Translate(camV - prevCamV) : prevVp * world); prevCamV = camV;
             var gpu = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * view;
             prevVp = proj * view; prevRot = rot; prevCamBody = camBody; havePrev = true;
-            foreach (var cs in new[] { surf, comp }) { cs.SetVector("_WaterDeep", model.WaterDeep); cs.SetVector("_WaterAbs", model.WaterAbs); } surf.SetFloat("_WaveAmp", Swell); surf.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); light.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); WaveOrigin(b, camBody, rot, (Vector3)up); surf.SetFloat("_HasMap", planetTex != null ? 1 : 0); light.SetFloat("_HasMap", planetTex == null ? 0 : body.bodyName == "Tylo" || body.bodyName == "Dres" ? 1 : .5f); /* half: keep the terrain, add only the small craters and hills */ /* the stock worlds whose ground is streaky from orbit; elsewhere the terrain is sharper than the map */ surf.SetFloat("_Time", Time.time % 3600);
+            foreach (var cs in new[] { surf, comp }) { cs.SetVector("_WaterDeep", model.WaterDeep); cs.SetVector("_WaterAbs", model.WaterAbs); } surf.SetFloat("_WaveAmp", Swell); surf.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); light.SetFloat("_MapWidth", planetTex != null ? planetTex.width : 1); WaveOrigin(b, camBody, rot, (Vector3)up); surf.SetFloat("_HasMap", planetTex != null ? 1 : 0); light.SetFloat("_HasMap", planetTex == null ? 0 : Streaky.Contains(body.bodyName) ? 1 : .5f); /* half: keep the terrain, add only the small craters and hills */ /* the stock worlds whose ground is streaky from orbit; elsewhere the terrain is sharper than the map */ surf.SetFloat("_Time", Time.time % 3600);
             comp.SetFloat("_SunAng", (float)(Planetarium.fetch.Sun.Radius / (Planetarium.fetch.Sun.position - (Vector3d)transform.position).magnitude) * .62f);
                         Vector4 Tile(double n) => new Vector4((float)(camBody.x / n - Math.Floor(camBody.x / n)), (float)(camBody.y / n - Math.Floor(camBody.y / n)), (float)(camBody.z / n - Math.Floor(camBody.z / n)), 0);
             light.SetVectorArray("_DetOrg", new[] { Tile(1.3), Tile(9.7), Tile(61) }); light.SetFloat("_DetailOn", O.GroundDetail && !Loader.Instance.GroundTaken ? 1 : 0);
