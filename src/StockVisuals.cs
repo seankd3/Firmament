@@ -21,6 +21,21 @@ namespace Firmament
             var flare = Sun.Instance?.sunFlare; if (flare != null) { bool was = flare.enabled; Once(flare, () => flare.enabled = false, () => { if (flare != null) flare.enabled = was; }); }
         }
 
+        // The Space Center's painted shadows and lamp flares are drawn after our air and smoke, so they shine through both.
+        // The shadows go, for we work out our own; the lamps are drawn with the last of the solid things and covered like everything else.
+        float nextScan;
+        public void SettlePaint()
+        {
+            if (Time.unscaledTime < nextScan) return; nextScan = Time.unscaledTime + 10;
+            foreach (var r in UnityEngine.Object.FindObjectsOfType<MeshRenderer>()) if (r.gameObject.layer == 15) foreach (var m in r.sharedMaterials)
+            {
+                if (m == null || m.renderQueue <= 2500) continue;
+                if (m.name.StartsWith("occlusion_") || m.name.Contains("_multiply")) { bool off = r.forceRenderingOff; Once(r, () => r.forceRenderingOff = true, () => { if (r != null) r.forceRenderingOff = off; }); continue; } // painted-on contact shadows: ours are worked out from the scene
+                if (m.renderQueue < 3000) continue; // lettering on the buildings needs its place in the order
+                int was = m.renderQueue; Once((m, "queue"), () => m.renderQueue = 2490, () => { if (m != null) m.renderQueue = was; });
+            }
+        }
+
         public void HideRim(CelestialBody b) { if (b.scaledBody != null && b.scaledBody.GetComponent<Renderer>() is Renderer s && s.sharedMaterial != null) Set(s.sharedMaterial, "_rimBlend", 0); }
 
         void Set(Material m, string name, float value)
@@ -29,6 +44,6 @@ namespace Firmament
             Once((m, name), () => m.SetFloat(name, value), () => { if (m != null) m.SetFloat(name, was); });
         }
 
-        public void Restore() { foreach (var a in undo.Values) a(); undo.Clear(); }
+        public void Restore() { foreach (var a in undo.Values) a(); undo.Clear(); nextScan = 0; }
     }
 }

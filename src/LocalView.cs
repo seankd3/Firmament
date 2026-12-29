@@ -152,7 +152,7 @@ namespace Firmament
             GraphicsSettings.SetShaderMode(BuiltinShaderType.DeferredReflections, BuiltinShaderMode.Disabled);
             Vector3 a = ambUp * .5f + ambHz * .3f + ambDn * .2f + sun * .35f * Mathf.Clamp01(1) + Vector3.one * .0016f;
             RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Gam(a); RenderSettings.fog = false;
-                        if (frame % 30 == 1) { FindMaps(b); stock.Hide(b); }
+                        if (frame % 30 == 1) { FindMaps(b); stock.Hide(b); if (b.isHomeWorld && altitude < 60000) stock.SettlePaint(); }
             if (reading || frame % 8 != 0) return;
             int k = atm.FindKernel("SkyAmbient"); atm.SetBuffer(k, "_AmbientOut", ambient); atm.SetTexture(k, "_TransLut", trans); atm.SetTexture(k, "_MsLut", ms); atm.Dispatch(k, 1, 1, 1);
             reading = true;

@@ -12,3 +12,4 @@ fc.camHdg = hdg; fc.SetDistanceImmediate(60f); await Wait.RealSeconds(1.2f); awa
 await Tick.EndOfFrame; var c = ScreenCapture.CaptureScreenshotAsTexture(); System.IO.File.WriteAllBytes(@"Z:$ROOT/run/shots/${P}_$n.png", c.EncodeToPNG()); return "${P}_$n yaw " + yaw.ToString("0") + " pitch " + pit.ToString("0");
 X
 timeout 90 scripts/ksph run --instance $J run/sky.csx; done
+timeout 20 scripts/ksph run --instance $J -e 'var OT = AppDomain.CurrentDomain.GetAssemblies().Last(x => x.GetName().Name.StartsWith("Firmament")).GetType("Firmament.Options"); OT.GetField("Exhaust").SetValue(OT.GetField("Now").GetValue(null), true); return "fire back on";'
