@@ -13,7 +13,7 @@ namespace Firmament
         static readonly HashSet<string> Streaky = new HashSet<string> { "Moho", "Gilly", "Ike", "Dres", "Tylo", "Vall", "Bop", "Pol", "Eeloo" }; // stock ground that smears into stripes and blocks beyond a kilometre or so
         const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 320000;
         static Options O => Options.Now;
-        float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
+        public static float Sharp = 1300; float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
         readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest, root; MaterialPropertyBlock farTrees; bool drawSun; Vector3d sunAt; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
 
         Camera cam;
@@ -76,7 +76,8 @@ namespace Firmament
             double h = r - b.Radius, sunMu = Vector3d.Dot(up, toSun);
             Vector3 sun = model.SunAt(h, sunMu);
 
-            int w = cam.pixelWidth, ht = cam.pixelHeight, lw = Mathf.CeilToInt(w * CloudScale), lh = Mathf.CeilToInt(ht * CloudScale);
+            float soft = CloudScale * Mathf.Min(1, Sharp / cam.pixelHeight); // cloud, smoke and bounced light are soft: past this many lines a bigger screen adds cost and nothing to see
+            int w = cam.pixelWidth, ht = cam.pixelHeight, lw = Mathf.CeilToInt(w * soft), lh = Mathf.CeilToInt(ht * soft);
             var proj = cam.nonJitteredProjectionMatrix; float tx = 1 / proj.m00, ty = 1 / proj.m11;
             Vector3 f = transform.forward, rx = transform.right * tx, ry = transform.up * ty;
             // Upscalers shift the image by part of a pixel each frame; our rays must shift with it or edges shimmer.

@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.42.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.43.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -367,6 +367,9 @@ Only the Mun and Minmus keep the game's ground up to 9 km. This corrects 0.9.37,
 **0.9.42, craters with depth.** Checked as installed (version, clean log, cockpit, pad, launch, Mun, Vall, Minmus). The drawn craters are now bowls to the eye: the view ray is followed down into each, so far walls rise and near rims hide the floor, and a low sun leaves the floor in shade. The terrain itself stays flat for landing legs.
 Ground steady while turning near the Mun (0.13 to 0.40%, stars). Launch smoke takes 26 steps instead of 36: 4.40 to 3.93 ms best for air, clouds and effects, settings taking turns in one scene (`scripts/snippets/ShaderTurns.csx`). Fewer steps in the
 reentry fire saved nothing measurable, and skipping clear air in the smoke did not either, so neither was kept. High ice cloud checked from just below: threads, not blotches. `docs/mun-bowls-0.9.42.png`, `docs/ice-cloud-0.9.42.png` (test build).
+
+**0.9.43, lighter at 4K.** Clouds, smoke and bounced light stop growing past 1300 lines (`LocalView.Sharp`). At 3840x2160, settings taking turns three times each on a busy PC, our mean GPU cost went from 12.2 to 10.3 ms on the pad and from 21.0 to 16.4 ms with
+engines lit, with no difference I could see side by side. 1080p is unchanged. Raw: `docs/race-4k-soft-0.9.43.txt` (its two hill views had not finished loading: ignore them).
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
