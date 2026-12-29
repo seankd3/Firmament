@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.33.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.34.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -310,6 +310,12 @@ features off. Known: at eye level, blades at the very bottom of the screen go wh
 **0.9.33 beach and hills race**, three rounds, ours / rivals: beach 99.0, 103.1, 103.5 / 101.2, 43.4, 34.2; hills 110.1, 107.8, 109.6 / 99.8, 72.0, 77.1.
 Ahead in 5 of 6 pairs. The rivals' second and third rounds collapsed (video memory is the likely reason, not checked), so on the beach only the first round is a
 fair pair, and there they were 2 fps ahead: call the beach level. Hills best round against best round 110.1 / 99.8.
+
+**0.9.34, grass to the edge of the screen.** Blades whose roots are just below the picture are planted too, so no bare strip runs along the bottom and none
+vanish there while moving (`docs/bottom-edge-0.9.34.jpg`: without above, with below; same build, live switch). Cost 0.07 ms on the beach. To pay for it, only the
+pixel that wins a cell asks where dunes and drifts lie, and most flower cells are refused before that question. The frozen beach view read 10.3 to 10.4 ms against
+10.6 to 10.7 for 0.9.33, but leftover test rockets differed between those runs, so treat the gain as likely, not measured. Tried and dropped: lighter far palms
+(0.04 ms, no gain). Pad 3.62 ms, turning flicker 0.12% on the beach (0.03% in 0.9.33), clean log including the cockpit.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
