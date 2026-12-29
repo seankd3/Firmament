@@ -329,6 +329,11 @@ ship heading differ), `docs/kerbin-orbit-0.9.34-0.9.35.jpg` (other places on Ker
 Close beach view, turning flicker 0.06 to 0.10% (0.12 in 0.9.34): a few blades at the bottom edge still shift, their ground is estimated. The usual beach
 view reads 0.00 to 0.03%. Using true distance for blade size did not help and was dropped. Pad 3.83 ms, reentry 2.98 ms, clean log including the cockpit.
 
+**0.9.35 race, 2026-12-28, 1080p**, three rounds taking turns, ours / rivals, upper quartile fps: pad 123.4 / 101.1, engines lit 108.2 / 85.2, orbit 109.3 / 55.0,
+reentry up 111.0 / 66.5, down 93.9 / 48.6. Ahead in 15 of 15 pairs. Load was 7 to 16, much of it disk waiting (processor 66 to 69% idle when sampled at the
+start), above the usual limit of 8. Ours barely moved between rounds; the rivals ran below their calm figures (orbit 97, reentry 69 to 80 and 53 to 67), so these
+gaps are wider than in quiet races. 12 to 156 MB of video memory was left with the rivals running, about 170 with ours.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
