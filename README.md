@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.32.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.33.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -301,6 +301,11 @@ Far trunks keep about a pixel of width, so crowns no longer float. Pad 3.89 ms, 
 orbit 108.4 / 54.7 (rivals 44.4, 64.4, 55.3, against 97 in calm races, so do not trust that gap), reentry up 107.1 / 70.1, down 93.7 / 50.7. Two rounds: hills
 105.5 / 87.3 (rivals 99.6, 75.0), highland 103.5 / 92.0. Ours ahead in 19 of 19 pairs. On the pad both sides were about 5 fps below the 0.9.30 race,
 so the machine was busier; our own cost there is 3.89 ms. llama-server held about 3.5 GB throughout.
+
+**0.9.33, full grass behind the beach.** Dune grass closes into long, broad cover a few metres above the water and still thins toward it
+(`docs/versus-parallax-shore-0.9.33.jpg`: Parallax left, ours right, headings differ). Same frozen beach view, old and new by turns: about 0.2 to 0.4 ms a
+frame more (10.3 to between 10.55 and 10.8). `gpucost.sh` misjudges the grass stage: it repeats the draw behind blades already there; use `scripts/snippets/SwitchOff.csx`, which switches
+features off. Known: at eye level, blades at the very bottom of the screen go when their roots leave the picture. Turning flicker 0.03% on the beach, clean log.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
