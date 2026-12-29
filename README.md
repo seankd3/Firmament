@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.38.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.39.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -349,6 +349,12 @@ turning flicker 0.00% at the pad and in orbit, 0.29% above a storm. Cost on a bu
 `docs/hurricane-0.9.37.png` (test build), `docs/pad-0.9.37.png`, `docs/orbit-clouds-0.9.36-0.9.37.jpg` (different places, old left, test build right). Known: high ice cloud still looks woolly from orbit and blotchy from just below.
 A Parallax speed race was tried on 2026-12-29 and gave up: the PC stayed too busy.
 `scripts/sky.sh` aims a camera at the sky; `scripts/snippets/OverStorm.csx` parks above a hurricane.
+
+**0.9.38 and 0.9.39, fire, smoke, hulls and woods.** Reentry has a thin glowing shock ahead of the ship and a ragged wake that closes in behind it, and the hull shows through its own fire. Launch smoke is
+denser, shaded by the sun and by its own folds. Hull panels are slightly uneven, metal is brushed. High ice cloud is combed into threads. Around the Space Center woods stand in groves, clear of the runway, pad and buildings,
+and tree shade reaches farther when seen from higher up. The Space Center's painted contact shadows are hidden (they shone through smoke; ours are worked out from the scene) and its lamps are now covered by smoke and haze.
+Installed 0.9.38: version confirmed, clean log, turning flicker 0.00% at the pad, 0.95% in orbit (nearly all stars, a little on some clouds). GPU cost on a busy PC: launch 5 to 6 ms, reentry about 4.3 ms; the old version was not measured in the same scenes.
+`docs/reentry-0.9.38.png`, `docs/launch-0.9.38.png`, `docs/space-center-0.9.39.png` (all test builds). `scripts/sky.sh` switches our fire off for its pictures and back on after; before that fix it left it off and the next reentry pictures showed the game's own.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

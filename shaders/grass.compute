@@ -8,7 +8,13 @@
 #pragma kernel Grove
 #include "common.hlsl"
 #include "grass.hlsl"
-float4 _Clear; // cleared ground around the space centre: centre and radius
+float4 _Clear; // the space centre and how far its tended ground reaches
+// Near the space centre the runway and its approaches, the pad and the buildings stay open; woods stand in groves around them.
+bool Tended(float3 p) {
+    float3 v = p - _Clear.xyz; if (dot(v, v) > _Clear.w * _Clear.w) return false; v = mul((float3x3)_ToBody, v); float north = v.y, east = dot(v.xz, normalize(float2(-_BodyCam.z, _BodyCam.x)));
+    if (abs(north - 438) < 190 || length(float2(east - clamp(east, -330, 270), north + 130)) < 480 || length(float2(east - clamp(east, 270, 780), north + 57)) < 330) return true;
+    return sin(east * .0061 + 1.7 * sin(north * .0043)) + sin(north * .0083 + 1.3 * sin(east * .0037 + 2)) + smoothstep(1500, 2600, length(v)) * 1.2 < -.1;
+}
 RWStructuredBuffer<Blade> _Blades; RWStructuredBuffer<uint> _Args, _Claims; Texture2D<float4> _G0, _G2; Texture2D<float> _DepthTex, _ClassTex; float3 _GrassOrg; int _Verts, _VertsFar; float4x4 _SpotVP; float4 _GrassP; // cell origin; range, max blades, height, density
 float3 Rnd(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return (v & 0xFFFFFF) / 16777216.0; }
 // Positions are kept relative to an origin that jumps by one WRAP now and then. Whatever is decided from a position must come out
@@ -76,7 +82,7 @@ void Under(float3 p, float3 b, float3 g, float3 n, float eye) {
 // One blade of grass, if the cell under this spot of ground still wants one.
 void Sprout(float3 p, float3 b, float3 g, float3 n, float eye, bool green) {
     float up = 0; if (!green) { // dune grass: tufts on the warm sand just above the tide
-        up = HeightAt(_CamH, dot(normalize(p), _Up), length(p)); if (_Palms <= 0 || g.r < g.b * 1.2 || up < 1.5 || up > 45) return; if (distance(p, _Clear.xyz) < _Clear.w) return;
+        up = HeightAt(_CamH, dot(normalize(p), _Up), length(p)); if (_Palms <= 0 || g.r < g.b * 1.2 || up < 1.5 || up > 45) return; if (Tended(p)) return;
     }
     // cells double in size with distance so each still covers a few pixels
     float lod = max(0, floor(log2(eye / 9) * lerp(1, 1.38, saturate((eye - 12) / 30)) + Rnd(Patch(b, .34, 131072)).z - .5)), cell = .0425 * exp2(lod); int3 c = floor(b / cell); uint3 key = Id(c, cell); float3 r = Rnd(key + (uint)lod * 7919u), r2 = Rnd(key.zxy + 77u);
@@ -90,7 +96,7 @@ void Sprout(float3 p, float3 b, float3 g, float3 n, float eye, bool green) {
         g = lerp(float3(.33, .42, .15), float3(.47, .44, .2), saturate(kind.x * 1.3 - .3 + (1 - drift) * .35));
     }
     // Mown lawns round the space centre, meadows everywhere else: tall in places, with drifts of flowers.
-    float wild = distance(p, _Clear.xyz) < _Clear.w ? 0 : 1, mead = saturate(sin(b.x * 0.083466602 + 2 * sin(b.z * 0.047372936)) * sin(b.z * 0.071059404 + 2 * sin(b.y * 0.058652207)) * .8 + .5) * wild;
+    float wild = Tended(p) ? 0 : 1, mead = saturate(sin(b.x * 0.083466602 + 2 * sin(b.z * 0.047372936)) * sin(b.z * 0.071059404 + 2 * sin(b.y * 0.058652207)) * .8 + .5) * wild;
     float fade = saturate((_GrassP.x - eye) / (_GrassP.x * .35)); if (r.x > _GrassP.w * lerp(.35, 1, fade)) return;
     uint i; if (eye > _Slim * (.8 + .4 * r.z)) /* each blade at its own distance, so no line shows */ { InterlockedAdd(_Args[5], 1, i); if (i + NEAR_BLADES >= (uint)_GrassP.y) { InterlockedAdd(_Args[5], -1); return; } i += NEAR_BLADES; }
     else { InterlockedAdd(_Args[1], 1, i); if (i >= NEAR_BLADES) { InterlockedAdd(_Args[1], -1); return; } }
@@ -105,7 +111,7 @@ void Sprout(float3 p, float3 b, float3 g, float3 n, float eye, bool green) {
     uint2 px = _Step > 1 ? uint2(id.x * 2 + (id.y & 1), id.y) : id.xy; /* no cell is ever narrower than four pixels, so a checkerboard finds them all */ if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px], cl = _ClassTex[px]; if (z <= 0 || cl < .4 || cl > .9) return;
     float eye = EyeDepth(z); if (eye > _GrassP.x) return; float3 g = _G0[px].rgb; float3 n = normalize(_G2[px].xyz * 2 - 1); if (dot(n, _Up) < .72) return;
     float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg; bool green = g.g > g.r * 1.04 && g.g > g.b * 1.35;
-    if (green && distance(p, _Clear.xyz) > _Clear.w) {
+    if (green && !Tended(p)) {
         Under(p, b, g, n, eye);
         // A fern or flower can stand in view while its root is below the edge of the screen. Carry the ground on a little way past
         // each edge, so plants do not vanish the moment their roots leave the picture.
@@ -134,7 +140,7 @@ void Dice(int3 c, int k, out uint3 key, out float3 r, out float3 r2) { key = Id(
 [numthreads(8,8,1)] void Scatter(uint3 id : SV_DispatchThreadID) {
     uint2 px = id.xy; if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px]; if (z <= 0 || abs(_ClassTex[px] - .5) > .1) return; float eye = EyeDepth(z); if (eye > _GrassP.x * 11) return;
     float3 g = _G0[px].rgb; if (g.g > g.r * 1.04 && g.g > g.b * 1.35) return; float3 n = normalize(_G2[px].xyz * 2 - 1); float3 p = Ray(PxToUv(px, _Size)) * eye, b = mul((float3x3)_ToBody, p) + _GrassOrg;
-    if (HeightAt(_CamH, dot(normalize(p), _Up), length(p)) < 1.5 && _Ocean > 0) return; if (distance(p, _Clear.xyz) < _Clear.w) return;
+    if (HeightAt(_CamH, dot(normalize(p), _Up), length(p)) < 1.5 && _Ocean > 0) return; if (Tended(p)) return;
     for (int k = 0; k < 3; k++) {
         float far = _GrassP.x * Reach[k]; if (eye > far * 1.1) continue; float cell = Cell[k]; int3 c = floor(b / cell); uint3 key; float3 r, r2; Dice(c, k, key, r, r2);
         if (r.x > Odds[k] * Rich((c + .5) * cell) * _GrassP.w + .004) continue; float3 spot = mul((c + r2) * cell - _GrassOrg, (float3x3)_ToBody), gs = g; spot += _Up * dot(p - spot, n) / max(dot(_Up, n), .5); if (length(spot - p) > cell * 2) continue;
@@ -164,9 +170,10 @@ RWStructuredBuffer<Tree> _Forest; RWStructuredBuffer<uint> _ForestTag;
 [numthreads(8,8,1)] void Seed(uint3 id : SV_DispatchThreadID) {
     uint turn = (uint)_Frame % 9u; uint2 px = id.xy * 3 + uint2((turn * 2u) % 3u, (turn / 3u + turn) % 3u); /* one pixel in nine, a different one each frame: far trees stand on slivers of ground */ if (any(px >= (uint2)_Size.xy)) return; float z = _DepthTex[px]; if (z <= 0 || abs(_ClassTex[px] - .5) > .1) return; float eye = EyeDepth(z); if (eye > _GrassP.x) return;
     float3 g = _G0[px].rgb; float3 n = normalize(_G2[px].xyz * 2 - 1); if (dot(n, _Up) < .8) return;
-    float3 p = Ray(PxToUv(px, _Size)) * eye; if (distance(p, _Clear.xyz) < _Clear.w) return; float tide = _Ocean > 0 ? HeightAt(_CamH, dot(normalize(p), _Up), length(p)) : 1e4; bool sand = !(g.g > g.r * 1.04 && g.g > g.b * 1.35); if (tide < 3 || (sand && (_Palms <= 0 || tide > 45 || g.r < g.b * 1.2))) return;
+    float3 p = Ray(PxToUv(px, _Size)) * eye; if (Tended(p)) return; float tide = _Ocean > 0 ? HeightAt(_CamH, dot(normalize(p), _Up), length(p)) : 1e4; bool sand = !(g.g > g.r * 1.04 && g.g > g.b * 1.35); if (tide < 3 || (sand && (_Palms <= 0 || tide > 45 || g.r < g.b * 1.2))) return;
     float3 b = mul((float3x3)_ToBody, p) + _GrassOrg; const float cell = 10.88; int3 c = floor(b / cell); uint3 idc = Id(c, cell) - 1048576u; float3 r = Rnd(idc + 1048576u); float3 mid = (c + .5) * cell, bent = mid + 60 * sin(mid.zxy * 0.011279270 + 1.6 * sin(mid.yzx * 0.006767562)) + 17 * sin(mid.yzx * 0.047372936); /* woods end in bays and tongues, never along a line */ float wood = Rnd(Patch(bent, 278.528, 65536)).x, copse = Rnd(Patch(bent, 43.52, 32768)).y;
-    if (r.x > saturate(wood * 1.7 - .45) * saturate(copse * 1.6) + .012) return;
+    float park = length(p - _Clear.xyz) < _Clear.w ? .42 * saturate(copse * 1.8 - .1) : 0; // groves by the space centre are planted, so they are full
+    if (r.x > max(saturate(wood * 1.7 - .45) * saturate(copse * 1.6), park) + .012) return;
     uint key = (idc.x * 73856093u ^ idc.y * 19349663u ^ idc.z * 83492791u) | 1u, home = (key >> 5) % SLOTS, slot = home, old = 0, i;
     // Four places to live. Look for the tree itself first, then for a free place, so neighbours never keep each other out.
     [unroll] for (i = 0; i < 4; i++) { uint at_ = (home + i) % SLOTS; if (_ForestTag[at_] == key) { slot = at_; old = key; break; } }

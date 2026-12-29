@@ -171,9 +171,9 @@ namespace Firmament
         // A square of tree shadows around the camera, stepped in whole texels so edges hold still while flying.
         void SunMap(Vector3d sun, Vector3d rel)
         {
-            Vector3d x = Vector3d.Cross(sun, Math.Abs(sun.y) < .9 ? Vector3d.up : Vector3d.right).normalized, y = Vector3d.Cross(sun, x); const double half = 300, texel = half * 2 / 2048; double sx = Vector3d.Dot(rel, x) % texel, sy = Vector3d.Dot(rel, y) % texel;
+            Vector3d x = Vector3d.Cross(sun, Math.Abs(sun.y) < .9 ? Vector3d.up : Vector3d.right).normalized, y = Vector3d.Cross(sun, x); double half = altitude < 450 ? 300 : altitude < 1200 ? 700 : 1400 /* looking down from higher up, the woods are farther off and still need shade beneath them */, texel = half * 2 / 2048; double sx = Vector3d.Dot(rel, x) % texel, sy = Vector3d.Dot(rel, y) % texel;
             var v = Matrix4x4.identity; v.SetRow(0, new Vector4((float)x.x, (float)x.y, (float)x.z, (float)sx)); v.SetRow(1, new Vector4((float)y.x, (float)y.y, (float)y.z, (float)sy)); v.SetRow(2, new Vector4((float)sun.x, (float)sun.y, (float)sun.z, 0));
-            sunVp = GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-(float)half, (float)half, -(float)half, (float)half, -1500, 1500), true) * v;
+            light.SetFloat("_TreeReach", (float)half * 1.4f); sunVp = GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(-(float)half, (float)half, -(float)half, (float)half, -1500, 1500), true) * v;
         }
 
         // Other worlds big enough to see get air too, and give up the stock rim while we draw it.

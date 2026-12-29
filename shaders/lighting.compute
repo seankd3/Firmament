@@ -62,7 +62,7 @@ void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
 }
 // Gravel and grit on bare ground, close to the eye: rounded grains of two sizes with gaps between them.
 float Grit(float3 b) { float3 q = b / 1.3 + _DetOrg[0].xyz; float a = _Detail.SampleLevel(sampler_LinearRepeat, q * 3, 0).r, c = _Detail.SampleLevel(sampler_LinearRepeat, q.zxy * 7, 0).r; return smoothstep(.52, .8, a) * .7 + smoothstep(.5, .85, c) * .35; }
-float4x4 _Ship; float _ShipR; // from camera-relative space to the ship's own axes, and how far the ship reaches
+float _TreeReach; float4x4 _Ship; float _ShipR; // from camera-relative space to the ship's own axes, and how far the ship reaches
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
@@ -97,8 +97,8 @@ Surf Load(uint2 px, float2 uv, float z) {
     if (green && (abs(cl - .5) < .1 || abs(cl - .75) < .1 || cl > .9)) s.alb *= lerp(1, float3(.66, .85, .62), smoothstep(.66, .86, a.r / max(a.g, .01)) * smoothstep(16000, 3000, s.z));
     if (_DetailOn > 0 && s.z < 1500 && (abs(cl - .5) < .1 || (abs(cl - .75) < .1 && green))) {
         float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);
-        float e = fine > 0 ? .035 : mid > 0 ? .25 : 1.5, h = Relief(bp, fine, mid), hx = Relief(bp + ax * e, fine, mid), hy = Relief(bp + ay * e, fine, mid); float amt = lerp(1, .45, saturate(s.z / 700));
-        s.n = normalize(s.n - mul(ax * (hx - h) + ay * (hy - h), (float3x3)_ToBody) / e * (green ? .55 : .9) * amt); float v = h / .6 - .5; s.alb *= clamp(1 + v * 1.1 * amt, .45, 1.7); s.alb *= lerp(1, green ? float3(1.12, .98, .72) : float3(1.08, .98, .88), saturate(v * 1.6 + .2) * amt); s.occ *= saturate(.65 + h * .75);
+        float e = fine > 0 ? .035 : mid > 0 ? .25 : 1.5, h = Relief(bp, fine, mid), hx = Relief(bp + ax * e, fine, mid), hy = Relief(bp + ay * e, fine, mid); float amt = lerp(1, .45, saturate(s.z / 700)) * saturate((1500 - s.z) / 700); /* gone before its reach ends, or a line crosses the fields */
+        s.n = normalize(s.n - mul(ax * (hx - h) + ay * (hy - h), (float3x3)_ToBody) / e * (green ? .55 : .9) * amt); float v = h / .6 - .5; s.alb *= clamp(1 + v * 1.1 * amt, .45, 1.7); s.alb *= lerp(1, green ? float3(1.12, .98, .72) : float3(1.08, .98, .88), saturate(v * 1.6 + .2) * amt); s.occ *= lerp(1, saturate(.65 + h * .75), saturate((1500 - s.z) / 700));
         float near = green ? 0 : saturate(1.3 - s.z / 26); if (near > 0) { const float d = .012; float k = Grit(bp), kx = Grit(bp + ax * d), ky = Grit(bp + ay * d); s.n = normalize(s.n - mul(ax * (kx - k) + ay * (ky - k), (float3x3)_ToBody) / d * .02 * near); s.alb *= lerp(1, .78 + .5 * k, near); s.occ *= lerp(1, .8 + .2 * saturate(k * 2), near); }
     }
     return s;
@@ -141,12 +141,12 @@ float TreeShade(float3 p, float3 n, float jit) {
     if (_SceneZ[id.xy] <= 0) e = 0; // a plant or stone of ours in front of open sky: what glowed there is now behind it
     Surf s = Load(id.xy, uv, z); Keep(id.xy, s); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
-    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < 420) sh *= TreeShade(s.p, s.n, Ign(id.xy, _Frame)); float3 raw_ = _G0[id.xy].rgb; bool lawn = abs(_ClassTex[id.xy] - .5) < .1 && raw_.g > raw_.r * 1.04 && raw_.g > raw_.b * 1.35 && _Ocean > 0; /* grass stands on it and hides anything this small */
+    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < _TreeReach) sh *= TreeShade(s.p, s.n, Ign(id.xy, _Frame)); float3 raw_ = _G0[id.xy].rgb; bool lawn = abs(_ClassTex[id.xy] - .5) < .1 && raw_.g > raw_.r * 1.04 && raw_.g > raw_.b * 1.35 && _Ocean > 0; /* grass stands on it and hides anything this small */
         if (sh > .02 && s.z < 260 && _ClassTex[id.xy] < .9 && !lawn) sh *= lerp(1, Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)), saturate((260 - s.z) / 80)); /* farther off the shadow map and the bounce step already say it */ }
     // Dust on airless worlds throws light back toward the sun, so a full Mun looks flat and bright to its edge.
     if (_HasBody <= 0 && abs(_ClassTex[id.xy] - .5) < .1) { float mu0 = saturate(dot(s.n, _SunDir)), mu = saturate(dot(s.n, s.v)) + .02, g = dot(s.v, _SunDir); f = s.alb / PI * (2 / (mu0 + mu + .05) * .5 * (1 + .9 / (1 + tan(acos(clamp(g, -.999, 1)) * .5) / .06))); f = min(f, s.alb); }
     float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;
-    if (abs(_ClassTex[id.xy] - 1) < .1) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.9, 1, .4) * sh * SunTrans(max(h, 0), smu) * _SunE * .3; // sun glowing through grass
+    if (abs(_ClassTex[id.xy] - 1) < .1) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.9, 1, .4) * sh * SunTrans(max(h, 0), smu) * _SunE * lerp(.3, .05, smoothstep(60, 400, s.z)); // sun glowing through a leaf; a whole crown lets little by
     for (int i = 0; i < _PlumeCount; i++) for (int j = 0; j < 2; j++) { float3 at, li = PlumeLamp(_Plumes[i], j, at); float3 v = at - s.p; float d2 = dot(v, v) + _Plumes[i].radius * _Plumes[i].radius; if (d2 > 9e4 || max(li.r, max(li.g, li.b)) < d2 * .004) continue; /* too faint to see */ float pl; float3 b = Brdf(s, v / sqrt(d2), pl); lit += min(b, 4) * pl * li / d2; }
     if (_PlasmaB.w > .001) { float3 v = _PlasmaA.xyz - _PlasmaB.xyz * _PlasmaC.x * 1.4 - s.p; float d2 = dot(v, v) + _PlasmaA.w * _PlasmaA.w * .5, pl; float3 b = Brdf(s, normalize(v), pl); lit += min(b, 4) * pl * PlasmaColor(.4) * _PlasmaB.w * 1.2 * _PlasmaA.w * _PlasmaA.w / d2; }
     _Out[id.xy] = float4(lit, sh);
