@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.43.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.44.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -370,6 +370,9 @@ reentry fire saved nothing measurable, and skipping clear air in the smoke did n
 
 **0.9.43, lighter at 4K.** Checked as installed (version, clean log, cockpit, pad, launch and Mun at 4K, woods; turning flicker 0.00%). Clouds, smoke and bounced light stop growing past 1300 lines (`LocalView.Sharp`). At 3840x2160, settings taking turns three times each on a busy PC, our mean GPU cost went from 12.2 to 10.3 ms on the pad and from 21.0 to 16.4 ms with
 engines lit, with no difference I could see side by side. 1080p is unchanged. Raw: `docs/race-4k-soft-0.9.43.txt` (its two hill views had not finished loading: ignore them).
+
+**0.9.44, no slices in low clouds.** Looking level at big clouds, strides of nearly a kilometre could cut them into stripes (seen once, at 4K, in `run/shots/s4_h9999.png`; I could not bring that exact cloud back to prove it gone). The march now steps
+back when it meets a cloud and takes its face in steps of 110 m or 1.3% of the distance, growing behind it, and spreads its looks towards the sun. Costs about 0.2 ms at the pad (best 2.09/2.38/2.10 against 1.99/2.07/1.88). `docs/under-cloud-0.9.44.png`.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

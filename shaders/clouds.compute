@@ -87,13 +87,14 @@ float4 Heaps(uint3 id, out float dist) {
     float sunUp = dot(_SunDir, _Up), phase = max(PhaseHG(cs, .78) * .55, PhaseHG(cs, -.18) * .9 + PhaseHG(cs, .35) * .35);
     // Steps finer than a pixel can show are wasted: from orbit one pixel spans hundreds of metres of cloud.
     float span = t1 - t0; steps = min(steps, max(14, (int)(span / max(40, t0 * .0018)))); float dt = span / steps, t = t0 + dt * jit, T = 1, wd = 0, ws = 0; float3 L = 0;
-    int empty = 0;
-    for (int i = 0; i < steps && T > .008; i++, t += dt) {
-        float h = HeightAt(_CamH, mu, t), lod = saturate((t - 250000) / 600000) , hf; float3 bp = cb + db * t;
+    // Long strides through clear air, short ones inside cloud. With one stride for both, a low view cuts far clouds into slices a kilometre apart.
+    int empty = 0, most = steps * 3 / 2; bool within = false; float last = dt, deep = 0; gSunJit = lerp(.36, .64, Ign(id.xy + 61, _Frame + 5));
+    for (int i = 0; i < most && T > .008 && t < t1; i++) {
+        float step_ = within ? min(dt, max(110, t * .013) * (1 + .7 * deep)) : dt; /* care at the face, where it shows, less and less behind it */
+        float h = HeightAt(_CamH, mu, t), lod = saturate((t - 250000) / 600000), hf; float3 bp = cb + db * t;
         gFine = 1 - smoothstep(22000, 58000, t); gFar = (1 - gFine) * (1 - smoothstep(300000, 800000, t)); float d = Density(bp, h, lod, t < 60000, hf);
-        if (d <= 0) { if (++empty > 2) { t += dt; i++; } continue; } // clear air: stride
-        if (empty > 2) { empty = 0; t -= dt * 1.5; i--; continue; } // just met a cloud mid-stride: step back and enter it finely
-        empty = 0;
+        if (d <= 0) { if (++empty > 2) { if (within) { within = false; empty = 0; } else step_ *= 2; } last = step_; t += step_; continue; }
+        empty = 0; if (!within) { within = true; deep = 0; float fine_ = min(dt, max(110, t * .013)); if (last > fine_ * 1.5 && i > 0) { t += fine_ * jit - last; continue; } step_ = fine_; } // just met a cloud: go back and come upon its face with care
         float smu = ((_R + _CamH) * sunUp + t * cs) / (_R + h), od = SunOd(bp, sb, h, smu, lod);
         float3 sun = SunTrans(h, smu) * _SunE * Dusk(h, smu), S = 0; float a = 1, b = 1, c = 1;
         // Wrenninge multiple-scattering octaves: light diffuses deeper with less direction.
@@ -102,7 +103,7 @@ float4 Heaps(uint3 id, out float dist) {
         float day = saturate(Lum(SunTrans(h, smu)) * 2);
         S += lerp(_AmbHz * .55, _AmbUp * 1.1, hf) * .28 * lerp(.35, 1, saturate(1 - d * 30));
         S *= lerp(1, lerp(float3(.4, .5, .62), float3(1.42, 1.44, 1.42), smoothstep(.04, .62, hf)), gFar); // from high up low tops sit in the blue shade of tall ones, which stand out white
-        float st = exp(-d * dt); L += T * (1 - st) * S * _CloudTint * .98; wd += T * (1 - st) * t; ws += T * (1 - st); T *= st;
+        float st = exp(-d * step_); L += T * (1 - st) * S * _CloudTint * .98; wd += T * (1 - st) * t; ws += T * (1 - st); T *= st; last = step_; t += step_; deep++;
     }
     if (ws <= 1e-4) return float4(0, 0, 0, 1);
     dist = wd / ws; float3 aL, aT; Scatter(dir, 0, dist, 8, .5, aL, aT);

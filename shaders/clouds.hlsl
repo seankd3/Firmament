@@ -5,6 +5,7 @@ float4 _CloudA; // bottom, top, coverage, density
 float4 _CloudB; // steps, history weight, cirrus amount, max distance
 float3 _CloudTint; float3 _AmbUp, _AmbHz; float2 _Wind;
 static float gFine = 1; // how much fine cloud detail this distance can show
+static float gSunJit = .5; // where in each stretch towards the sun to look
 static float gFar = 0; // how much of the coarser billows stands in for it from high up
 float2 WeatherUv(float3 b) { return float2(atan2(b.z, b.x) / (2 * PI) + .5, asin(clamp(b.y, -1, 1)) / PI + .5); }
 
@@ -37,6 +38,6 @@ float Density(float3 bp, float h, float lod, bool detail, out float hf) {
 }
 float SunOd(float3 bp, float3 sb, float h, float smu, float lod) {
     bool far = gFar > .5; float od = 0, t = 0, st = far ? 170 : 55, x;
-    for (int i = 0; i < (far ? 3 : 5); i++) { float m = t + st * .5; float3 p = bp + sb * m; float hh = HeightAt(h, smu, m); if (hh > _CloudA.y) break; od += Density(p, hh, lod, i < 2, x) * st; t += st; st *= far ? 2.7 : 2.2; }
+    for (int i = 0; i < (far ? 3 : 5); i++) { float m = t + st * gSunJit; float3 p = bp + sb * m; float hh = HeightAt(h, smu, m); if (hh > _CloudA.y) break; od += Density(p, hh, lod, i < 2, x) * st; t += st; st *= far ? 2.7 : 2.2; }
     return od;
 }
