@@ -368,7 +368,7 @@ Only the Mun and Minmus keep the game's ground up to 9 km. This corrects 0.9.37,
 Ground steady while turning near the Mun (0.13 to 0.40%, stars). Launch smoke takes 26 steps instead of 36: 4.40 to 3.93 ms best for air, clouds and effects, settings taking turns in one scene (`scripts/snippets/ShaderTurns.csx`). Fewer steps in the
 reentry fire saved nothing measurable, and skipping clear air in the smoke did not either, so neither was kept. High ice cloud checked from just below: threads, not blotches. `docs/mun-bowls-0.9.42.png`, `docs/ice-cloud-0.9.42.png` (test build).
 
-**0.9.43, lighter at 4K.** Clouds, smoke and bounced light stop growing past 1300 lines (`LocalView.Sharp`). At 3840x2160, settings taking turns three times each on a busy PC, our mean GPU cost went from 12.2 to 10.3 ms on the pad and from 21.0 to 16.4 ms with
+**0.9.43, lighter at 4K.** Checked as installed (version, clean log, cockpit, pad, launch and Mun at 4K, woods; turning flicker 0.00%). Clouds, smoke and bounced light stop growing past 1300 lines (`LocalView.Sharp`). At 3840x2160, settings taking turns three times each on a busy PC, our mean GPU cost went from 12.2 to 10.3 ms on the pad and from 21.0 to 16.4 ms with
 engines lit, with no difference I could see side by side. 1080p is unchanged. Raw: `docs/race-4k-soft-0.9.43.txt` (its two hill views had not finished loading: ignore them).
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
