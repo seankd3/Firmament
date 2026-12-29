@@ -353,7 +353,7 @@ A Parallax speed race was tried on 2026-12-29 and gave up: the PC stayed too bus
 **0.9.38 and 0.9.39, fire, smoke, hulls and woods.** Reentry has a thin glowing shock ahead of the ship and a ragged wake that closes in behind it, and the hull shows through its own fire. Launch smoke is
 denser, shaded by the sun and by its own folds. Hull panels are slightly uneven, metal is brushed. High ice cloud is combed into threads. Around the Space Center woods stand in groves, clear of the runway, pad and buildings,
 and tree shade reaches farther when seen from higher up. The Space Center's painted contact shadows are hidden (they shone through smoke; ours are worked out from the scene) and its lamps are now covered by smoke and haze.
-Installed 0.9.38: version confirmed, clean log, turning flicker 0.00% at the pad, 0.95% in orbit (nearly all stars, a little on some clouds). GPU cost on a busy PC: launch 5 to 6 ms, reentry about 4.3 ms; the old version was not measured in the same scenes.
+Installed 0.9.39 checked in full (version, clean log, cockpit, pad, launch, reentry, woods, Space Center); 0.9.38 likewise: clean log, turning flicker 0.00% at the pad, 0.95% in orbit (nearly all stars, a little on some clouds). GPU cost on a busy PC: launch 5 to 6 ms, reentry about 4.3 ms; the old version was not measured in the same scenes.
 `docs/reentry-0.9.38.png`, `docs/launch-0.9.38.png`, `docs/space-center-0.9.39.png` (all test builds). `scripts/sky.sh` switches our fire off for its pictures and back on after; before that fix it left it off and the next reentry pictures showed the game's own.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
