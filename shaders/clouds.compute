@@ -70,9 +70,9 @@ float4 PackSample(float3 n) {
 float Dusk(float h, float smu) { float edge = -sqrt(2 * max(h, 0) / _R); return smoothstep(edge, edge + .075, smu); }
 // Lightning: inside tall storm cloud at night, a stretch of a cell lights up from within, flickers and is gone.
 float3 Flash(float3 bp, float h) {
-    float3 c = floor(bp / 26000); float at = _Time * 1.6 + Hash3(c).z * 40, beat = floor(at), in_ = frac(at); float3 r = Hash3(c + frac(beat * .0137) * 97); if (r.x < .84) return 0;
-    float4 w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(normalize((c + .5) * 26000)), 0); float storm = smoothstep(.62, .85, w.r) * smoothstep(.5, .8, w.g); if (storm <= 0) return 0;
-    float3 v = bp - (c + .3 + .4 * Hash3(c + r.y * 31)) * 26000; float reach = 2600 + 3200 * r.z, glow = exp(-dot(v, v) / (reach * reach)); return float3(.62, .74, 1.15) * glow * storm * exp(-in_ * 7) * (.35 + .65 * step(.45, frac(in_ * 9 + r.z))) * 11;
+    const float cell = 15000; float3 c = floor(bp / cell); float at = _Time * 1.5 + Hash3(c).z * 40, beat = floor(at), in_ = frac(at); float3 r = Hash3(c + frac(beat * .0137) * 97); if (r.x < .72) return 0;
+    float3 mid = (c + .25 + .5 * Hash3(c + r.y * 31)) * cell; float4 w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(normalize(mid)), 0); float storm = smoothstep(.55, .75, w.r) * smoothstep(.45, .7, w.g); if (storm <= 0) return 0;
+    float3 v = bp - mid; float reach = 1700 + 2400 * r.z, glow = exp(-dot(v, v) / (reach * reach)); return float3(.66, .76, 1.12) * glow * storm * exp(-in_ * 5) * (.3 + .7 * step(.4, frac(in_ * 7 + r.z))) * 14;
 }
 float4 Heaps(uint3 id, out float dist) {
     dist = 0;
