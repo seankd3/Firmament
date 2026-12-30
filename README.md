@@ -387,6 +387,9 @@ when the ship moves fast (now a Catmull-Rom lookup, trusted less while things mo
 **0.9.47, meadows up close.** Checked as installed (version, clean log, cockpit, pad, launch, meadow; turning flicker 0.14% among flowers, 0.00% elsewhere). Grass blades are broader; flower spikes are fewer, thicker and rounder, with larger bells that shade each other. Storm lightning is brighter but still all but invisible: only about 3% of the world's cloud counted as storm (fixed after this build). Tylo is clean at 5 and 7.5 km (test build). The sunset "jumps" of `scripts/dusk.sh` were clouds
 passing the horizon: seen frame by frame, sky and clouds go from gold to red to dark without a step (`docs/sunset-0.9.46.png`). Two Parallax hill pictures (`run/shots/par44_gt_hills*.png`) were overwritten by ours; the side-by-side in `docs/versus-parallax-0.9.44.jpg` was made before that.
 
+**0.9.48, storms that flash.** Lightning now looks at the weather where it strikes, in 15 km cells, so real storms light up: a white-violet heart whose light soaks out through the cloud, gone in a fraction of a second. Night side only. Red daisies no longer glow.
+Checked as installed (version, clean log, cockpit, pad, highland meadow, night hurricane from three sides; turning flicker 0.00% in the meadow, 0.19% over the night side). Orbit over night storms 5.3 ms on a busy PC. `docs/night-storms-0.9.48.png`. `scripts/snippets/Flashes.csx` watches a view and keeps the moments that brightened most.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
