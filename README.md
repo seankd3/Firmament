@@ -390,6 +390,11 @@ passing the horizon: seen frame by frame, sky and clouds go from gold to red to 
 **0.9.48, storms that flash.** Lightning now looks at the weather where it strikes, in 15 km cells, so real storms light up: a white-violet heart whose light soaks out through the cloud, gone in a fraction of a second. Night side only. Red daisies no longer glow.
 Checked as installed (version, clean log, cockpit, pad, highland meadow, night hurricane from three sides; turning flicker 0.00% in the meadow, 0.19% over the night side). Orbit over night storms 5.3 ms on a busy PC. `docs/night-storms-0.9.48.png`. `scripts/snippets/Flashes.csx` watches a view and keeps the moments that brightened most.
 
+**0.9.49 and 0.9.50, pines with body, real coasts from high up.** Each bough of a near conifer is crossed by a second, narrower one, so it has thickness from any side. On ocean worlds ground beyond 12 to 32 km takes its colour from the planet map with noise-frayed edges: the game paints distant
+beaches in blobs kilometres wide, which I had taken for blurred clouds (they stayed with clouds switched off). So 0.9.46 fixed the clouds only; this fixes the ground. Haze seen looking down eases off from 21 km up instead of at the top of the air. `docs/coasts-before-after-0.9.50.jpg`, `docs/pine-wood-0.9.50.png`.
+0.9.50 checked as installed (version, clean log, cockpit, pad, reentry, 66/72/100 km, Laythe, woods; turning flicker 0.00% in the woods, 0.08% in reentry). Open: once, straight after a jump from Laythe, the hills showed the sea's surface where the ground should be; three later visits from the launch pad were sound. Not explained.
+A test camera moved by hand leaves the game's distant-sky camera behind and can show a white band in the sky; the game's own camera does not. The toned-down red daisies were not caught close up.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
