@@ -13,6 +13,7 @@ float N(float2 p) { float2 i = floor(p), f = p - i; f = f * f * (3 - 2 * f); ret
 struct Leaf { float3 q, n, flat; /* the card's own plane */ float3 mid; // where it is fixed
     float2 uv; float kind, shade; float3 dye; };
 Leaf Part(uint t, uint k, float seed, uint species) {
+    bool twin = t >= 200; if (twin) t -= 200; // close by, every bough of a conifer is crossed by a second, narrower one, so it has a body from any side
     if (_TreeFar > 0) { uint j = t >> 1; j = j < 27 ? j * 3 + 1 + (j % 3 == 1 ? 1 : 0) : j < 30 ? 90 + (j - 27) * 2 : 96 + (j - 30); t = j * 2 + (t & 1); }
     static const float2 C[6] = { {-1,-1}, {1,-1}, {-1,1}, {-1,1}, {1,-1}, {1,1} }; Leaf l = (Leaf)0; bool done = false; l.n = float3(0, 1, 0); l.dye = 1; float2 c = C[(t & 1) * 3 + k]; uint m = t >> 1; float sn, cs; float r1 = H(float2(m + 1, seed * 91)), r2 = H(float2(m * 3 + 7, seed * 57)), r3 = H(float2(m * 5 + 2, seed * 33));
     l.uv = c;
@@ -33,13 +34,13 @@ Leaf Part(uint t, uint k, float seed, uint species) {
         if (!done) { m -= 80; uint s = m / 5, h = m % 5; sincos((h + (c.x > 0)) * 1.25664, sn, cs); float y = (s + (c.y > 0)) / 4.0, w = lerp(.0165, .0105, sqrt(y)) * (y <= 0 ? 1.45 : 1); l.q = float3(cs * w + .11 * sin(seed * 9) * y * y, y * .85, sn * w); l.n = float3(cs, 0, sn); l.kind = 5; l.shade = .95; l.dye = float3(1.05, 1.05, 1.12); done = true; }
     } else { // conifer: ninety drooping branches round a dark heart
         if (m < 90) {
-            float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.25, .04, f) * (.8 + .4 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0));
-            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * .5 + .008) - float3(0, abs(c.x) * len * .1 * u, 0); l.flat = normalize(cross(d, side)); l.mid = float3(0, y, 0) + d * len * .4; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.18, 1, u * u) * lerp(.8, 1, f); l.dye = lerp(.95, 1.45, r3) * lerp(float3(.8, .92, 1.05), float3(1.02, 1, .86), u); done = true;
+            float f = (m + .5) / 90, y = lerp(.1, .96, pow(f, .85)), len = lerp(.25, .04, f) * (.8 + .4 * r1), roll = (r2 - .5) * 1.7, u = c.y * .5 + .5; sincos(m * 2.39996 + seed * 6.283, sn, cs); float3 d = float3(cs, -.18 - .3 * (1 - f) + r3 * .16, sn), side = normalize(float3(-sn, 0, cs) + float3(0, roll, 0)); if (twin) { side = normalize(cross(d, side)); len *= .93; }
+            l.q = float3(0, y, 0) + d * len * u + side * c.x * (len * (twin ? .3 : .5) + .008) - float3(0, abs(c.x) * len * .1 * u, 0); l.flat = normalize(cross(d, side)); l.mid = float3(0, y, 0) + d * len * .4; l.uv = float2(c.x, u); l.kind = 2; l.n = normalize(float3(cs, .55, sn) + side * c.x * .25); l.shade = lerp(.34, 1, u * u) * lerp(.8, 1, f); l.dye = lerp(.95, 1.45, r3) * (twin ? (c.x * side.y > 0 ? 1.15 : .84) : 1) /* lit above, dark below */ * lerp(float3(.8, .92, 1.05), float3(1.02, 1, .86), u); done = true;
         }
         if (!done) { m -= 90; if (m < 6) { sincos((m + (c.x > 0)) * 1.0472, sn, cs); float y = c.y > 0, w = lerp(.022, .002, y); l.q = float3(cs * w, y * .95, sn * w); l.n = float3(cs, 0, sn); l.shade = .7; done = true; }
         if (!done && m < 10) { uint s = t - 192; sincos((s + (k == 2)) * .7854, sn, cs); l.q = k == 0 ? float3(0, .93, 0) : float3(cs * .055, .13, sn * .055); l.n = float3(cs, .3, sn); l.kind = 4; l.shade = .4; done = true; } }
     }
-    if (!done) l.kind = -1; return l;
+    if (!done || (twin && (species != 0 || m >= 90))) l.kind = -1; return l;
 }
 void Frame(Blade b, out float3 a, out float3 d) { float3 e = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), g = cross(b.up, e); float s, c; sincos(b.turn, s, c); a = e * c + g * s; d = cross(a, b.up); }
 V TreeV(uint v : SV_VertexID, uint i : SV_InstanceID) {
