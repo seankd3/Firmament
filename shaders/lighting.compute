@@ -90,6 +90,12 @@ Surf Load(uint2 px, float2 uv, float z) {
     }
     if (_Ocean > 0 && _DetailOn > 0 && abs(_ClassTex[px] - .5) < .1 && a.g > a.r * 1.04 && a.g > a.b * 1.35) s.alb *= lerp(.5, 1, smoothstep(18, 58, s.z)); // between the stems it is dark
     if (_HasBody <= 0 && abs(_ClassTex[px] - .5) < .1) FromMap(s.n, s.alb, s.p, s.z);
+    if (_HasBody > 0 && _HasMap > 0 && _Ocean > 0 && s.z > 12000 && abs(_ClassTex[px] - .5) < .1) { // far off, the game paints beaches and rock in blobs kilometres wide: take the colour from the planet's map, its texels' edges frayed by noise
+        float3 d_ = normalize(mul((float3x3)_ToBody, s.p) + _BodyCam * (_R + _CamH)), b_ = d_ * _R, e_ = normalize(cross(float3(0, 1, 0), d_)), no_ = cross(d_, e_); float px_ = s.z * 2 / (_Proj.y * _Size.y), texel = 2 * PI * _R / max(_MapWidth, 1);
+        float2 fray = (_Base.SampleLevel(sampler_LinearRepeat, b_ / 9000, max(0, log2(px_ * 128 / 9000))).gb - .5) * 1.5 + (_Base.SampleLevel(sampler_LinearRepeat, b_.yzx / 2700 + .4, max(0, log2(px_ * 128 / 2700))).gb - .5) * .8;
+        float2 m_ = float2(.25 - atan2(d_.z, d_.x) / (2 * PI), asin(d_.y) / PI + .5) + fray * texel / (2 * PI * _R) * float2(-1 / max(length(d_.xz), .1), 2); float4 far_ = Curved(_PlanetTex, m_, max(0, log2(px_ / texel)));
+        s.alb = lerp(s.alb, ToLin(far_.rgb), smoothstep(12000, 32000, s.z)); }
+
     if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
     bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
     // KSP paints its grassland the colour of straw. Where a green is that yellow, bring it to living grass; deeper greens, as on

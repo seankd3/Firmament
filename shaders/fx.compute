@@ -34,7 +34,7 @@ void Plasma(float3 dir, float tMax, float jit, inout float3 L) { // pale vapour 
     float b = dot(dir, f), den = 1 - b * b, tc = den > 1e-4 ? (dot(c, dir) - b * dot(c, f)) / den : s.x, hw = R * 3.4 / max(sqrt(den), .08); s = float2(max(s.x, tc - hw), min(s.y, tc + hw)); if (s.x >= s.y) return; const int N = 40; float dt = (s.y - s.x) / N;
     for (int i = 0; i < N; i++) {
         float3 q = dir * (s.x + dt * (i + jit)) - c; float x = dot(q, f) + nose * 1.12; if (x < 0 || x > tail) continue; float r = length(q - f * dot(q, f)), u = x / tail;
-        float shell = lerp(R * 1.06 * sqrt(saturate(x / (nose * 1.1))) * (1 + .5 * u) + R * .04, R * .95 * sqrt(x / (nose * 1.1)) + R * .05, _PlasmaC.z) /* at entry the shock is an open bowl that never bends back */, w = max(R * lerp(.07, .3, saturate(u * 1.5)) * lerp(1, .4, _PlasmaC.z), dt * .9); // never thinner than the march can see
+        float shell = lerp(R * 1.06 * sqrt(saturate(x / (nose * 1.1))) * (1 + .5 * u) + R * .04, R * .95 * sqrt(x / (nose * 1.1)) + R * .05, _PlasmaC.z) /* at entry the shock is an open bowl that never bends back */, w = max(R * lerp(.07, .3, saturate(u * 1.5)) * lerp(1, .4, _PlasmaC.z), dt * 1.5); // never thinner than the march can see
         if (abs(r - shell) > w * 2.4) continue; // nowhere near the shell
         float3 nq = (q - f * _PlasmaC.w * 160) / (R * 2.6); nq -= f * dot(nq, f) * .88; float n = _Base.SampleLevel(sampler_LinearRepeat, nq, 0).r, n2 = _Detail.SampleLevel(sampler_LinearRepeat, nq * 2.3, 0).r; float tear = lerp(1, pow(saturate((n * .8 + n2 * .5 - .45) * 2.4), 2) * 1.6, saturate(u * 7));
         float e = exp(-pow((r - shell) / w, 2)) * tear * pow(1 - u, 3) * (.4 + 5 * exp(-x / (nose * .55 + .1)));
