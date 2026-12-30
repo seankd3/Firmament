@@ -11,7 +11,7 @@ namespace Firmament
     public class LocalView : MonoBehaviour
     {
         static readonly HashSet<string> Streaky = new HashSet<string> { "Moho", "Gilly", "Ike", "Dres", "Tylo", "Vall", "Bop", "Pol", "Eeloo" }; // stock ground that smears into stripes and blocks beyond a kilometre or so
-        const float CloudHistory = .9f, SunE = 3.0f; const int MaxBlades = 320000;
+        public static float CloudHistory = .9f; const float SunE = 3.0f; const int MaxBlades = 320000;
         static Options O => Options.Now;
         public static float Sharp = 1300; float CloudSteps => Mathf.Lerp(24, 60, O.Quality); float CloudScale => O.Quality > .8f ? .5f : O.Quality > .4f ? .4f : .3f;
         readonly Exhaust fire = new Exhaust(); ComputeBuffer blades, bladeArgs, claims, stones, stoneArgs, trees, treeArgs, forest, forestTag, rest, root; MaterialPropertyBlock farTrees; bool drawSun; Vector3d sunAt; double wrapped = -1; Vector3d rootedAt; CommandBuffer lawn; ComputeShader fx, grass;
