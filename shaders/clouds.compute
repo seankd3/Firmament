@@ -68,6 +68,12 @@ float4 PackSample(float3 n) {
 }
 // The last light on a cloud dies away over a few degrees; the lookup table ends it at a line.
 float Dusk(float h, float smu) { float edge = -sqrt(2 * max(h, 0) / _R); return smoothstep(edge, edge + .075, smu); }
+// Lightning: inside tall storm cloud at night, a stretch of a cell lights up from within, flickers and is gone.
+float3 Flash(float3 bp, float h) {
+    float3 c = floor(bp / 26000); float at = _Time * 1.6 + Hash3(c).z * 40, beat = floor(at), in_ = frac(at); float3 r = Hash3(c + frac(beat * .0137) * 97); if (r.x < .9) return 0;
+    float4 w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(normalize((c + .5) * 26000)), 0); float storm = smoothstep(.62, .85, w.r) * smoothstep(.5, .8, w.g); if (storm <= 0) return 0;
+    float3 v = bp - (c + .3 + .4 * Hash3(c + r.y * 31)) * 26000; float reach = 2600 + 3200 * r.z, glow = exp(-dot(v, v) / (reach * reach)); return float3(.62, .74, 1.15) * glow * storm * exp(-in_ * 7) * (.35 + .65 * step(.45, frac(in_ * 9 + r.z))) * 2.4;
+}
 float4 Heaps(uint3 id, out float dist) {
     dist = 0;
     float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0);
@@ -103,6 +109,7 @@ float4 Heaps(uint3 id, out float dist) {
         float day = saturate(Lum(SunTrans(h, smu)) * 2);
         S += lerp(_AmbHz * .55, _AmbUp * 1.1, hf) * .28 * lerp(.35, 1, saturate(1 - d * 30));
         S *= lerp(1, lerp(float3(.4, .5, .62), float3(1.42, 1.44, 1.42), smoothstep(.04, .62, hf)), gFar); // from high up low tops sit in the blue shade of tall ones, which stand out white
+        if (smu < .02) S += Flash(bp, h) * smoothstep(.02, -.12, smu);
         float st = exp(-d * step_); L += T * (1 - st) * S * _CloudTint * .98; wd += T * (1 - st) * t; ws += T * (1 - st); T *= st; last = step_; t += step_; deep++;
     }
     if (ws <= 1e-4) return float4(0, 0, 0, 1);

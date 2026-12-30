@@ -32,3 +32,23 @@ void MapGround(Texture2D<float4> tex, Texture2D<float4> nrm, float3 d, float2 m,
     if (map) n = normalize(n + _SunDir * max(0, .3 * saturate(dot(plain, _SunDir)) - dot(n, _SunDir)) * w); // the map exaggerates cliffs: by day even a slope turned away keeps the light its surroundings throw on it
     float tone = ((t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z); float3 mean = ToLin(tex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), tint = map ? lerp(mean, ToLin(a.rgb), .55) : alb; /* the map's patches are drawn for a distant eye and look like holes up close */ alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w) * clamp(1 + pit * gPits, .75, 1.3) * lerp(1, .1 + .9 * gShade, gPits);
 }
+
+// Water leaves its mark on every slope that has weather: gullies that run downhill and branch as they shrink. After the idea of Rune Skovbo
+// Johansen's erosion filter (blog.runevision.com, 2026), written afresh for shading: stripes laid along the slope in jittered cells, each size
+// steered by the ones above it. Nothing flows and nothing is stored, so it costs the same anywhere on a world.
+float2 Stripes(float3 q, float3 across) { // cosine: ridge to crease; sine: which side of one we are on
+    float3 i = floor(q), f = q - i, u = f * f * (3 - 2 * f); float2 v = 0;
+    for (int k = 0; k < 8; k++) { float3 o = float3(k & 1, (k >> 1) & 1, k >> 2), w = lerp(1 - u, u, o); float sn, cs; sincos(dot(f - o - (Hash3(i + o + 3.1) - .5) * .7, across) * 5.6, sn, cs); v += w.x * w.y * w.z * float2(cs, sn); }
+    float l = length(v); return v * min(1, 2 * l) / max(l, 1e-4);
+}
+// b: where, n: the lie of the land, up: straight up, all in the planet's frame. Returns the new normal; carve: -1 in a crease, 1 on a ridge.
+float3 Gullies(float3 b, float3 n, float3 up, float px, float away, out float carve) {
+    carve = 0; float3 down = n - up * dot(n, up); float steep = length(down) / max(dot(n, up), .2), mask = 1 - saturate(1 - (steep - .1) * 2.2); mask = 1 - (1 - mask) * (1 - mask); if (mask <= .002) return n;
+    float3 flow = down / max(length(down), 1e-4) * max(steep, .35), bend = 0; float cell = 1500, strength = .34, sum = 0;
+    for (int o = 0; o < 6; o++, cell *= .47, strength *= .9) {
+        float k = saturate(1.8 - px * 9 / cell) * smoothstep(.35, 1.1, away / cell); if (px * 5 > cell) break; float3 across = normalize(cross(up, flow)); float2 s = Stripes(b / cell, across);
+        bend += across * s.y * strength * mask * k; carve += s.x * mask * k * (o < 1 ? .5 : .8); sum += o < 1 ? .5 : .8; flow += across * clamp(s.y * 3, -1, 1) * strength * .9;
+        float side = saturate(abs(s.y)), next = 1 - (1 - side) * (1 - side); mask = (1 - pow(1 - saturate(mask), 1.5)) * lerp(.35, 1, next); // smaller ones start on the flanks, never across a ridge
+    }
+    carve /= max(sum, 1); return normalize(n + bend * min(1, steep * 2.2));
+}
