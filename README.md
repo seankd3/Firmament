@@ -378,6 +378,9 @@ back when it meets a cloud and takes its face in steps of 110 m or 1.3% of the d
 GPU cost over mountains 4.02 ms with ground detail against 3.87 without, on a busy PC, so within the noise. Tall storm clouds flicker from inside at night. Spruce boughs are ragged and their twigs uneven. `docs/gullies-before-after-0.9.45.jpg` (test build).
 0.9.44 in motion: after flying 3.8 km at 8 m a frame over woods, 0.6 to 1.5% of the picture was still arriving at each stop; over the Mun 0.1 to 1.3%. `scripts/dusk.sh` runs the sun down and looks for jumps in brightness.
 
+**0.9.44 beside Parallax** (stock settings, with the free rivals): `docs/versus-parallax-0.9.44.jpg`, ours left. By eye ours ahead on the Mun, launch and reentry fire; Parallax ahead on flowers and grass blades close up, rock texture on the Mun, and
+sharpness of ground and cloud during reentry, where ours smears. The two sets' exposures differ (theirs came out dark). Their launch pad clouds were blown out to plain white in our copy, a fault of this install, so the pad views are left out and prove nothing.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with

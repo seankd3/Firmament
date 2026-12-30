@@ -5,6 +5,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"; I=$ROOT/instances/${INST:-re
 free_gb() { awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo; }
 free_video() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits; }
 until [ "$(free_gb)" -ge "${NEED_GB:-20}" ] && [ "$(free_video)" -ge "${NEED_VIDEO:-3000}" ]; do sleep 15; done; echo "memory ok: $(free_gb) GB, video $(free_video) MB"
+while turn | grep -q ' ksp-gfx '; do sleep 5; done # the last game may still be leaving the queue, which takes one of us at a time
 rm -f run/player.log; TURN_GPU=1 TURN_LIMIT=90m nohup turn ksp-gfx "cd $ROOT && scripts/launch.sh ${INST:-retooled} ${W:-1920} ${H:-1080}" > run/launch.out 2>&1 &
 ( sleep 60; while sleep 2; do P=$(pgrep -f '^Z:.*ksp-graphics.*KSP_x64.exe'); [ -z "$P" ] && { [ -n "${SEEN:-}" ] && exit; continue; }; SEEN=1; if [ "$(free_gb)" -lt 10 ]; then echo "low memory: closing the test game" >> run/up.out; kill $P; exit; fi; done ) >/dev/null 2>&1 &
 GUARD=$!
