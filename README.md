@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.45.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.46.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -380,6 +380,9 @@ GPU cost over mountains 4.02 ms with ground detail against 3.87 without, on a bu
 
 **0.9.44 beside Parallax** (stock settings, with the free rivals): `docs/versus-parallax-0.9.44.jpg`, ours left. By eye ours ahead on the Mun, launch and reentry fire; Parallax ahead on flowers and grass blades close up, rock texture on the Mun, and
 sharpness of ground and cloud during reentry, where ours smears. Edge smoothing is not the cause: the smear is the same with it off. The two sets' exposures differ (theirs came out dark). Their launch pad clouds were blown out to plain white in our copy, a fault of this install, so the pad views are left out and prove nothing.
+
+**0.9.46, sharp clouds in fast flight, rubble on the moons.** Clouds went soft during reentry for two reasons: their fine detail faded from 22 km out (now from 50 km), and the blend with earlier frames was looked up with a plain filter, which softens a little more each frame
+when the ship moves fast (now a Catmull-Rom lookup, trusted less while things move). Detail farther out costs nothing measurable (best 4.97/4.84/5.57 ms against 5.07/5.04/5.22). Airless ground has broken rock between the craters at two finer sizes.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
