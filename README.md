@@ -1,7 +1,7 @@
 # Firmament
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.46.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.47.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -383,6 +383,9 @@ sharpness of ground and cloud during reentry, where ours smears. Edge smoothing 
 
 **0.9.46, sharp clouds in fast flight, rubble on the moons.** Checked as installed (version, clean log, cockpit, pad, reentry, orbit, Mun, Vall, Tylo near the ground, Dres; turning flicker 0.00% at the pad, 0.06% in reentry, 0.33% in orbit, mostly stars). Clouds went soft during reentry for two reasons: their fine detail faded from 22 km out (now from 50 km), and the blend with earlier frames was looked up with a plain filter, which softens a little more each frame
 when the ship moves fast (now a Catmull-Rom lookup, trusted less while things move). Detail farther out costs nothing measurable (best 4.97/4.84/5.57 ms against 5.07/5.04/5.22). Airless ground has broken rock between the craters at two finer sizes. Streaky worlds now switch to their planet map between 350 m and 1.5 km: Tylo still showed stripes at 1 to 3 km. That exact view was not retaken after the change. `docs/reentry-clouds-0.9.46.png`, `docs/mun-rubble-0.9.46.png`.
+
+**0.9.47, meadows up close.** Grass blades are broader; flower spikes are fewer, thicker and rounder, with larger bells that shade each other. Storm lightning is brighter and more frequent. Tylo is clean at 5 and 7.5 km (test build). The sunset "jumps" of `scripts/dusk.sh` were clouds
+passing the horizon: seen frame by frame, sky and clouds go from gold to red to dark without a step (`docs/sunset-0.9.46.png`). Two Parallax hill pictures (`run/shots/par44_gt_hills*.png`) were overwritten by ours; the side-by-side in `docs/versus-parallax-0.9.44.jpg` was made before that.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
