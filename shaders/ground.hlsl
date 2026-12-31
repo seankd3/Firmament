@@ -30,7 +30,9 @@ void MapGround(Texture2D<float4> tex, Texture2D<float4> nrm, float3 d, float2 m,
     [branch] if (px < 60) { holes += Pits(b, 1, 560, 23, px, pit) + Pits(b, 2, 230, 91, px, pit); [branch] if (px < 9) holes += Pits(b, 0, 94, 53, px, pit) + Pits(b, 1, 37, 7, px, pit); }
     // Broken rock and old rubble between the craters, from hillocks down to boulders: each size shows only while a pixel can hold it.
     float rough_ = 0; float3 rub = 0; [branch] if (px < 60) { float2 kr = saturate(1.7 - px / float2(38, 9)) * smoothstep(float2(120, 30), float2(700, 160), gAway); float4 r0 = _Base.SampleLevel(sampler_LinearRepeat, b / 1150 + .13, max(0, log2(px * 128 / 1150))), r1 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 270 + .57, max(0, log2(px * 128 / 270))), r2 = _Base.SampleLevel(sampler_LinearRepeat, b.yzx / 1730 + .4, max(0, log2(px * 128 / 1730)));
-        rub = ((r0.rga - .5) * .3 + (r2.arg - .5) * .16) * kr.x + (r1.rga - .5) * .26 * kr.y; rough_ = (r0.r + r2.r - 1) * .2 * kr.x + (r1.r - .5) * .22 * kr.y; /* mixed at unrelated sizes: one alone shows its cells, like cobbles */ }
+        rub = ((r0.rga - .5) * .4 + (r2.arg - .5) * .2) * kr.x + (r1.rga - .5) * .36 * kr.y; rough_ = (r0.r + r2.r - 1) * .3 * kr.x + (r1.r - .5) * .32 * kr.y; /* mixed at unrelated sizes: one alone shows its cells, like cobbles */
+        // Boulders and broken ledges: noise folded at its middle has sharp crests, as rock has and dunes do not.
+        [branch] if (px < 7) { float ks = saturate(1.7 - px / 4) * smoothstep(12, 70, gAway); float4 r3 = _Base.SampleLevel(sampler_LinearRepeat, b / 83 + .29, max(0, log2(px * 128 / 83))), r4 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 191 + .71, max(0, log2(px * 128 / 191))); float3 fold = (abs(r3.rga - .5) + abs(r4.gar - .5)) * 2 - .3; float field_ = smoothstep(.42, .62, r1.g * .6 + r4.r * .4); /* in fields, with smooth dust between */ rub += fold * .3 * ks * field_; rough_ += (fold.x - .1) * .4 * ks * field_; } }
     float3 bump = mul(((t0 - .45) * .34 * k.x + (t1 - .45) * .28 * k.y + (t2 - .45) * .2 * k.z) * w + (holes + rub) * gPits, (float3x3)_ToBody); n = normalize(lerp(n, plain, (map ? .35 + .45 * saturate(1 - dot(plain, _SunDir) * 1.6) : 0) * w) + (bump - n * dot(bump, n)) * saturate(dot(plain, _SunDir) * 2.5)); /* low sun turns small bumps into black specks */
     if (map) n = normalize(n + _SunDir * max(0, .3 * saturate(dot(plain, _SunDir)) - dot(n, _SunDir)) * w); // the map exaggerates cliffs: by day even a slope turned away keeps the light its surroundings throw on it
     float tone = ((t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z); float3 mean = ToLin(tex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), tint = map ? lerp(mean, ToLin(a.rgb), .55) : alb; /* the map's patches are drawn for a distant eye and look like holes up close */ alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w) * clamp(1 + (pit + rough_) * gPits, .7, 1.35) * lerp(1, .1 + .9 * gShade, gPits);
@@ -46,10 +48,10 @@ float2 Stripes(float3 q, float3 across) { // cosine: ridge to crease; sine: whic
 }
 // b: where, n: the lie of the land, up: straight up, all in the planet's frame. Returns the new normal; carve: -1 in a crease, 1 on a ridge.
 float3 Gullies(float3 b, float3 n, float3 up, float px, float away, out float carve) {
-    carve = 0; float3 down = n - up * dot(n, up); float steep = length(down) / max(dot(n, up), .2), mask = 1 - saturate(1 - (steep - .1) * 2.2); mask = 1 - (1 - mask) * (1 - mask); if (mask <= .002) return n;
+    carve = 0; float3 down = n - up * dot(n, up); float steep = length(down) / max(dot(n, up), .2), mask = 1 - saturate(1 - (steep - .1) * 2.2); mask = 1 - (1 - mask) * (1 - mask); if (mask <= .03) return n;
     float3 flow = down / max(length(down), 1e-4) * max(steep, .35), bend = 0; float cell = 1500, strength = .34, sum = 0;
     for (int o = 0; o < 6; o++, cell *= .47, strength *= .9) {
-        float k = saturate(1.8 - px * 9 / cell) * smoothstep(.35, 1.1, away / cell); if (px * 5 > cell) break; float3 across = normalize(cross(up, flow)); float2 s = Stripes(b / cell, across);
+        float k = saturate(1.8 - px * 9 / cell) * smoothstep(.35, 1.1, away / cell); if (px * 5 > cell || mask < .04) break; float3 across = normalize(cross(up, flow)); float2 s = Stripes(b / cell, across);
         bend += across * s.y * strength * mask * k; carve += s.x * mask * k * (o < 1 ? .5 : .8); sum += o < 1 ? .5 : .8; flow += across * clamp(s.y * 3, -1, 1) * strength * .9;
         float side = saturate(abs(s.y)), next = 1 - (1 - side) * (1 - side); mask = (1 - pow(1 - saturate(mask), 1.5)) * lerp(.35, 1, next); // smaller ones start on the flanks, never across a ridge
     }

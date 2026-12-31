@@ -63,6 +63,7 @@ void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
 // Gravel and grit on bare ground, close to the eye: rounded grains of two sizes with gaps between them.
 float Grit(float3 b) { float3 q = b / 1.3 + _DetOrg[0].xyz; float a = _Detail.SampleLevel(sampler_LinearRepeat, q * 3, 0).r, c = _Detail.SampleLevel(sampler_LinearRepeat, q.zxy * 7, 0).r; return smoothstep(.52, .8, a) * .7 + smoothstep(.5, .85, c) * .35; }
 float _TreeReach; float4x4 _Ship; float _ShipR; // from camera-relative space to the ship's own axes, and how far the ship reaches
+float _TestA; // while measuring: 1 takes the older, dearer ways
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
@@ -94,7 +95,10 @@ Surf Load(uint2 px, float2 uv, float z) {
         float3 d_ = normalize(mul((float3x3)_ToBody, s.p) + _BodyCam * (_R + _CamH)), b_ = d_ * _R, e_ = normalize(cross(float3(0, 1, 0), d_)), no_ = cross(d_, e_); float px_ = s.z * 2 / (_Proj.y * _Size.y), texel = 2 * PI * _R / max(_MapWidth, 1);
         float2 fray = (_Base.SampleLevel(sampler_LinearRepeat, b_ / 9000, max(0, log2(px_ * 128 / 9000))).gb - .5) * 1.5 + (_Base.SampleLevel(sampler_LinearRepeat, b_.yzx / 2700 + .4, max(0, log2(px_ * 128 / 2700))).gb - .5) * .8;
         float2 m_ = float2(.25 - atan2(d_.z, d_.x) / (2 * PI), asin(d_.y) / PI + .5) + fray * texel / (2 * PI * _R) * float2(-1 / max(length(d_.xz), .1), 2); float4 far_ = Curved(_PlanetTex, m_, max(0, log2(px_ / texel)));
-        s.alb = lerp(s.alb, ToLin(far_.rgb), smoothstep(12000, 32000, s.z)); }
+        float take = smoothstep(12000, 32000, s.z); float3 land_ = ToLin(far_.rgb);
+        float2 k_ = saturate(1.7 - px_ / float2(420, 120)); float4 q0 = _Base.SampleLevel(sampler_LinearRepeat, b_.zxy / 15000 + .21, max(0, log2(px_ * 128 / 15000))), q1 = _Base.SampleLevel(sampler_LinearRepeat, b_ / 4100 + .63, max(0, log2(px_ * 128 / 4100)));
+        float steep_ = saturate((1 - dot(mul((float3x3)_ToBody, s.n), d_)) * 9 - .12 + (q1.g - .5) * .5), dry_ = smoothstep(.12, .3, far_.a); land_ *= clamp(1 + ((q0.g - .5) * .55 * k_.x + (q1.r - .5) * .6 * k_.y) * (1 - dry_), .6, 1.5); /* woods, fields and bare patches; water and beaches stay clean */ land_ = lerp(land_, Lum(land_) * .55 + float3(.05, .044, .04), steep_ * .7 * (1 - dry_)); // cliffs show their rock
+        float3 bump_ = ((q0.rgb - .5) * .2 * k_.x + (q1.gba - .5) * .22 * k_.y) * (1 - dry_) * take; s.n = normalize(s.n + mul(bump_ - d_ * dot(bump_, d_), (float3x3)_ToBody)); s.alb = lerp(s.alb, land_, take); }
 
     if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
     bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
@@ -166,7 +170,7 @@ float TreeShade(float3 p, float3 n, float jit) {
     float2 uv = PxToUv(id.xy, _Low); int2 px = uv * _Size.xy; float dz = _DepthTex[px]; if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
     float z = EyeDepth(dz); float3 p = float3((uv * 2 - 1) / _Proj, 1) * z, v = -normalize(p), n = mul((float3x3)_ViewRot, normalize(_G2[px].xyz * 2 - 1));
     float rad = clamp(z * .14, _Reach, 400), thick = rad * .12; float2 rUv = rad * _Proj * .5 / z; rUv = min(rUv, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
-    int S = abs(_ClassTex[px] - 1) < .1 ? 1 : 2; for (int s = 0; s < S; s++) { // blades and leaves are too thin and busy to show a second slice
+    int S = abs(_ClassTex[px] - 1) < .1 || (_TestA < .5 && z > 700) ? 1 : 2; for (int s = 0; s < S; s++) { // blades and leaves are too thin and busy to show a second slice, and far country is smooth enough without
         float ph = (s + jit) * PI / S; float2 om = float2(cos(ph), sin(ph)); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * acos(cn); uint occ = 0;
         for (int side = 0; side < 2; side++) { float dr = side ? 1 : -1;
             for (int i = 0; i < 6; i++) { float f = (i + j2) / 6; f = f * f + .012; float2 q = uv + om * dr * f * rUv; if (any(q < 0) || any(q > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, q, 0); if (d <= 0) continue; float qz = EyeDepth(d); float3 sp = float3((q * 2 - 1) / _Proj, 1) * qz, dl = sp - p; float l2 = dot(dl, dl); if (l2 > rad * rad * 2.5) continue; float il = rsqrt(l2 + 1e-8);
@@ -184,14 +188,14 @@ float TreeShade(float3 p, float3 n, float jit) {
     s /= ws; m1 /= 13; m2 = sqrt(max(m2 / 13 - m1 * m1, 0)); float4 pc = mul(_Reproj, float4(Ray(uv) * z, 1)); float2 pu = pc.xy / pc.w * .5 + .5; float w = pc.w > 0 && all(pu > 0) && all(pu < 1) ? _LightP.z : 0;
     float4 h = clamp(_GiHist.SampleLevel(sampler_LinearClamp, pu, 0), m1 - m2 * 1.5, m1 + m2 * 1.5); _Out[id.xy] = lerp(s, h, w);
 }
-float4 GiAt(float2 uv, float z, float3 n) {
+float4 GiAt(float2 uv, float z, float3 n, bool plain) { // plain: open ground and leaves, where neighbours that lie as far away are the same surface, or too busy to tell apart
     float2 p = uv * _Low.xy - .5; int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0;
-    for (int i = 0; i < 4; i++) { int2 o = int2(i & 1, i >> 1), q = clamp(b + o, 0, int2(_Low.xy) - 1); float2 qu = (q + .5) * _Low.zw; float qz = EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, qu, 0), 0)); float3 qn = _G2.SampleLevel(sampler_PointClamp, qu, 0).xyz * 2 - 1; float2 w2 = lerp(1 - f, f, o); float w = (w2.x * w2.y + .01) * (exp(-abs(qz - z) / (z * .01 + .01)) * pow(saturate(dot(n, qn)), 8) + 1e-4); s += _GiTex[q] * w; ws += w; }
+    for (int i = 0; i < 4; i++) { int2 o = int2(i & 1, i >> 1), q = clamp(b + o, 0, int2(_Low.xy) - 1); float2 qu = (q + .5) * _Low.zw; float qz = EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, qu, 0), 0)); float2 w2 = lerp(1 - f, f, o); float w = exp(-abs(qz - z) / (z * .01 + .01)); [branch] if (!plain) w *= pow(saturate(dot(n, _G2.SampleLevel(sampler_PointClamp, qu, 0).xyz * 2 - 1)), 8); w = (w2.x * w2.y + .01) * (w + 1e-4); s += _GiTex[q] * w; ws += w; }
     return s / ws;
 }
 [numthreads(8,8,1)] void Combine(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(ToGam(c), 1); return; }
-    Surf s = Kept(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
+    Surf s = Kept(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n, _TestA < .5 && (_ClassTex[id.xy] > .9 || abs(_ClassTex[id.xy] - .5) < .1)); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
     float3 multi = max(ao, ((ao * (2.0404 * s.alb - .3324) - 4.7951 * s.alb + .6417) * ao + 2.7552 * s.alb + .6903) * ao); // bounces brighten pale crevices
     c += s.alb * (ShIrr(s.n) * multi + g.rgb * _LightP.x);
     float3 r = reflect(-s.v, s.n); r = normalize(lerp(r, s.n, s.rough * s.rough * .6)); float lod = s.rough * (1.7 - .7 * s.rough) * 6; float3 env = _EnvTex.SampleLevel(sampler_LinearClamp, OctEnc(r), lod).rgb;
@@ -204,7 +208,7 @@ float4 GiAt(float2 uv, float z, float3 n) {
 [numthreads(8,8,1)] void CabinIn(uint3 id : SV_DispatchThreadID) { _Out[id.xy] = float4(ToLin(_Color[id.xy].rgb), 1); }
 [numthreads(8,8,1)] void CabinOut(uint3 id : SV_DispatchThreadID) {
     float4 raw = _Color[id.xy]; float z = _DepthTex[id.xy]; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = raw; return; }
-    float2 uv = PxToUv(id.xy, _Size); float3 c = ToLin(raw.rgb), alb = ToLin(_G0[id.xy].rgb), n = normalize(_G2[id.xy].xyz * 2 - 1); float4 g = GiAt(uv, EyeDepth(z), n);
+    float2 uv = PxToUv(id.xy, _Size); float3 c = ToLin(raw.rgb), alb = ToLin(_G0[id.xy].rgb), n = normalize(_G2[id.xy].xyz * 2 - 1); float4 g = GiAt(uv, EyeDepth(z), n, false);
     float lit = saturate(Lum(c) / max(Lum(alb), .02) * .8 - .6), ao = pow(saturate(g.a * 1.12), 1.7); // sunlit patches and glowing dials keep their light
     _Out[id.xy] = float4(ToGam(c * lerp(lerp(.12, 1.12, ao), 1, lit) + alb * g.rgb * 1.6), raw.a);
 }
