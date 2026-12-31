@@ -4,7 +4,7 @@ What each build changed, how it was checked and what it cost. The newest builds 
 
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.50.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.51.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -397,6 +397,11 @@ Checked as installed (version, clean log, cockpit, pad, highland meadow, night h
 beaches in blobs kilometres wide, which I had taken for blurred clouds (they stayed with clouds switched off). So 0.9.46 fixed the clouds only; this fixes the ground. Haze seen looking down eases off from 21 km up instead of at the top of the air. `docs/coasts-before-after-0.9.50.jpg`, `docs/pine-wood-0.9.50.png`.
 0.9.50 checked as installed (version, clean log, cockpit, pad, reentry, 66/72/100 km, Laythe, woods; turning flicker 0.00% in the woods, 0.08% in reentry). One hill picture showed the sea where the ground should be: the camera was under the slope. In six more visits (`run/t53.out`, `run/t54.out`) water showed only when the camera measured 0.4 to 3.7 m below ground, as the test ship slid downhill; ground is not drawn from beneath. Whether the plain game lets its camera sink the same way was not tested.
 A test camera moved by hand leaves the game's distant-sky camera behind and can show a white band in the sky; the game's own camera does not. The toned-down red daisies were not caught close up.
+
+**0.9.51, crisper land from high up, rock on the Mun.** Land beyond about 12 km has dark woods and pale open patches with crisp edges, finer hills and bare rock on steep slopes (`docs/reentry-land-0.9.51.jpg`,
+`docs/mountains-0.9.51.jpg`). The Mun gains fields of broken rock; bumps no longer turn black on sunlit slopes, though a little grit is left at shadow edges (`docs/mun-0.9.51.jpg`). Lighting skips work on open ground and far land: eight rounds in turns,
+median of best readings, new / old: far land 3.73 / 3.99 ms, Mun 6.02 / 6.44, woods 3.56 / 3.71, pad 4.12 / 4.02. By quarter readings the gap is 1 to 4%, and the pad is 7% slower, all on a busy PC, so call it no clear gain. Raw: `docs/light-turns-0.9.51.txt`.
+Checked as installed: version, clean log, cockpit, pad (4.93 ms for all our stages), Mun, reentry; turning flicker 0.27% over the Mun, 0.30% in orbit. The woods view landed under a hill and was not checked in the installed copy; the same lighting was seen there in the test build. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
