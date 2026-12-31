@@ -63,7 +63,6 @@ void FromMap(inout float3 n, inout float3 alb, float3 p, float z) {
 // Gravel and grit on bare ground, close to the eye: rounded grains of two sizes with gaps between them.
 float Grit(float3 b) { float3 q = b / 1.3 + _DetOrg[0].xyz; float a = _Detail.SampleLevel(sampler_LinearRepeat, q * 3, 0).r, c = _Detail.SampleLevel(sampler_LinearRepeat, q.zxy * 7, 0).r; return smoothstep(.52, .8, a) * .7 + smoothstep(.5, .85, c) * .35; }
 float _TreeReach; float4x4 _Ship; float _ShipR; // from camera-relative space to the ship's own axes, and how far the ship reaches
-float _TestA; // while measuring: 1 takes the older, dearer ways
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
 Surf Load(uint2 px, float2 uv, float z) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
@@ -97,7 +96,7 @@ Surf Load(uint2 px, float2 uv, float z) {
         float2 m_ = float2(.25 - atan2(d_.z, d_.x) / (2 * PI), asin(d_.y) / PI + .5) + fray * texel / (2 * PI * _R) * float2(-1 / max(length(d_.xz), .1), 2); float4 far_ = Curved(_PlanetTex, m_, max(0, log2(px_ / texel)));
         float take = smoothstep(12000, 32000, s.z); float3 land_ = ToLin(far_.rgb);
         float2 k_ = saturate(1.7 - px_ / float2(420, 120)); float4 q0 = _Base.SampleLevel(sampler_LinearRepeat, b_.zxy / 15000 + .21, max(0, log2(px_ * 128 / 15000))), q1 = _Base.SampleLevel(sampler_LinearRepeat, b_ / 4100 + .63, max(0, log2(px_ * 128 / 4100))), q2 = _Base.SampleLevel(sampler_LinearRepeat, b_.yzx / 47000 + .37, max(0, log2(px_ * 128 / 47000)));
-        float steep_ = saturate((1 - dot(mul((float3x3)_ToBody, s.n), d_)) * 9 - .12 + (q1.g - .5) * .5), dry_ = smoothstep(.12, .3, far_.a); land_ *= clamp(1 + ((q2.r - .5) * .9 + (q0.g - .5) * 1.1 * k_.x + (q1.r - .5) * 1.1 * k_.y) * (1 - dry_), .45, 1.7); /* woods, fields and bare patches; water and beaches stay clean */ land_ = lerp(land_, Lum(land_) * .55 + float3(.05, .044, .04), steep_ * .7 * (1 - dry_)); // cliffs show their rock
+        float steep_ = saturate((1 - dot(mul((float3x3)_ToBody, s.n), d_)) * 9 - .12 + (q1.g - .5) * .5), dry_ = smoothstep(.12, .3, far_.a); float mix_ = q2.r * .3 + q0.g * .4 + q1.r * .3 - .5, edge_ = .012 + px_ / 16000; float2 wood_ = float2(smoothstep(-edge_, edge_, mix_ - .02), smoothstep(-edge_, edge_, -.05 - mix_)) * k_.x; land_ *= lerp(1, clamp(1 + (q2.r - .5) * .7 + (q1.r - .5) * .7 * k_.y, .6, 1.5) * lerp(1, float3(.5, .6, .5), wood_.x) * lerp(1, float3(1.45, 1.32, 1.05), wood_.y), 1 - dry_); /* woods, fields and bare patches; water and beaches stay clean */ land_ = lerp(land_, Lum(land_) * .55 + float3(.05, .044, .04), steep_ * .7 * (1 - dry_)); // cliffs show their rock
         float3 bump_ = ((q0.rgb - .5) * .2 * k_.x + (q1.gba - .5) * .22 * k_.y) * (1 - dry_) * take; s.n = normalize(s.n + mul(bump_ - d_ * dot(bump_, d_), (float3x3)_ToBody)); s.alb = lerp(s.alb, land_, take); }
 
     if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
@@ -170,7 +169,7 @@ float TreeShade(float3 p, float3 n, float jit) {
     float2 uv = PxToUv(id.xy, _Low); int2 px = uv * _Size.xy; float dz = _DepthTex[px]; if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
     float z = EyeDepth(dz); float3 p = float3((uv * 2 - 1) / _Proj, 1) * z, v = -normalize(p), n = mul((float3x3)_ViewRot, normalize(_G2[px].xyz * 2 - 1));
     float rad = clamp(z * .14, _Reach, 400), thick = rad * .12; float2 rUv = rad * _Proj * .5 / z; rUv = min(rUv, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
-    int S = abs(_ClassTex[px] - 1) < .1 || (_TestA < .5 && z > 700) ? 1 : 2; for (int s = 0; s < S; s++) { // blades and leaves are too thin and busy to show a second slice, and far country is smooth enough without
+    int S = abs(_ClassTex[px] - 1) < .1 || z > 700 ? 1 : 2; for (int s = 0; s < S; s++) { // blades and leaves are too thin and busy to show a second slice, and far country is smooth enough without
         float ph = (s + jit) * PI / S; float2 om = float2(cos(ph), sin(ph)); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * acos(cn); uint occ = 0;
         for (int side = 0; side < 2; side++) { float dr = side ? 1 : -1;
             for (int i = 0; i < 6; i++) { float f = (i + j2) / 6; f = f * f + .012; float2 q = uv + om * dr * f * rUv; if (any(q < 0) || any(q > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, q, 0); if (d <= 0) continue; float qz = EyeDepth(d); float3 sp = float3((q * 2 - 1) / _Proj, 1) * qz, dl = sp - p; float l2 = dot(dl, dl); if (l2 > rad * rad * 2.5) continue; float il = rsqrt(l2 + 1e-8);
@@ -195,7 +194,7 @@ float4 GiAt(float2 uv, float z, float3 n, bool plain) { // plain: open ground an
 }
 [numthreads(8,8,1)] void Combine(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(ToGam(c), 1); return; }
-    Surf s = Kept(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n, _TestA < .5 && (_ClassTex[id.xy] > .9 || abs(_ClassTex[id.xy] - .5) < .1)); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
+    Surf s = Kept(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n, _ClassTex[id.xy] > .9 || abs(_ClassTex[id.xy] - .5) < .1); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
     float3 multi = max(ao, ((ao * (2.0404 * s.alb - .3324) - 4.7951 * s.alb + .6417) * ao + 2.7552 * s.alb + .6903) * ao); // bounces brighten pale crevices
     c += s.alb * (ShIrr(s.n) * multi + g.rgb * _LightP.x);
     float3 r = reflect(-s.v, s.n); r = normalize(lerp(r, s.n, s.rough * s.rough * .6)); float lod = s.rough * (1.7 - .7 * s.rough) * 6; float3 env = _EnvTex.SampleLevel(sampler_LinearClamp, OctEnc(r), lod).rgb;
