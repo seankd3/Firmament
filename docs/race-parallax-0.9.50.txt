@@ -1,0 +1,103 @@
+== round 1 retooled: UP
+"quality fixed"
+"retooled1_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 98
+"retooled1_hills q3 98.5 median 95.8 low 93.2 high 99.1 | was vsync 1 cap 120 | 1920x1080 alt 1306 sun 49"
+"retooled1_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 0 worst 47
+"retooled1_shore q3 100.2 median 97.8 low 73.1 high 102.3 | was vsync 0 cap -1 | 1920x1080 alt 30 sun 49"
+"retooled1_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 69
+"retooled1_highland q3 67.6 median 60.7 low 42.5 high 70.0 | was vsync 0 cap -1 | 1920x1080 alt 853 sun 56"
+load 12.04
+the game exited
+== round 1 parallax: UP
+"none"
+"parallax1_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 26 worst 54
+"parallax1_hills q3 29.3 median 28.9 low 22.5 high 30.3 | was vsync 0 cap 120 | 1920x1080 alt 1309 sun 49"
+"parallax1_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 21 worst 50
+"parallax1_shore q3 31.6 median 30.4 low 25.4 high 34.0 | was vsync 0 cap -1 | 1920x1080 alt 32 sun 49"
+"parallax1_highland Kerbin above ground 2 biome Highlands LANDED"
+others on the graphics card, median % 20 worst 55
+"parallax1_highland q3 28.5 median 26.5 low 21.2 high 29.7 | was vsync 0 cap -1 | 1920x1080 alt 855 sun 56"
+load 22.16
+the game exited
+== round 1 classic: UP
+"none"
+"classic1_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 49 worst 61
+"classic1_hills q3 63.7 median 61.0 low 47.9 high 65.6 | was vsync 0 cap 120 | 1920x1080 alt 1314 sun 49"
+"classic1_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 31 worst 34
+"classic1_shore q3 67.1 median 63.8 low 51.1 high 74.5 | was vsync 0 cap -1 | 1920x1080 alt 32 sun 49"
+"classic1_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 60
+"classic1_highland q3 55.6 median 53.9 low 48.6 high 58.3 | was vsync 0 cap -1 | 1920x1080 alt 856 sun 56"
+load 13.04
+the game exited
+== round 2 retooled: UP
+"quality fixed"
+"retooled2_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 22 worst 55
+"retooled2_hills q3 53.7 median 49.9 low 40.6 high 57.7 | was vsync 1 cap 120 | 1920x1080 alt 1306 sun 49"
+"retooled2_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 0 worst 76
+"retooled2_shore q3 80.3 median 78.5 low 42.7 high 87.4 | was vsync 0 cap -1 | 1920x1080 alt 30 sun 49"
+"retooled2_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 41
+"retooled2_highland q3 76.1 median 73.9 low 56.4 high 84.3 | was vsync 0 cap -1 | 1920x1080 alt 853 sun 56"
+load 11.61
+the game exited
+== round 2 parallax: UP
+"none"
+"parallax2_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 93
+"parallax2_hills q3 66.3 median 65.7 low 28.3 high 67.6 | was vsync 0 cap 120 | 1920x1080 alt 1314 sun 49"
+"parallax2_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 0 worst 97
+"parallax2_shore q3 76.4 median 75.9 low 71.1 high 76.7 | was vsync 0 cap -1 | 1920x1080 alt 32 sun 49"
+"parallax2_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 49
+"parallax2_highland q3 56.9 median 56.9 low 55.8 high 57.0 | was vsync 0 cap -1 | 1920x1080 alt 855 sun 56"
+load 7.54
+the game exited
+== round 2 classic: UP
+"none"
+"classic2_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 42
+"classic2_hills q3 100.5 median 96.9 low 91.6 high 102.7 | was vsync 0 cap 120 | 1920x1080 alt 1314 sun 49"
+"classic2_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 0 worst 45
+"classic2_shore q3 103.1 median 100.5 low 83.8 high 107.3 | was vsync 0 cap -1 | 1920x1080 alt 32 sun 49"
+"classic2_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 85
+"classic2_highland q3 90.3 median 83.7 low 75.7 high 93.5 | was vsync 0 cap -1 | 1920x1080 alt 856 sun 56"
+load 9.00
+the game exited
+== round 3 retooled: UP
+"quality fixed"
+"retooled3_hills Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 48 worst 63
+"retooled3_hills q3 100.7 median 99.9 low 96.6 high 101.7 | was vsync 1 cap 120 | 1920x1080 alt 1305 sun 49"
+"retooled3_shore Kerbin above ground 1 biome Shores LANDED"
+others on the graphics card, median % 0 worst 0
+"retooled3_shore q3 104.5 median 103.7 low 99.9 high 105.0 | was vsync 0 cap -1 | 1920x1080 alt 30 sun 49"
+"retooled3_highland Kerbin above ground 1 biome Highlands LANDED"
+others on the graphics card, median % 0 worst 46
+"retooled3_highland q3 93.6 median 91.5 low 65.8 high 95.3 | was vsync 0 cap -1 | 1920x1080 alt 853 sun 56"
+load 6.25
+the game exited
+== round 3 parallax: UP
+"none"
+"parallax3_hills Kerbin above ground 12 biome Highlands FLYING"
+others on the graphics card, median % 16 worst 21
+"parallax3_hills q3 4.0 median 2.9 low 0.8 high 6.4 | was vsync 0 cap 120 | 1920x1080 alt 1314 sun 48"
+"parallax3_shore Kerbin above ground 11 biome Shores FLYING"
+others on the graphics card, median % 16 worst 23
+"parallax3_shore q3 7.4 median 5.1 low 1.1 high 11.8 | was vsync 0 cap -1 | 1920x1080 alt 33 sun 48"
+"parallax3_highland Kerbin above ground 866 biome Highlands FLYING"
+others on the graphics card, median % 15 worst 16
+"parallax3_highland q3 1.3 median 1.0 low 0.6 high 2.2 | was vsync 0 cap -1 | 1920x1080 alt 856 sun 55"
+load 66.82
