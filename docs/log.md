@@ -4,7 +4,7 @@ What each build changed, how it was checked and what it cost. The newest builds 
 
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.53.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.54.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -411,6 +411,11 @@ Raw: `docs/fine-land-0.9.52.txt`. Shadow edges on airless worlds fade instead of
 
 **0.9.53, nothing hangs in the air.** Stones keep the place they settled at, and when the game redrew a hill at another height some were left in the sky. A stone now goes if the spot under it can be seen, as trees already did; a tree high above the ground goes at once instead of shrinking away.
 Seven arrivals in the woods, photographed one to six seconds after, showed none. Checked as installed: version, clean log, cockpit, pad (5.58 ms for all our stages, busy PC), launch, woods, Mun, Duna, reentry; turning flicker 0.31% in reentry. `docs/woods-0.9.53.jpg`, `docs/mun-ground-0.9.53.jpg`. Not raced.
+
+**0.9.54, a whole round beside Parallax, and what it showed.** `docs/versus-parallax-0.9.54.jpg` (Parallax with the free rivals left): reentry, launch, hills, beach, Duna, the Mun, Minmus, Laythe's sea. Be fair to the left side: the tests jump between worlds, which brings on its ground streaks (see 0.9.52; an
+ordinary short flight would not), the holes in Laythe's sky and the box on its sea may come from this setup, headings differ in places, and its game did not last a round here, so it was taken in parts (`PARTS` in `scripts/looks.sh`). By eye ours leads in most; it was sharper along shores from high up and kept more shape in white hulls.
+Since then: shores change over half a texel of the map with a finer fray (`docs/shores-0.9.54.jpg`), and white paint is a little less white, a small gain. Its clouds over that stretch of Kerbin are still bolder than ours. Checked as installed: version, clean log, cockpit, pad (4.78 ms for all our stages), launch, woods, Duna, reentry,
+turning flicker 0.08%. The Mun shot came out from under a slope; the same view was right in the test build. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
