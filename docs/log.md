@@ -4,7 +4,7 @@ What each build changed, how it was checked and what it cost. The newest builds 
 
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.55.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.56.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -419,6 +419,11 @@ turning flicker 0.08%. The Mun shot came out from under a slope; the same view w
 
 **0.9.55, bolder high cloud from above.** Ice cloud seen from high up was a grey gauze; it now has solid white hearts with clear lanes between (`docs/versus-reentry-0.9.55.jpg`, Parallax with the free rivals left; `docs/orbit-0.9.55.jpg`). The sky from the ground is unchanged. Checked as installed: version, clean log, cockpit,
 pad (5.51 ms for all our stages, busy PC), launch, woods, the Mun's ground (`docs/mun-ground-0.9.55.jpg`), reentry; turning flicker 0.08%. Not raced.
+
+**0.9.56, more cloud, and a way out of the black screen.** Fields of heaped cloud lie over land and sea that were bare (`docs/versus-reentry-0.9.56.jpg`, Parallax with the free rivals left; `docs/orbit-0.9.56.jpg`, `docs/laythe-orbit-0.9.56.jpg`); the sky over the space centre stays fair. High cloud seen from just above it is mist one sees through, no longer a painted floor.
+Flying at 250 to 2200 m/s, a frame in motion and the same view at rest look alike. Twice in testing the picture went wholly black in orbit. It did not come back in 72 rounds of the same steps, nor in 64 more, with this mod on and off. Setting the flight camera's distance to no number gives the same black picture and the same stream of errors, and the game stays that way;
+the planets are lost with it, even after the scene loads again. What starts it is not known. `src/SoundCamera.cs` notices, puts the last good view back and the worlds in their places, and says so in the log. Broken on purpose in five ways, it recovered each time, with every world in its place and the ship no warmer. Checked as installed: version, clean log in play (one error from the game's own windows at exit), cockpit, pad
+(3.29 ms for all our stages), launch, woods, orbits of Kerbin, Laythe and Eve, reentry, turning flicker 0.45%. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without

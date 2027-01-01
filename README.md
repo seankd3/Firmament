@@ -13,7 +13,7 @@ All pictures are taken in the game.
 
 ## Status
 
-In active development. The last checked build is 0.9.55; newer commits may hold work in progress. There is no download yet, so for now it has to be built from source.
+In active development. The last checked build is 0.9.56; newer commits may hold work in progress. There is no download yet, so for now it has to be built from source.
 
 It has been tested on one computer: an RTX 2060 Super with an i7-6700K, running the game through Proton on Linux. Other setups are untested.
 
