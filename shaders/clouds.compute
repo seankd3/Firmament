@@ -46,7 +46,10 @@ float TownMap(float3 d) { float3 p = d * 600000; float region = Perlin(p / 71000
     float rope = 1 - abs(Fbm3(s * 2.6 + w * 1.3 + 700, 3)) * 7, front = smoothstep(.45, .95, rope + fine * .35) * mid;
     // Cool seas under still air: wide sheets of low cloud broken into cells.
     float still = smoothstep(.02, .3, Fbm3(d * 3.4 + 900, 3)) * (1 - itcz) * (1 - saturate(storm * 2)), cell = WorleyFbm(d * 52 + w * 2 + 64, 256);
-    float cov = .40 + n * 1.35 + fine * .6 + arms * .4 + itcz * .14 + front * .4 - clear * .35;
+    // Herds: fields of heaped cloud a few hundred kilometres across, ragged at the rim, so no broad stretch of land or sea lies bare.
+    float herd = smoothstep(-.1, .2, Fbm3(s * 6.5 + w * 1.1 + 1100, 4) + fine * .45) * (1 - saturate(storm * 2));
+    herd *= smoothstep(.06, .2, acos(clamp(dot(d, float3(.2662, -.0017, -.9639)), -1, 1))); // launch days are fair: the space centre, 74.6 west on the equator
+    float cov = .41 + n * 1.35 + fine * .6 + arms * .4 + itcz * .14 + front * .4 + herd * (.3 + fine * .8) - clear * .35;
     cov = lerp(cov, .5 + (cell - .5) * .7 + n * .8 + fine * .3, still * .75); cov = saturate(max(cov, storm * (.95 + fine * .9) + .04));
     float type = saturate(.38 + Fbm3(d * 7 + 500, 4) * 1.5 + itcz * .3 + front * .15); type = saturate(lerp(type, .06, still * .85) + storm * .55);
     float cir = saturate(Fbm3(s * float3(4, 10, 4) + w * 2.5 + 600, 7) * 2.2 + .02 + storm * .4 + front * .15);
@@ -138,6 +141,7 @@ float4 Veil(uint3 id, out float t) {
     // Combed along the wind into threads a few kilometres wide and many times as long; without them the sheet looks like wool.
     float3 c = q * float3(1, 9, 1); float comb = _Base.SampleLevel(sampler_LinearRepeat, c / 58000 + .2, 0).r * .5 + _Detail.SampleLevel(sampler_LinearRepeat, c / 33000 + .55, 0).r * .3 + _Detail.SampleLevel(sampler_LinearRepeat, c.zyx / 13000, 0).g * .2 * (1 - smoothstep(150000, 500000, t)) + .1 * smoothstep(150000, 500000, t);
     od *= lerp(lerp(.12, .04, above), lerp(1.7, 4.2, above * smoothstep(.45, .85, w)), smoothstep(.38, .72, comb)); // solid white hearts with clear lanes between
+    od *= lerp(1, lerp(.16, 1, smoothstep(1500, 30000, t)), saturate((_CamH - h) / 1200)); // just above it the sheet is mist one looks through, not a painted floor
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
     float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
     float3 S = SunTrans(h, smu) * _SunE * Dusk(h, smu) * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
