@@ -13,7 +13,7 @@ All pictures are taken in the game.
 
 ## Status
 
-In active development. The last checked build is 0.9.51; newer commits may hold work in progress. There is no download yet, so for now it has to be built from source.
+In active development. The last checked build is 0.9.52; newer commits may hold work in progress. There is no download yet, so for now it has to be built from source.
 
 It has been tested on one computer: an RTX 2060 Super with an i7-6700K, running the game through Proton on Linux. Other setups are untested.
 
@@ -37,7 +37,8 @@ Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Fir
 
 ## Known limits
 
-- Mountain outlines are still the game's own.
+- Mountain outlines are still the game's own shapes, drawn finer when there is speed to spare.
+- Now and then a stone hangs in the air in the woods.
 - Running beside other visual mods is not supported.
 - Running on top of Parallax's ground is untested.
 

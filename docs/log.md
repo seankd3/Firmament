@@ -4,7 +4,7 @@ What each build changed, how it was checked and what it cost. The newest builds 
 
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.51.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.52.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -402,6 +402,12 @@ A test camera moved by hand leaves the game's distant-sky camera behind and can 
 `docs/mountains-0.9.51.jpg`). The Mun gains fields of broken rock; bumps no longer turn black on sunlit slopes, though a little grit is left at shadow edges (`docs/mun-0.9.51.jpg`). Lighting skips work on open ground and far land: eight rounds in turns,
 median of best readings, new / old: far land 3.73 / 3.99 ms, Mun 6.02 / 6.44, woods 3.56 / 3.71, pad 4.12 / 4.02. By quarter readings the gap is 1 to 4%, and the pad is 7% slower, all on a busy PC, so call it no clear gain. Raw: `docs/light-turns-0.9.51.txt`.
 Checked as installed: version, clean log, cockpit, pad (4.93 ms for all our stages), Mun, reentry; turning flicker 0.27% over the Mun, 0.30% in orbit. The woods view landed under a hill and was not checked in the installed copy; the same lighting was seen there in the test build. Not raced.
+
+**0.9.52, no more streaks on the ground, finer far ridges.** The game places ground textures by a running sum of every shift of the world's origin; once it is large the card cannot hold it finely and the ground turns to streaks or a weave (seen on Duna and the Mun in
+earlier pictures here, and on Duna with Parallax). `src/SteadyGround.cs` starts the sum again in space, high up or on arrival, and at 250 km at the latest. Same spot after: `docs/duna-0.9.52.jpg`. `src/FineLand.cs` has the game keep each size of ground square out to twice the distance, which
+clears the saw teeth from far crater rims (`docs/mun-rims-before-after-0.9.52.jpg`). About three times the squares. Quarter readings, off to on: in the calmest round -0.6 to +0.6 ms, in a busy one +2 to +8, so it runs only while quality stands at full, and has a switch. Flying at 700 m/s showed no cost beyond the noise.
+Raw: `docs/fine-land-0.9.52.txt`. Shadow edges on airless worlds fade instead of breaking into grit; slabs on Duna have uneven beds. Checked as installed: version, clean log, cockpit, pad (4.85 ms for all our stages), launch, woods, flight, seven other worlds, turning flicker 0.00%. Beside Parallax with the free rivals
+(left): `docs/versus-parallax-0.9.52.jpg`, three views; that game closed by itself before the rest. Known: a few stones hang in the air at one spot in the woods, in 0.9.51 too. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
