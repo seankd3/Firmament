@@ -1,0 +1,1 @@
+var a = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(x => x.GetName().Name.StartsWith("Firmament")); if (a == null) return "none"; var t = a.GetType("Firmament.Options"); var o = t.GetField("Now").GetValue(null); t.GetField("AutoQuality").SetValue(o, false); t.GetField("Quality").SetValue(o, .75f); return "quality fixed";

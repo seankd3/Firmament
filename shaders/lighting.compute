@@ -153,6 +153,7 @@ float TreeShade(float3 p, float3 n, float jit) {
     if (_SceneZ[id.xy] <= 0) e = 0; // a plant or stone of ours in front of open sky: what glowed there is now behind it
     Surf s = Load(id.xy, uv, z); Keep(id.xy, s); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
+    if (_HasBody <= 0 && abs(_ClassTex[id.xy] - .5) < .1) { const float soft = .07; float at = dot(s.n, _SunDir); if (abs(at) < soft) nl = (at + soft) * (at + soft) / (4 * soft); } // where light just grazes, grains stop turning black one by one
     if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < _TreeReach) sh *= TreeShade(s.p, s.n, Ign(id.xy, _Frame)); float3 raw_ = _G0[id.xy].rgb; bool lawn = abs(_ClassTex[id.xy] - .5) < .1 && raw_.g > raw_.r * 1.04 && raw_.g > raw_.b * 1.35 && _Ocean > 0; /* grass stands on it and hides anything this small */
         if (sh > .02 && s.z < 260 && _ClassTex[id.xy] < .9 && !lawn) sh *= lerp(1, Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)), saturate((260 - s.z) / 80)); /* farther off the shadow map and the bounce step already say it */ }
     // Dust on airless worlds throws light back toward the sun, so a full Mun looks flat and bright to its edge.
