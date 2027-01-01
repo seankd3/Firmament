@@ -120,7 +120,7 @@ namespace Firmament
             // Remembered trees and rocks survive the wrap, but not a change of world or a leap to another place on it.
             if (b.flightGlobalsIndex != wrapped || (camBody - rootedAt).magnitude > 1500) { wrapped = b.flightGlobalsIndex; forestTag.SetData(new uint[32768]); rest.SetData(new Vector4[131072]); root.SetData(new Vector4[262144]); } rootedAt = camBody;
             Vector3 ksc = b.isHomeWorld && SpaceCenter.Instance != null ? SpaceCenter.Instance.transform.position - transform.position : Vector3.one * 1e7f; grass.SetFloat("_Palms", b.isHomeWorld ? 1 : 0); grass.SetVector("_Clear", new Vector4(ksc.x, ksc.y, ksc.z, 2600));
-            grass.SetVector("_GrassOrg", new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)));
+            Vector3 cells = new Vector3((float)(camBody.x - Math.Floor(camBody.x / wrap) * wrap), (float)(camBody.y - Math.Floor(camBody.y / wrap) * wrap), (float)(camBody.z - Math.Floor(camBody.z / wrap) * wrap)); grass.SetVector("_GrassOrg", cells); bool tufts = O.Grass && !Loader.Instance.GroundTaken && b.isHomeWorld && Loader.Instance.Grass != null; light.SetVector("_Dune", new Vector4(cells.x, cells.y, cells.z, tufts ? 1 : 0)); light.SetFloat("_GrassFar", O.GrassRange);
              comp.SetFloat("_SunVis", Occluded(toSun) ? 0 : 1);
 
             // The sun hardly moves between frames, so the map of tree shadows is drawn on every second one and slid along with the camera on the other.
