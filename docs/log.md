@@ -4,7 +4,7 @@ What each build changed, how it was checked and what it cost. The newest builds 
 
 
 One renderer for Kerbal Space Program's light, air, clouds, sea and planets, instead of a stack of separate mods.
-Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.56.
+Needs KSP Retooled 1.13 on Direct3D 11, Deferred, Shabby and Harmony. GPL-3.0. Current build: 0.9.57.
 Install: unzip into the game folder. Settings: Ctrl+Alt+F. Firmament turns itself off beside Scatterer, EVE, TUFX, KS3P, KSPRaytracing, Firefly or Cinematic Shaders.
 
 ## Seen working in game
@@ -427,6 +427,10 @@ the planets are lost with it, even after the scene loads again. What starts it i
 
 **A black gap across the Mun in one 0.9.56 picture.** It is the test camera, not the mod. Six visits with the camera's height measured: five stood 4.5 to 12 m above the land and were clean; one was 4.7 m under it and showed the gap, which went when the camera was lifted to 6 m (`docs/camera-under-ground-0.9.56.jpg`). `scripts/ground.sh` now raises a camera that ends up in a hill and prints its height.
 Retaken in the installed copy: `docs/mun-ground-0.9.56.jpg`. All ground views again beside Parallax with the free rivals (left): `docs/versus-parallax-ground-0.9.56.jpg`, no gaps; the left side's streaks come partly from how the tests jump about (see 0.9.54), its dark Laythe sea perhaps from this setup.
+
+**0.9.57, hills and beach.** Pine boughs are ragged, with sky showing through, and no longer glow green when the sun is behind them (`docs/hills-0.9.57.jpg`). Dune grass used to stop along a straight line; it now thins out in tufts, and the same drifts are painted on the sand beyond the last blade (`docs/beach-0.9.57.jpg`, a test build with the older trunks). Sand has faint wind ripples. Palm trunks are
+greyer, with worn rings. Beside Parallax with the free rivals (left): `docs/versus-parallax-hills-beach-0.9.57.jpg`; headings differ. Still weaker: a palm trunk right at the lens looks blocky, and the other side's sand ripples and flowers are bolder. Checked as installed: version, clean log, pad, hills, beach (5.22 ms for all our stages there, busy PC), turning flicker 0.00%; the package before it, the same but for the trunks' bark, also passed launch, cockpit,
+woods, the Mun, Duna, Minmus, orbits and reentry. In one test run turning flicker in the woods read 4.0%; four later readings there and on the beach gave 0.00 to 0.03%, cause not found. One test game closed by itself while loading a save. Not raced.
 
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
