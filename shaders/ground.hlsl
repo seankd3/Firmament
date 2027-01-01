@@ -11,22 +11,28 @@ static float3 gEye = 0, gUp, gSun; static float gShade = 1; // towards the eye, 
 float3 Turn(float3 v, int k) { return k == 1 ? v.zxy : k == 2 ? v.yzx : v; }
 float3 Pits(float3 b, int turn, float cell, float seed, float px, inout float tone) {
     float k = saturate(1.7 - px * 16 / cell) * smoothstep(.1, .4, gAway / cell); if (k <= 0) return 0; float3 q = Turn(b, turn) / cell, id = floor(q), h = Hash3(id + seed); if (h.x > .72) return 0;
-    float3 v = q - id - .5 - (h.yzx - .5) * .34; float r = .06 + .14 * h.z * h.z + .03 * h.y, d = length(v) / r; if (d > 1.6) return 0;
+    float3 v = q - id - .5 - (h.yzx - .5) * .34; float r = .06 + .14 * h.z * h.z + .03 * h.y, maxR = 1.6 * r, v2 = dot(v, v); if (v2 > maxR * maxR) return 0;
+    float vl = sqrt(v2), d = vl / r;
     float worn = .55 + .45 * h.y, deep = .383 * r * worn * k; // old ones are worn shallow
     if (d < 1) {
         float3 up = Turn(gUp, turn), e = Turn(gEye, turn), s = Turn(gSun, turn); float ce = max(dot(e, up), .3), cs = dot(s, up); e -= up * dot(e, up); s -= up * cs; float3 v0 = v;
-        for (int i = 0; i < 3; i++) { v = v0 - e / ce * deep * (1 - d * d * d); d = min(length(v) / r, 1); }
+        for (int i = 0; i < 3; i++) { v = v0 - e / ce * deep * (1 - d * d * d); vl = length(v); d = min(vl / r, 1); }
         float sl = length(s), low = deep * (1 - d * d * d); if (sl > .01) { s /= sl; float a = dot(v, s), t = -a + sqrt(max(a * a + r * r - dot(v, v), 0)); gShade *= 1 - k * smoothstep(-.12, .12, low * sl / max(t, 1e-4) - max(cs, 0)); }
     }
-    float rim = saturate(1 - (d - 1) / .6), slope = d < 1 ? 1.15 * d * d * smoothstep(1.02, .86, d) : -.42 * rim * rim * smoothstep(.98, 1.1, d); tone += k * (d < 1 ? -.1 * (1 - d * d) : .12 * rim * rim); return Turn(-v / max(length(v), 1e-4) * slope * k * worn, turn == 1 ? 2 : turn == 2 ? 1 : 0);
+    float rim = saturate(1 - (d - 1) / .6), slope = d < 1 ? 1.15 * d * d * smoothstep(1.02, .86, d) : -.42 * rim * rim * smoothstep(.98, 1.1, d); tone += k * (d < 1 ? -.1 * (1 - d * d) : .12 * rim * rim); return Turn(-v / max(vl, 1e-4) * slope * k * worn, turn == 1 ? 2 : turn == 2 ? 1 : 0);
 }
 // The ground of an airless world as its map tells it, with the hills, pits and rubble the map is too coarse to hold. d: straight up in the
 // planet's own frame, plain: the same in ours, px: metres to a pixel, w: how much of this replaces what was there.
 void MapGround(Texture2D<float4> tex, Texture2D<float4> nrm, float3 d, float2 m, float3 plain, float px, float w, bool map, inout float3 n, inout float3 alb) { // map: false keeps the slopes and colour that are there and only adds to them
-    float3 lie = map ? plain : n; /* the slope the land really has */ float lod = max(0, log2(px * _MapWidth / (2 * PI * _R)) - .4); float4 a, nm; [branch] if (lod < 1) { a = Curved(tex, m, 0); nm = Curved(nrm, m, 0); } else { a = tex.SampleLevel(sampler_LinearRepeat, m, lod); nm = nrm.SampleLevel(sampler_LinearRepeat, m, lod); }
-    float2 s = float2(nm.r * nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e); if (map) n = normalize(lerp(n, normalize(mul(d + (-e * s.x + no * s.y) * 2.1, (float3x3)_ToBody)), w)); // Rock the map is too coarse to hold: hills, ridges and rubble, each fading out where a pixel can no longer show it.
-    float3 b = d * _R; float3 k = saturate(1.6 - px / float3(2600, 700, 170)); float3 t0 = _Base.SampleLevel(sampler_LinearRepeat, b / 52000, 0).rga, t1 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 13000 + .3, 0).rga, t2 = _Base.SampleLevel(sampler_LinearRepeat, b.yzx / 3300 + .7, 0).rga;
-    float pit = 0; gUp = d; gSun = mul((float3x3)_ToBody, _SunDir); gShade = 1; float3 holes = Pits(b, 0, 17000, 11, px, pit) + Pits(b, 1, 7300, 37, px, pit) + Pits(b, 2, 3100, 71, px, pit) + Pits(b, 0, 1300, 5, px, pit);
+    float3 lie = map ? plain : n; /* the slope the land really has */ float lod = max(0, log2(px * _MapWidth / (2 * PI * _R)) - .4); float4 a = 0;
+    [branch] if (map && w > 0) {
+        float4 nm;
+        [branch] if (lod < 1) { a = Curved(tex, m, 0); nm = Curved(nrm, m, 0); } else { a = tex.SampleLevel(sampler_LinearRepeat, m, lod); nm = nrm.SampleLevel(sampler_LinearRepeat, m, lod); }
+        float2 s = float2(nm.r * nm.a, nm.g) * 2 - 1; float3 e = normalize(cross(float3(0,1,0), d)), no = cross(d, e); n = normalize(lerp(n, normalize(mul(d + (-e * s.x + no * s.y) * 2.1, (float3x3)_ToBody)), w));
+    }
+    float3 b = d * _R, t0 = 0, t1 = 0, t2 = 0, k = 0;
+    [branch] if (w > 0) { k = saturate(1.6 - px / float3(2600, 700, 170)); t0 = _Base.SampleLevel(sampler_LinearRepeat, b / 52000, 0).rga; t1 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 13000 + .3, 0).rga; t2 = _Base.SampleLevel(sampler_LinearRepeat, b.yzx / 3300 + .7, 0).rga; }
+    float pit = 0; gUp = d; gSun = _BodySun; gShade = 1; float3 holes = Pits(b, 0, 17000, 11, px, pit) + Pits(b, 1, 7300, 37, px, pit) + Pits(b, 2, 3100, 71, px, pit) + Pits(b, 0, 1300, 5, px, pit);
     [branch] if (px < 60) { holes += Pits(b, 1, 560, 23, px, pit) + Pits(b, 2, 230, 91, px, pit); [branch] if (px < 9) holes += Pits(b, 0, 94, 53, px, pit) + Pits(b, 1, 37, 7, px, pit); }
     // Broken rock and old rubble between the craters, from hillocks down to boulders: each size shows only while a pixel can hold it.
     float rough_ = 0; float3 rub = 0; [branch] if (px < 60) { float2 kr = saturate(1.7 - px / float2(38, 9)) * smoothstep(float2(120, 30), float2(700, 160), gAway); float4 r0 = _Base.SampleLevel(sampler_LinearRepeat, b / 1150 + .13, max(0, log2(px * 128 / 1150))), r1 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 270 + .57, max(0, log2(px * 128 / 270))), r2 = _Base.SampleLevel(sampler_LinearRepeat, b.yzx / 1730 + .4, max(0, log2(px * 128 / 1730)));
@@ -35,8 +41,9 @@ void MapGround(Texture2D<float4> tex, Texture2D<float4> nrm, float3 d, float2 m,
         [branch] if (px < 7) { float ks = saturate(1.7 - px / 4) * smoothstep(12, 70, gAway); float4 r3 = _Base.SampleLevel(sampler_LinearRepeat, b / 83 + .29, max(0, log2(px * 128 / 83))), r4 = _Base.SampleLevel(sampler_LinearRepeat, b.zxy / 191 + .71, max(0, log2(px * 128 / 191))); float3 fold = (abs(r3.rga - .5) + abs(r4.gar - .5)) * 2 - .3; float field_ = smoothstep(.42, .62, r1.g * .6 + r4.r * .4); /* in fields, with smooth dust between */ rub += fold * .3 * ks * field_; rough_ += (fold.x - .1) * .4 * ks * field_; } }
     float3 bump = mul(((t0 - .45) * .34 * k.x + (t1 - .45) * .28 * k.y + (t2 - .45) * .2 * k.z) * w + (holes + rub) * gPits, (float3x3)_ToBody); n = normalize(lerp(n, plain, (map ? .35 + .45 * saturate(1 - dot(plain, _SunDir) * 1.6) : 0) * w) + (bump - n * dot(bump, n)) * saturate(dot(lie, _SunDir) * 2.5)); /* low sun turns small bumps into black specks */
     n = normalize(n + _SunDir * max(0, .35 * saturate(dot(lie, _SunDir)) - dot(n, _SunDir)) * gPits); // nor may a bump on a sunlit slope go black: crater shadows are drawn apart
-    if (map) n = normalize(n + _SunDir * max(0, .3 * saturate(dot(plain, _SunDir)) - dot(n, _SunDir)) * w); // the map exaggerates cliffs: by day even a slope turned away keeps the light its surroundings throw on it
-    float tone = ((t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z); float3 mean = ToLin(tex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), tint = map ? lerp(mean, ToLin(a.rgb), .55) : alb; /* the map's patches are drawn for a distant eye and look like holes up close */ alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w) * clamp(1 + (pit + rough_) * gPits, .7, 1.35) * lerp(1, .1 + .9 * gShade, gPits);
+    if (map && w > 0) n = normalize(n + _SunDir * max(0, .3 * saturate(dot(plain, _SunDir)) - dot(n, _SunDir)) * w); // the map exaggerates cliffs: by day even a slope turned away keeps the light its surroundings throw on it
+    if (w > 0) { float tone = ((t0.g - .5) * .5 * k.x + (t1.r - .5) * .45 * k.y + (t2.r - .5) * .35 * k.z); float3 tint = map ? lerp(ToLin(tex.SampleLevel(sampler_LinearRepeat, m, 9).rgb), ToLin(a.rgb), .55) : alb; alb = lerp(alb, tint * clamp(1 + tone * 1.1, .7, 1.4), w); }
+    alb *= clamp(1 + (pit + rough_) * gPits, .7, 1.35) * lerp(1, .1 + .9 * gShade, gPits);
 }
 
 // Water leaves its mark on every slope that has weather: gullies that run downhill and branch as they shrink. After the idea of Rune Skovbo

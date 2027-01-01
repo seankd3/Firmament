@@ -7,7 +7,7 @@ float3 _CloudTint; float3 _AmbUp, _AmbHz; float2 _Wind;
 static float gFine = 1; // how much fine cloud detail this distance can show
 static float gSunJit = .5; // where in each stretch towards the sun to look
 static float gFar = 0; // how much of the coarser billows stands in for it from high up
-float2 WeatherUv(float3 b) { return float2(atan2(b.z, b.x) / (2 * PI) + .5, asin(clamp(b.y, -1, 1)) / PI + .5); }
+float2 WeatherUv(float3 b) { return float2(FastAtan2(b.z, b.x) * (0.5 / PI) + .5, 1.0 - FastAcos(clamp(b.y, -1, 1)) * (1.0 / PI)); }
 
 float Density(float3 bp, float h, float lod, bool detail, out float hf) {
     hf = saturate((h - _CloudA.x) / (_CloudA.y - _CloudA.x));

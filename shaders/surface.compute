@@ -8,13 +8,20 @@ Texture2D<float4> _Color, _WaveTex, _EnvTex, _PlanetTex, _PlanetNrm; Texture2D<f
 SamplerState sampler_WaveTex; /* the wave tile's own settings, which sharpen shallow views */ StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out; float4x4 _ViewRot; float2 _Proj; float3 _WaterDeep, _WaterAbs; float _WaveAmp, _HasMap, _MapWidth; float4 _WaveOrg[5]; float3 _WaveU, _WaveV; // wave tile origins under the camera, wrapped in double
 
 // A tile of sea: 56 waves with whole-number wavelengths so it repeats exactly. xy = slope, z = height, w = squared slope.
-[numthreads(8,8,1)] void Waves(uint3 id : SV_DispatchThreadID) {
-    float2 uv = (id.xy + .5) / 512; float3 o = 0; float tile = 96;
+groupshared float4 gWaveA[56], gWaveB[56];
+[numthreads(8,8,1)] void Waves(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
+    if (gi < 56) {
+        float tile = 96;
+        float3 h = Hash3(float3(gi, gi * 1.7 + 3, 9)); float k = exp2(lerp(0, 6.2, (gi + h.x) / 56)), an = (h.y + h.z - 1) * 2.1 + .6;
+        float2 w = round(k * float2(cos(an), sin(an))); if (dot(w, w) == 0) w.x = 1; float wl = length(w), km = wl * 2 * PI / tile, om = sqrt(9.81 * km), am = .055 * pow(wl, -1.12);
+        gWaveA[gi] = float4(w * (2 * PI), -om * _Time + h.z * 40, am);
+        gWaveB[gi] = float4(w * (2 * PI / tile) * am * 1.6, 0, 0);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    float2 uv = (id.xy + .5) / 512; float3 o = 0;
     for (int i = 0; i < 56; i++) {
-        float3 h = Hash3(float3(i, i * 1.7 + 3, 9)); float k = exp2(lerp(0, 6.2, (i + h.x) / 56)), an = (h.y + h.z - 1) * 2.1 + .6;
-        float2 w = round(k * float2(cos(an), sin(an))); if (dot(w, w) == 0) w.x = 1; float km = length(w) * 2 * PI / tile, om = sqrt(9.81 * km), am = .055 * pow(length(w), -1.12);
-        float ph = dot(w, uv) * 2 * PI - om * _Time + h.z * 40, sn, cn; sincos(ph, sn, cn); float cr = exp(sn - 1); // sharpened crests
-        o.xy += w * (2 * PI / tile) * am * cn * cr * 1.6; o.z += am * (cr * 1.6 - .75);
+        float4 wa = gWaveA[i]; float sn, cn; sincos(dot(wa.xy, uv) + wa.z, sn, cn); float cr = exp(sn - 1);
+        o.xy += gWaveB[i].xy * (cn * cr); o.z += wa.w * (cr * 1.6 - .75);
     }
     _Out[id.xy] = float4(o, dot(o.xy, o.xy));
 }
@@ -64,9 +71,12 @@ float3 Water(float3 p, float3 dir, float3 up, float dist, float3 behind, float d
     float3 c = lerp(body + behind * ab * (1 - .3 * foam), refl, F) + spec; return lerp(c, .75 * (sunE * shade * saturate(dot(up, _SunDir)) + sky * PI) / PI, saturate(foam) * .8);
 }
 [numthreads(8,8,1)] void Surface(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Size); float4 c = _Color[id.xy]; float z = _DepthTex[id.xy]; float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len; float mu = dot(dir, _Up); float2 g = HitSphere(_CamH, mu, 0); float t = z <= 0 ? 1e9 : EyeDepth(z) * len;
-    gJit = Ign(id.xy, _Frame); _Out[id.xy] = c; if (_HasBody <= 0 && _HasMap <= 0) return; if (!(g.x < g.y && g.x > 0) || (z > 0 && (t <= g.x || _Ocean <= 0)) || _CamH <= .2) return;
-    float3 p = dir * g.x, up = normalize(p + _Up * (_R + _CamH)), sb = mul((float3x3)_ToBody, _SunDir), bp = mul((float3x3)_ToBody, up) * _R; float smu = dot(up, _SunDir); bool far = z <= 0;
+    float4 c = _Color[id.xy]; float z = _DepthTex[id.xy]; _Out[id.xy] = c;
+    if ((_HasBody <= 0 && _HasMap <= 0) || (z > 0 && _Ocean <= 0) || _CamH <= .2) return;
+    float2 uv = PxToUv(id.xy, _Size); float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len; float mu = dot(dir, _Up); float2 g = HitSphere(_CamH, mu, 0); float t = z <= 0 ? 1e9 : EyeDepth(z) * len;
+    if (!(g.x < g.y && g.x > 0) || (z > 0 && t <= g.x)) return;
+    gJit = Ign(id.xy, _Frame);
+    float3 p = dir * g.x, up = normalize(p + _Up * (_R + _CamH)), sb = _BodySun, bp = mul((float3x3)_ToBody, up) * _R; float smu = dot(up, _SunDir); bool far = z <= 0;
     float3 sunE = SunTrans(0, smu) * _SunE, sky = MultiScat(0, smu) * _SunE * 1.6 + .0006; float shade = CloudShade(bp, sb, smu, g.x > 90000);
     if (!far) { // Bend the view of the bottom, but never sample something standing in front of the water.
         float depth = t - g.x; float2 wob = _WaveTex.SampleLevel(sampler_LinearRepeat, float2(dot(p, _WaveU), dot(p, _WaveV)) / 96 + _WaveOrg[0].xy, 2).xy * saturate(depth * .3) * .05 * saturate(30 / g.x); float2 u2 = saturate(uv + wob); float z2 = _DepthTex.SampleLevel(sampler_PointClamp, u2, 0); if (z2 > 0 && EyeDepth(z2) * len < g.x) u2 = uv;

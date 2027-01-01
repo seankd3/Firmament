@@ -3,11 +3,11 @@
 # then warped back onto its neighbours (a pure turn can be undone exactly), so only what changes by itself is left.
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"; mkdir -p run/motion; rm -f run/motion/$1_*; D=${2:-0.15}
 cat > run/th.csx <<Y
-FlightDriver.SetPause(true); foreach (var d in UnityEngine.Object.FindObjectsOfType<PopupDialog>()) d.Dismiss(); GameEvents.onHideUI.Fire(); var fc = FlightCamera.fetch; var cam = fc.mainCamera; var t = cam.transform; var p = t.position; var r = t.rotation; fc.enabled = false; var shots = new List<byte[]>(); double fov = cam.fieldOfView;
+FlightDriver.SetPause(true); foreach (var d in UnityEngine.Object.FindObjectsOfType<PopupDialog>()) d.Dismiss(); GameEvents.onHideUI.Fire(); var fc = FlightCamera.fetch; var cam = fc.mainCamera; var t = cam.transform; var p = t.position; var r = t.rotation; fc.enabled = false; float scale = Time.timeScale; if (${WIND:-0} == 0) Time.timeScale = 0; float began = Time.time; /* leaves in the wind are movement, not flicker: time must stand still */ var shots = new List<byte[]>(); double fov = cam.fieldOfView;
 for (int i = -40; i < 16; i++) { t.position = p; t.rotation = r * Quaternion.Euler(0, i * ${D}f, 0); await Tick.EndOfFrame; if (i < 0) continue; var s = ScreenCapture.CaptureScreenshotAsTexture(); shots.Add(s.EncodeToPNG()); UnityEngine.Object.Destroy(s); }
-t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; fc.enabled = true; FlightDriver.SetPause(false); for (int i = 0; i < shots.Count; i++) System.IO.File.WriteAllBytes(@"Z:$ROOT/run/motion/$1_" + i.ToString("00") + ".png", shots[i]); return "fov " + fov;
+t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; fc.enabled = true; float passed = Time.time - began; Time.timeScale = scale; FlightDriver.SetPause(false); for (int i = 0; i < shots.Count; i++) System.IO.File.WriteAllBytes(@"Z:$ROOT/run/motion/$1_" + i.ToString("00") + ".png", shots[i]); return "fov " + fov + " scale " + scale + " seconds passed " + passed;
 Y
-F=$(timeout 100 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/th.csx | grep -o '[0-9.]*' | head -1)
+SAID=$(timeout 100 scripts/ksph run --instance $ROOT/instances/${INST:-retooled} run/th.csx); echo "$1 $SAID"; F=$(grep -o '[0-9.]*' <<<"$SAID" | head -1)
 tools/py/bin/python -I - "$1" "$D" "${F:-60}" <<'P'
 import sys,glob,numpy as np
 from PIL import Image

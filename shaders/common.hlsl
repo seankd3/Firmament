@@ -15,6 +15,7 @@ float3 _OzB; float _OzC, _OzW;
 float3 _Ground;
 float4x4 _ToBody;    // world direction to planet-fixed direction
 float3 _BodyCam;     // unit planet-fixed camera direction
+float3 _BodyUp, _BodySun; // planet-fixed up and sun directions
 float _Time, _Frame, _HasBody, _Ocean;
 Texture2D<float4> _TransLut, _MsLut;
 
@@ -24,6 +25,8 @@ float EyeDepth(float z) { return 1.0 / (z * _ZP.x + _ZP.y); }
 float3 ToLin(float3 c) { return pow(max(c, 0), 2.2); }
 float3 ToGam(float3 c) { return pow(max(c, 0), 1 / 2.2); }
 float Lum(float3 c) { return dot(c, float3(.2126, .7152, .0722)); }
+float FastAcos(float x) { float a = abs(x), r = (-0.0187293 * a + 0.0742610) * a - 0.2121144; r = (r * a + 1.5707288) * sqrt(saturate(1 - a)); return x >= 0 ? r : PI - r; }
+float FastAtan2(float y, float x) { float ax = abs(x), ay = abs(y), a = min(ax, ay) / max(max(ax, ay), 1e-12), s = a * a; float r = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a; if (ay > ax) r = 1.57079637 - r; if (x < 0) r = 3.14159274 - r; return y < 0 ? -r : r; }
 float Ign(float2 p, float f) { p += 5.588238 * fmod(f, 64); return frac(52.9829189 * frac(dot(p, float2(.06711056, .00583715)))); }
 
 // Height above sea level at distance t along a ray, written to avoid subtracting planet-sized squares.
@@ -63,6 +66,7 @@ float PhaseHG(float c, float g) { float g2 = g * g; return .0795775 * (1 - g2) /
 // Single plus multiple scattering toward the camera, and transmittance, between two distances.
 void Scatter(float3 dir, float t0, float t1, int steps, float jit, out float3 L, out float3 T) {
     L = 0; T = 1;
+    if (_HasBody <= 0) return;
     float mu = dot(dir, _Up), cs = dot(dir, _SunDir), sunUp = dot(_SunDir, _Up);
     float2 a = HitSphere(_CamH, mu, _AtmH);
     t0 = max(t0, a.x); t1 = min(t1, a.y);

@@ -1,3 +1,5 @@
+using System;
+using System.Linq.Expressions;
 using System.Reflection;
 using UnityEngine;
 
@@ -14,6 +16,7 @@ namespace Firmament
         float pitch = .2f, heading, distance = 40;
 
         static readonly FieldInfo Sum = typeof(ScaledSpace).GetField("totalOffset", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        static readonly Func<Vector3d> GetSum = Sum != null ? Expression.Lambda<Func<Vector3d>>(Expression.Field(null, Sum)).Compile() : null;
 
         static bool Fine(float a) => !float.IsNaN(a) && !float.IsInfinity(a);
         static bool Fine(Vector3 a) => Fine(a.x) && Fine(a.y) && Fine(a.z);
@@ -22,7 +25,7 @@ namespace Firmament
 
         static void Worlds()
         {
-            var far = ScaledSpace.Instance; if (far == null || Sum == null || Fine((Vector3)(Vector3d)Sum.GetValue(null))) return;
+            var far = ScaledSpace.Instance; if (far == null || GetSum == null || Fine((Vector3)GetSum())) return;
             Sum.SetValue(null, Vector3d.zero); int lost = 0;
             // Worlds go straight to their true places. The game reckons sunshine by where the sun stands here: put it beside the ship for a single frame and the ship burns.
             foreach (var b in FlightGlobals.Bodies) if (b.scaledBody != null && !Fine(b.scaledBody.transform.position)) { b.scaledBody.transform.position = ScaledSpace.LocalToScaledSpace(b.position); lost++; }

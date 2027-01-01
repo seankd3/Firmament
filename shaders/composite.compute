@@ -2,22 +2,28 @@
 #pragma kernel AirSky
 #pragma kernel Compose
 #pragma kernel ExposureKernel
+#pragma kernel BloomDown0
 #pragma kernel BloomDown
 #pragma kernel BloomUp
 #pragma kernel Final
 #include "common.hlsl"
 #include "noise.hlsl"
-Texture2D<float4> _Color, _Cloud, _Src, _Bloom, _WeatherTex; Texture2D<float> _DepthTex; Texture2D<float4> _GNorm;
+Texture2D<float4> _Color, _Cloud, _Src, _Bloom, _WeatherTex; Texture2D<float> _DepthTex, _LowDepth; Texture2D<float4> _GNorm;
 RWTexture2D<float4> _Out; RWStructuredBuffer<float> _Exposure;
-float3 _WaterDeep, _WaterAbs; float _FrayH; Texture3D<float4> _Detail; float _Space; float4 _Grade; // exposure bias, bloom, vignette, saturation
+float3 _WaterDeep, _WaterAbs; float _FrayH, _CloudOn; Texture3D<float4> _Detail; float _Space; float4 _Grade; // exposure bias, bloom, vignette, saturation
 float4 _SrcSize; float _Dt, _SunVis, _FirstMip, _SunAng;
 
 // Edge-aware upsample of the low-res clouds so rockets keep crisp outlines against them.
-float4 CloudAt(float2 uv, float z) {
-    float2 p = uv * _Low.xy - .5; int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0, e = EyeDepth(max(z, 0));
-    for (int i = 0; i < 4; i++) { int2 o = int2(i & 1, i >> 1), q = clamp(b + o, 0, int2(_Low.xy) - 1); float dz = _DepthTex.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0); float2 w2 = lerp(1 - f, f, o);
-        float w = w2.x * w2.y * (abs(EyeDepth(max(dz, 0)) - e) < e * .1 + 1 ? 1 : .002) + 1e-6; s += _Cloud[q] * w; ws += w; }
-    return s / ws;
+float4 CloudAt(float2 uv, float e) {
+    float2 p = uv * _Low.xy - .5; int2 b = floor(p); float2 f = p - b;
+    float4 dz4 = abs(_LowDepth.GatherRed(sampler_PointClamp, (b + 1) * _Low.zw));
+    float4 w4 = float4((1 - f.x) * (1 - f.y), f.x * (1 - f.y), (1 - f.x) * f.y, f.x * f.y);
+    float tol = e * .1 + 1;
+    float4 d4 = float4(dz4.w, dz4.z, dz4.x, dz4.y);
+    w4 = w4 * (abs(d4 - e) < tol ? 1.0 : .002) + 1e-6;
+    int2 hi = int2(_Low.xy) - 1;
+    float4 s = _Cloud[clamp(b, 0, hi)] * w4.x + _Cloud[clamp(b + int2(1, 0), 0, hi)] * w4.y + _Cloud[clamp(b + int2(0, 1), 0, hi)] * w4.z + _Cloud[clamp(b + int2(1, 1), 0, hi)] * w4.w;
+    return s / dot(w4, 1);
 }
 RWTexture3D<float4> _AirLOut, _AirTOut; RWTexture2D<float4> _SkyLOut, _SkyTOut; Texture3D<float4> _AirL, _AirT; Texture2D<float4> _SkyL, _SkyT; float _AirFar, _LowAir;
 [numthreads(8,8,1)] void AirVolume(uint3 id : SV_DispatchThreadID) {
@@ -49,7 +55,7 @@ float3 Towns(float3 p, float t) {
 }
 [numthreads(8,8,1)] void Compose(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = ToLin(_Color[id.xy].rgb), ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
-    float mu = dot(dir, _Up); bool sky = z <= 0; float t = sky ? 1e9 : EyeDepth(z) * len;
+    float mu = dot(dir, _Up); bool sky = z <= 0; float ez = sky ? 1.0 / _ZP.y : EyeDepth(z); float t = sky ? 1e9 : ez * len;
     float2 g = HitSphere(_CamH, mu, 0); bool ground = g.x < g.y && g.x > 0; if (ground && (sky || _Ocean > 0)) t = min(t, g.x);
     if (sky && !ground) { float dark = _HasBody > 0 ? smoothstep(-.08, -.22, dot(_SunDir, _Up)) * saturate(1 - _CamH / _AtmH) : 0; c = FarAir(pow(c, lerp(1.25, 1.1, dark)) * lerp(.55, 1.5, dark), dir); } // a backdrop by day and in space, the main sight on a dark night
     if (_City > 0 && (ground || !sky)) c += Towns(dir * t, t);
@@ -67,12 +73,14 @@ float3 Towns(float3 p, float t) {
         float cs = dot(dir, _SunDir), r = acos(clamp(cs, -1, 1)) / _SunAng; if (r < 1) c += _SunE * 260 * pow(1 - r * r, .35) * _SunVis;
     }
     c = c * T + L;
-    float4 cl = CloudAt(uv, z);
-    if (_FrayH > 0 && cl.a < .995) { // From space the clouds are drawn coarsely; fray them again at the screen's own sharpness.
-        float2 s = HitSphere(_CamH, mu, _FrayH); if (s.x > 0 && s.x < s.y) {
-            float3 b = _BodyCam * (_R + _CamH) + mul((float3x3)_ToBody, dir) * s.x; float n = _Detail.SampleLevel(sampler_LinearRepeat, b / 9100, 0).g * .5 + _Detail.SampleLevel(sampler_LinearRepeat, b.zxy / 4300 + .3, 0).g * .5;
-            float body = 1 - cl.a, near = 1 - smoothstep(150000, 700000, s.x), thin = body * (1 - body) * 4, to = saturate(body * (1 + (n - .5) * (1.1 * thin + .35) * near * 1.7)); float lump = _Detail.SampleLevel(sampler_LinearRepeat, b.yzx / 24000 + .6, 0).r, hill = lerp(1, clamp(.42 + 1.15 * (n * .45 + lump * .55), .55, 1.2), near * smoothstep(.3, .95, body)); /* towers and hollows on thick cloud */ cl.rgb *= (.4 + .6 * to / body) * hill; cl.a = 1 - to; } }
-    c = c * cl.a + cl.rgb;
+    if (_CloudOn > 0) {
+        float4 cl = CloudAt(uv, ez);
+        if (_FrayH > 0 && cl.a < .995) { // From space the clouds are drawn coarsely; fray them again at the screen's own sharpness.
+            float2 s = HitSphere(_CamH, mu, _FrayH); if (s.x > 0 && s.x < s.y) {
+                float3 b = _BodyCam * (_R + _CamH) + mul((float3x3)_ToBody, dir) * s.x; float n = _Detail.SampleLevel(sampler_LinearRepeat, b / 9100, 0).g * .5 + _Detail.SampleLevel(sampler_LinearRepeat, b.zxy / 4300 + .3, 0).g * .5;
+                float body = 1 - cl.a, near = 1 - smoothstep(150000, 700000, s.x), thin = body * (1 - body) * 4, to = saturate(body * (1 + (n - .5) * (1.1 * thin + .35) * near * 1.7)); float lump = _Detail.SampleLevel(sampler_LinearRepeat, b.yzx / 24000 + .6, 0).r, hill = lerp(1, clamp(.42 + 1.15 * (n * .45 + lump * .55), .55, 1.2), near * smoothstep(.3, .95, body)); /* towers and hollows on thick cloud */ cl.rgb *= (.4 + .6 * to / body) * hill; cl.a = 1 - to; } }
+        c = c * cl.a + cl.rgb;
+    }
     if (_Ocean > 0 && _CamH < 0) { // below the surface: red fades first, and the water glows with whatever light gets down here
         float d = mu > 0 ? min(t, HitSphere(_CamH, mu, 0).y) : t, sm = dot(_SunDir, _Up); float3 down = exp(_WaterAbs * _CamH * .45), glow = _WaterDeep * (SunTrans(0, sm) * saturate(sm) + MultiScat(0, sm) * PI) * _SunE / PI * 2.6 * down * (.55 + .45 * mu + .5 * pow(saturate(dot(dir, _SunDir)), 6));
         float3 k = exp(-(_WaterAbs * .55 + .012) * d); c = c * k * (mu > 0 && sky ? .6 : 1) + glow * (1 - k);
@@ -80,25 +88,53 @@ float3 Towns(float3 p, float t) {
     _Out[id.xy] = float4(ToGam(c), 1);
 }
 // Meter the scene around the centre, in log space, and drift toward it like an eye.
-[numthreads(1,1,1)] void ExposureKernel(uint3 id : SV_DispatchThreadID) {
-    float s = 0, w = 0, m = 0; float ls[960], ks[960]; for (int y = 0; y < 24; y++) for (int x = 0; x < 40; x++) { float2 uv = (float2(x, y) + .5) / float2(40, 24); float l = Lum(ToLin(_Color.SampleLevel(sampler_LinearClamp, uv, 0).rgb)); float2 d = uv - .5; float k = exp(-dot(d, d) * 3); s += log2(clamp(l, 1e-4, 1.4)) * k; l = min(l, 1.4); /* a flame is bright, not a reason to dim the day */ m += l * k; w += k; ls[y * 40 + x] = l; ks[y * 40 + x] = k; }
-    float avg = lerp(exp2(s / w), m / w, .7), target = clamp(.56 / pow(max(avg, 1e-4), .86), .3, 18), cur = _Exposure[0];
-    // Black space must not push a sunlit planet to white: when a fair part of the view is far brighter than the rest, expose for that part.
-    float hs = 0, hw = 0; for (int i = 0; i < 960; i++) if (ls[i] > m / w) { hs += ls[i] * ks[i]; hw += ks[i]; }
-    float black = 0; for (int j = 0; j < 960; j++) black += ls[j] * hw < hs * .003 ? ks[j] : 0; // only true space counts, not a shaded landscape at dusk
-    if (hw > 0) target = min(target, lerp(target, max(.63 / pow(max(hs / hw, 1e-4), .86), .3), smoothstep(.06, .2, hw / w) * smoothstep(.05, .25, black / w) * _Space));
-    if (!(cur > 0) || cur > 100) cur = target;
-    _Exposure[0] = lerp(cur, target, 1 - exp(-_Dt * (target > cur ? 1.1 : 2.6)));
+groupshared float4 gExp[256];
+[numthreads(16,16,1)] void ExposureKernel(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
+    float s = 0, w = 0, m = 0; float tl[4], tk[4]; uint cnt = 0;
+    [unroll] for (uint c = 0; c < 4; c++) {
+        uint idx = gi + c * 256;
+        if (idx < 960) {
+            uint x = idx % 40, y = idx / 40;
+            float2 uv = (float2(x, y) + .5) / float2(40, 24);
+            float l = Lum(ToLin(_Color.SampleLevel(sampler_LinearClamp, uv, 0).rgb));
+            float2 d = uv - .5; float k = exp(-dot(d, d) * 3);
+            s += log2(clamp(l, 1e-4, 1.4)) * k; l = min(l, 1.4); m += l * k; w += k;
+            tl[c] = l; tk[c] = k; cnt++;
+        } else { tl[c] = 0; tk[c] = 0; }
+    }
+    gExp[gi] = float4(s, m, w, 0); GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint st = 128; st > 0; st >>= 1) { if (gi < st) gExp[gi] += gExp[gi + st]; GroupMemoryBarrierWithGroupSync(); }
+    float totS = gExp[0].x, totM = gExp[0].y, totW = gExp[0].z, mean = totM / totW;
+    float hs = 0, hw = 0;
+    [unroll] for (uint c2 = 0; c2 < 4; c2++) { if (c2 < cnt && tl[c2] > mean) { hs += tl[c2] * tk[c2]; hw += tk[c2]; } }
+    gExp[gi] = float4(hs, hw, 0, 0); GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint st2 = 128; st2 > 0; st2 >>= 1) { if (gi < st2) gExp[gi].xy += gExp[gi + st2].xy; GroupMemoryBarrierWithGroupSync(); }
+    float totHs = gExp[0].x, totHw = gExp[0].y, black = 0;
+    [unroll] for (uint c3 = 0; c3 < 4; c3++) { if (c3 < cnt && tl[c3] * totHw < totHs * .003) black += tk[c3]; }
+    gExp[gi].x = black; GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint st3 = 128; st3 > 0; st3 >>= 1) { if (gi < st3) gExp[gi].x += gExp[gi + st3].x; GroupMemoryBarrierWithGroupSync(); }
+    if (gi == 0) {
+        float totBlack = gExp[0].x;
+        float avg = lerp(exp2(totS / totW), mean, .7), target = clamp(.56 / pow(max(avg, 1e-4), .86), .3, 18), cur = _Exposure[0];
+        if (totHw > 0) target = min(target, lerp(target, max(.63 / pow(max(totHs / totHw, 1e-4), .86), .3), smoothstep(.06, .2, totHw / totW) * smoothstep(.05, .25, totBlack / totW) * _Space));
+        if (!(cur > 0) || cur > 100) cur = target;
+        _Exposure[0] = lerp(cur, target, 1 - exp(-_Dt * (target > cur ? 1.1 : 2.6)));
+    }
 }
-[numthreads(8,8,1)] void BloomDown(uint3 id : SV_DispatchThreadID) {
+static const float3 BloomK[13] = { {-2,-2,.03125},{0,-2,.0625},{2,-2,.03125},{-2,0,.0625},{0,0,.125},{2,0,.0625},{-2,2,.03125},{0,2,.0625},{2,2,.03125},{-1,-1,.125},{1,-1,.125},{-1,1,.125},{1,1,.125} };
+[numthreads(8,8,1)] void BloomDown0(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low), t = _SrcSize.zw; float3 s = 0; float ws = 0;
-    static const float3 K[13] = { {-2,-2,.03125},{0,-2,.0625},{2,-2,.03125},{-2,0,.0625},{0,0,.125},{2,0,.0625},{-2,2,.03125},{0,2,.0625},{2,2,.03125},{-1,-1,.125},{1,-1,.125},{-1,1,.125},{1,1,.125} };
-    for (int i = 0; i < 13; i++) { float3 c = _Src.SampleLevel(sampler_LinearClamp, uv + K[i].xy * t, 0).rgb; if (_FirstMip > 0) c = min(ToLin(c), 400); float w = K[i].z * (_FirstMip > 0 ? 1 / (1 + Lum(c) * .25) : 1); s += c * w; ws += w; }
+    [unroll] for (int i = 0; i < 13; i++) { float3 c = min(ToLin(_Src.SampleLevel(sampler_LinearClamp, uv + BloomK[i].xy * t, 0).rgb), 400); float w = BloomK[i].z / (1 + Lum(c) * .25); s += c * w; ws += w; }
     _Out[id.xy] = float4(s / ws, 1);
 }
-[numthreads(8,8,1)] void BloomUp(uint3 id : SV_DispatchThreadID) {
+[numthreads(8,8,1)] void BloomDown(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Low), t = _SrcSize.zw; float3 s = 0;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += _Src.SampleLevel(sampler_LinearClamp, uv + float2(x, y) * t, 0).rgb * (2 - abs(x)) * (2 - abs(y)) / 16;
+    [unroll] for (int i = 0; i < 13; i++) s += _Src.SampleLevel(sampler_LinearClamp, uv + BloomK[i].xy * t, 0).rgb * BloomK[i].z;
+    _Out[id.xy] = float4(s, 1);
+}
+[numthreads(8,8,1)] void BloomUp(uint3 id : SV_DispatchThreadID) {
+    float2 uv = PxToUv(id.xy, _Low), t = _SrcSize.zw * .5;
+    float3 s = (_Src.SampleLevel(sampler_LinearClamp, uv + float2(-t.x, -t.y), 0).rgb + _Src.SampleLevel(sampler_LinearClamp, uv + float2(t.x, -t.y), 0).rgb + _Src.SampleLevel(sampler_LinearClamp, uv + float2(-t.x, t.y), 0).rgb + _Src.SampleLevel(sampler_LinearClamp, uv + float2(t.x, t.y), 0).rgb) * .25;
     _Out[id.xy] = float4(lerp(_Bloom[id.xy].rgb, s, .62), 1);
 }
 // AgX: keeps hues believable as plumes and the sun blow out to white.

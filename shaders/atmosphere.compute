@@ -43,15 +43,20 @@ float InvMu(float x, float h) {
     _Out[id.xy] = float4(L2 / (1 - min(F, .95)), 1);
 }
 // Sky light arriving from above, the horizon and below; read back asynchronously for forward-lit objects.
-[numthreads(1,1,1)] void SkyAmbient(uint3 id : SV_DispatchThreadID) {
+groupshared float3 gAmbUp[16], gAmbHz[16];
+[numthreads(16,1,1)] void SkyAmbient(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     float3 a = normalize(cross(_Up, abs(_Up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), b = cross(_Up, a);
-    float3 up = 0, hz = 0;
-    for (int i = 0; i < 16; i++) {
-        float ph = i * 2.39996323, z = sqrt((i + .5) / 16); float3 d = _Up * z + (a * cos(ph) + b * sin(ph)) * sqrt(1 - z * z), L, T;
-        Scatter(d, 0, 1e9, 16, .5, L, T); up += L / 16;
-        d = normalize(_Up * .12 + a * cos(ph) + b * sin(ph)); Scatter(d, 0, 1e9, 16, .5, L, T); hz += L / 16;
+    float ph = gi * 2.39996323, z = sqrt((gi + .5) / 16.0), s = sqrt(1 - z * z);
+    float sn, cs; sincos(ph, sn, cs);
+    float3 d = _Up * z + (a * cs + b * sn) * s, L, T;
+    Scatter(d, 0, 1e9, 16, .5, L, T); gAmbUp[gi] = L;
+    d = normalize(_Up * .12 + a * cs + b * sn); Scatter(d, 0, 1e9, 16, .5, L, T); gAmbHz[gi] = L;
+    GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint k = 8; k > 0; k >>= 1) { if (gi < k) { gAmbUp[gi] += gAmbUp[gi + k]; gAmbHz[gi] += gAmbHz[gi + k]; } GroupMemoryBarrierWithGroupSync(); }
+    if (gi == 0) {
+        float3 up = gAmbUp[0] / 16.0, hz = gAmbHz[0] / 16.0;
+        float sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm);
+        _AmbientOut[0] = float4(up, 1); _AmbientOut[1] = float4(hz, 1);
+        _AmbientOut[2] = float4(_Ground * (up + sun * saturate(sm) * _SunE / PI), 1); _AmbientOut[3] = float4(sun, 1);
     }
-    float sm = dot(_SunDir, _Up); float3 sun = SunTrans(max(_CamH, 0), sm);
-    _AmbientOut[0] = float4(up, 1); _AmbientOut[1] = float4(hz, 1);
-    _AmbientOut[2] = float4(_Ground * (up + sun * saturate(sm) * _SunE / PI), 1); _AmbientOut[3] = float4(sun, 1);
 }

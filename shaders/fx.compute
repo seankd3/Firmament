@@ -3,7 +3,7 @@
 #pragma kernel Blend
 #include "common.hlsl"
 #include "fx.hlsl"
-Texture3D<float4> _Base, _Detail; Texture2D<float4> _Color, _Vol, _Shallow; Texture2D<float> _DepthTex; StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out;
+Texture3D<float4> _Base, _Detail; Texture2D<float4> _Color, _Vol, _Shallow; Texture2D<float> _DepthTex, _LowDepth; StructuredBuffer<float4> _Sh; RWTexture2D<float4> _Out;
 float _Clock, _Shimmer;
 
 float2 Sphere(float3 c, float r, float3 d) { float b = dot(c, d), q = b * b - dot(c, c) + r * r; if (q < 0) return float2(1, -1); q = sqrt(q); return float2(max(b - q, 0), b + q); }
@@ -100,7 +100,7 @@ float3 HullGlow(float2 uv, float z) {
     return glow;
 }
 [numthreads(8,8,1)] void Volumes(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray), t = z <= 0 ? 1e6 : EyeDepth(z) * len, jit = Ign(id.xy, _Frame), T = 1; float3 dir = ray / len, L = 0;
+    float2 uv = PxToUv(id.xy, _Low); float lz = _LowDepth[id.xy], z = lz < 0 ? 0 : _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray), t = lz < 0 ? 1e6 : lz * len, jit = Ign(id.xy, _Frame), T = 1; float3 dir = ray / len, L = 0;
     if (_PuffCount > 0) { float4 s = SmokeBack(uv, z); L = s.rgb; T = s.a; } float3 e = 0; float te = 1; Plasma(dir, t, jit, e); for (int i = 0; i < _PlumeCount; i++) Exhaust(_Plumes[i], dir, t, jit, e, te); float4 st = Streamers(uv, z, jit); e = e * (1 - st.a * .5) + st.rgb; te *= 1 - st.a * .85; _Out[id.xy] = float4(L + e * lerp(T, 1, .03), T * te);
 }
 // Hot gas bends the light behind it. Returns how far to look aside, in pixels, and how far away the gas is.
@@ -115,12 +115,13 @@ float2 Haze(float2 uv, out float near) {
     return clamp(o, -14, 14);
 }
 [numthreads(8,8,1)] void Blend(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Size), p = uv * _Low.xy - .5; float e = EyeDepth(max(_DepthTex[id.xy], 0)); int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0; bool edge = false;
+    float2 uv = PxToUv(id.xy, _Size), p = uv * _Low.xy - .5; float e = EyeDepth(max(_DepthTex[id.xy], 0)); int2 b = floor(p), hi = int2(_Low.xy) - 1; float2 f = p - b; float4 s = 0; float ws = 0;
     // Only outlines need the careful blend; open areas take the plain one.
-    for (int i = 0; i < 4; i++) { int2 q = clamp(b + int2(i & 1, i >> 1), 0, int2(_Low.xy) - 1); edge = edge || abs(EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0), 0)) - e) >= e * .08 + .5; }
+    float4 dz4 = abs(_LowDepth.GatherRed(sampler_PointClamp, (b + 1) * _Low.zw));
+    bool edge = any(abs(dz4 - e) >= e * .08 + .5);
     if (!edge && _PlasmaB.w * _PlasmaC.z > .001) { for (int k = 0; k < 9; k++) s += _Vol.SampleLevel(sampler_LinearClamp, uv + (float2(k % 3, k / 3) - 1) * 1.15 * _Low.zw, 0) / 9; } // fire is sampled sparsely: smooth the grain away
     else if (!edge) s = _Vol.SampleLevel(sampler_LinearClamp, uv, 0);
-    else { for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { int2 q = clamp(b + int2(x, y), 0, int2(_Low.xy) - 1); float2 o = abs(float2(x, y) - f); float w = exp(-dot(o, o) * 1.1) * (abs(EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0), 0)) - e) < e * .08 + .5 ? 1 : .001); s += _Vol[q] * w; ws += w; } s /= ws; } float3 back = _Color[id.xy].rgb; float gas; float2 o = Haze(uv, gas);
+    else { for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { int2 q = clamp(b + int2(x, y), 0, hi); float2 o = abs(float2(x, y) - f); float w = exp(-dot(o, o) * 1.1) * (abs(abs(_LowDepth[q]) - e) < e * .08 + .5 ? 1 : .001); s += _Vol[q] * w; ws += w; } s /= ws; } float3 back = _Color[id.xy].rgb; float gas; float2 o = Haze(uv, gas);
     if (dot(o, o) > .02) { float2 v = clamp(uv + o * _Size.zw, _Size.zw, 1 - _Size.zw); float z = _DepthTex.SampleLevel(sampler_PointClamp, v, 0); if (z <= 0 || EyeDepth(z) > gas) back = _Color.SampleLevel(sampler_LinearClamp, v, 0).rgb; } // never smear the ship into the gas behind it
     float3 st_ = HullGlow(uv, _DepthTex[id.xy]);
     float3 veil = _PlasmaB.w * _PlasmaC.z > .001 ? exp(-float3(.1, 1.1, 2.6) * saturate(1 - s.a) * 2.2) : 1; // hot gas stops blue long before red, or orange fire over a blue sea would mix to pink

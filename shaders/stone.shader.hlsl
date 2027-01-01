@@ -1,5 +1,5 @@
 //@shader Firmament/Stone
-//@pass Stone vs=StoneV ps=StoneP ztest=4 zwrite=1 cull=0 stencil=2 read=255 write=35 comp=8 op=2
+//@pass Stone vs=StoneV ps=StoneP ztest=4 zwrite=1 cull=2 stencil=2 read=255 write=35 comp=8 op=2
 #include "grass.hlsl"
 StructuredBuffer<Blade> _Blades; float4x4 _GrassVP; float4 _StoneMode; // terrain gloss
 struct V { float4 pos : SV_Position; float3 p : TEXCOORD0; float3 n : TEXCOORD1; float3 c : TEXCOORD2; float3 q : TEXCOORD3; float bed : TEXCOORD4; };
@@ -12,9 +12,9 @@ float3 Lump(float3 q, Blade b) { float s = b.width * 40; float l = sin(q.x * 3.1
     // Real rocks break along flat faces in every direction: cut the lump with nine planes that differ from stone to stone.
     for (int k = 0; k < 9; k++) { float3 a = frac(sin(float3(k * 12.99 + s, k * 78.23 + s * 1.7, k * 37.72 + s * 2.3)) * 43758.5) * 2 - 1; a = normalize(a + float3(0, k < 2 ? 1.6 : 0, 0)); q -= a * max(dot(q, a) - (.62 + .2 * frac(s * (k + 1.37))), 0); }
     float slab = frac(s * 1.7) > .7 ? .45 : .85; return q * float3(1.15, slab, .9 + .4 * frac(s)); }
-float3 Shape(float3 q, Blade b) { q = normalize(q); float3 plate = Plate(q, (b.width - 10) * 40), lump = Lump(q, b); return b.width > 5 ? plate : lump; }
+float3 Shape(float3 q, Blade b) { q = normalize(q); [branch] return b.width > 5 ? Plate(q, (b.width - 10) * 40) : Lump(q, b); }
 V StoneV(uint v : SV_VertexID, uint i : SV_InstanceID) {
-    Blade b = _Blades[i]; uint t = v / 3, k = v % 3, face = t / 8, cellId = (t % 8) / 2, half_ = t & 1; float2 o = float2(cellId & 1, cellId >> 1); float2 A[6] = { {0,0},{1,0},{0,1}, {0,1},{1,0},{1,1} }; float2 uv = (o + A[half_ * 3 + k]) - 1; float sg = face & 1 ? -1 : 1; uint ax = face >> 1; float3 q = ax == 0 ? float3(sg, uv) : ax == 1 ? float3(uv.x, sg, uv.y) : float3(uv, sg);
+    Blade b = _Blades[i]; uint t = v / 3, k = v % 3, face = t / 8, cellId = (t % 8) / 2, half_ = t & 1; uint ax = face >> 1; if (((ax == 1) ? 1u : 0u) != (face & 1u)) k = k == 1 ? 2 : k == 2 ? 1 : 0; float2 o = float2(cellId & 1, cellId >> 1); float2 A[6] = { {0,0},{1,0},{0,1}, {0,1},{1,0},{1,1} }; float2 uv = (o + A[half_ * 3 + k]) - 1; float sg = face & 1 ? -1 : 1; float3 q = ax == 0 ? float3(sg, uv) : ax == 1 ? float3(uv.x, sg, uv.y) : float3(uv, sg);
     float3 x = Shape(q, b); float s, c; sincos(b.turn, s, c); float3 a = normalize(cross(b.up, abs(b.up.y) < .9 ? float3(0,1,0) : float3(1,0,0))), d = cross(b.up, a), e1 = a * c + d * s, e2 = cross(e1, b.up);
     float3 w = (e1 * x.x + b.up * x.y + e2 * x.z); V r; r.p = b.root + w * b.height; r.pos = mul(_GrassVP, float4(r.p, 1)); r.n = normalize(w); r.c = b.tint * (.75 + .25 * saturate(x.y + .6)); r.q = x * (1 + b.height) + frac(b.width) * 31; r.bed = b.width > 5 ? x.y : -9; return r;
 }

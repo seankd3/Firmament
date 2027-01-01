@@ -7,7 +7,7 @@
 #include "common.hlsl"
 #include "clouds.hlsl"
 RWTexture3D<float4> _Out3; RWTexture2D<float4> _Out; RWTexture2D<float> _OutDist;
-Texture2D<float4> _Cloud, _History; Texture2D<float> _DepthTex, _CloudDist;
+Texture2D<float4> _Cloud, _History; Texture2D<float> _DepthTex, _LowDepth, _CloudDist;
 float4x4 _Reproj; // current camera-relative position to previous clip space
 
 [numthreads(4,4,4)] void BaseNoise(uint3 id : SV_DispatchThreadID) {
@@ -77,12 +77,8 @@ float3 Flash(float3 bp, float h) {
     float3 mid = (c + .25 + .5 * Hash3(c + r.y * 31)) * cell; float4 w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(normalize(mid)), 0); float storm = smoothstep(.55, .75, w.r) * smoothstep(.45, .7, w.g); if (storm <= 0) return 0;
     float3 v = bp - mid; float reach = 1100 + 1500 * r.z, far_ = length(v) / reach, glow = exp(-far_ * far_) + .22 * exp(-far_ * .9); /* a bright heart, and its light soaking out through the cloud */ return lerp(float3(.42, .5, 1.25), float3(.8, .85, 1.1), exp(-far_ * far_)) * glow * storm * exp(-in_ * 5) * (.3 + .7 * step(.4, frac(in_ * 7 + r.z))) * 7;
 }
-float4 Heaps(uint3 id, out float dist) {
+float4 Heaps(uint3 id, float3 dir, float mu, float cs, float tMax, float3 db, float3 cb, out float dist) {
     dist = 0;
-    float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0);
-    float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
-    float mu = dot(dir, _Up), cs = dot(dir, _SunDir), tMax = z <= 0 ? 1e9 : EyeDepth(z) * len;
-    float2 g = HitSphere(_CamH, mu, 0); if (g.x < g.y && g.x > 0) tMax = min(tMax, max(g.x, z <= 0 ? 0 : tMax));
     float2 lo = HitSphere(_CamH, mu, _CloudA.x), hi = HitSphere(_CamH, mu, _CloudA.y);
     if (hi.x > hi.y || hi.y <= 0) return float4(0, 0, 0, 1);
     float t0, t1; bool inLo = lo.x < lo.y;
@@ -92,7 +88,7 @@ float4 Heaps(uint3 id, out float dist) {
     if (_CamH <= _CloudA.y) t1 = min(t1, t0 + _CloudB.w);
     t1 = min(t1, tMax); if (t1 <= t0 || t0 < 0) return float4(0, 0, 0, 1);
     float jit = Ign(id.xy, _Frame); int steps = (int)(_CloudB.x * lerp(1.6, 1, saturate(abs(mu) * 3)));
-    float3 sb = mul((float3x3)_ToBody, _SunDir), db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH);
+    float3 sb = _BodySun;
     float sunUp = dot(_SunDir, _Up), phase = max(PhaseHG(cs, .78) * .55, PhaseHG(cs, -.18) * .9 + PhaseHG(cs, .35) * .35);
     // Steps finer than a pixel can show are wasted: from orbit one pixel spans hundreds of metres of cloud.
     float span = t1 - t0; steps = min(steps, max(14, (int)(span / max(40, t0 * .0018)))); float dt = span / steps, t = t0 + dt * jit, T = 1, wd = 0, ws = 0; float3 L = 0;
@@ -109,7 +105,6 @@ float4 Heaps(uint3 id, out float dist) {
         // Wrenninge multiple-scattering octaves: light diffuses deeper with less direction.
         for (int k = 0; k < 4; k++) { S += sun * b * lerp(.0795775, phase, c) * exp(-od * a); a *= .38; b *= .58; c *= .5; }
         S *= 1 - .65 * exp(-d * 260) * saturate(.5 - cs * .5); // darker edges facing away from the sun
-        float day = saturate(Lum(SunTrans(h, smu)) * 2);
         S += lerp(_AmbHz * .55, _AmbUp * 1.1, hf) * .28 * lerp(.35, 1, saturate(1 - d * 30));
         S *= lerp(1, lerp(float3(.4, .5, .62), float3(1.42, 1.44, 1.42), smoothstep(.04, .62, hf)), smoothstep(22000, 58000, t) * (1 - smoothstep(300000, 800000, t))); // from high up low tops sit in the blue shade of tall ones, which stand out white
         if (smu < .02) S += Flash(bp, h) * smoothstep(.02, -.12, smu);
@@ -121,13 +116,12 @@ float4 Heaps(uint3 id, out float dist) {
     return float4(L * aT + aL * (1 - T), T);
 }
 // Ice cloud: one thin streaked sheet well above the heaps, seen from both sides.
-float4 Veil(uint3 id, out float t) {
+float4 Veil(float3 dir, float mu, float cs, float tMax, float3 db, float3 cb, out float t) {
     t = 0; if (_CloudB.z <= 0) return float4(0, 0, 0, 1);
-    float2 uv = PxToUv(id.xy, _Low); float z = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); float3 ray = Ray(uv); float len = length(ray); float3 dir = ray / len;
-    float h = _CloudA.y * 1.5 + 1500, mu = dot(dir, _Up), tMax = z <= 0 ? 1e9 : EyeDepth(z) * len; float2 g = HitSphere(_CamH, mu, 0), s = HitSphere(_CamH, mu, h);
+    float h = _CloudA.y * 1.5 + 1500; float2 s = HitSphere(_CamH, mu, h);
     if (s.x > s.y || s.y <= 0) return float4(0, 0, 0, 1);
-    t = s.x > 0 ? s.x : s.y; if (z <= 0 && g.x < g.y && g.x > 0) tMax = g.x; if (t >= tMax) { t = 0; return float4(0, 0, 0, 1); }
-    float3 db = mul((float3x3)_ToBody, dir), bp = _BodyCam * (_R + _CamH) + db * t, n = normalize(bp), q = bp + float3(_Wind.x, 0, _Wind.y) * 1.7;
+    t = s.x > 0 ? s.x : s.y; if (t >= tMax) { t = 0; return float4(0, 0, 0, 1); }
+    float3 bp = cb + db * t, n = normalize(bp), q = bp + float3(_Wind.x, 0, _Wind.y) * 1.7;
     float w = _WeatherTex.SampleLevel(sampler_LinearRepeat, WeatherUv(n), 0).b; if (w <= .05) { t = 0; return float4(0, 0, 0, 1); }
     // Winds aloft comb the ice into long threads; the weave bends with the weather so threads never run dead straight.
     // Three sizes of thread, each bent by the one above, so the sheet curls and frays instead of looking combed.
@@ -143,19 +137,26 @@ float4 Veil(uint3 id, out float t) {
     od *= lerp(lerp(.12, .04, above), lerp(1.7, 4.2, above * smoothstep(.45, .85, w)), smoothstep(.38, .72, comb)); // solid white hearts with clear lanes between
     od *= lerp(1, lerp(.16, 1, smoothstep(1500, 30000, t)), saturate((_CamH - h) / 1200)); // just above it the sheet is mist one looks through, not a painted floor
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
-    float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
+    float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir);
     float3 S = SunTrans(h, smu) * _SunE * Dusk(h, smu) * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
     return float4(S * lerp(float3(1.16, 1.24, 1.34) * lerp(.8, 1, saturate(smu * 4)), float3(.96, 1.02, 1.05) * lerp(1, 1.75, above * (1 - T)), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
 }
 [numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
-    float dh, dv; float4 heaps = Heaps(id, dh), veil = Veil(id, dv);
+    float2 uv = PxToUv(id.xy, _Low); float lz = _LowDepth[id.xy];
+    float3 ray = Ray(uv); float len = length(ray), dirLen = 1 / len; float3 dir = ray * dirLen;
+    float mu = dot(dir, _Up), cs = dot(dir, _SunDir), tMax = lz < 0 ? 1e9 : lz * len;
+    float2 g = HitSphere(_CamH, mu, 0); if (g.x < g.y && g.x > 0 && lz < 0) tMax = min(tMax, g.x);
+    float3 db = mul((float3x3)_ToBody, dir), cb = _BodyCam * (_R + _CamH);
+    float dh, dv; float4 heaps = Heaps(id, dir, mu, cs, tMax, db, cb, dh), veil = Veil(dir, mu, cs, tMax, db, cb, dv);
     bool over = dv > 0 && (dh <= 0 || dv < dh); float4 a = over ? veil : heaps, b = over ? heaps : veil;
     _Out[id.xy] = float4(a.rgb + b.rgb * a.a, a.a * b.a); _OutDist[id.xy] = dh > 0 ? dh : dv;
 }
 [numthreads(8,8,1)] void Resolve(uint3 id : SV_DispatchThreadID) {
-    float4 c = _Cloud[id.xy], mn = c, mx = c, m1 = 0, m2 = 0; float dist = _CloudDist[id.xy];
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { int2 q = clamp(int2(id.xy) + int2(x, y), 0, int2(_Low.xy) - 1); float4 s = _Cloud[q]; m1 += s; m2 += s * s; dist = max(dist, _CloudDist[q]); }
+    float4 c = _Cloud[id.xy], m1 = 0, m2 = 0; float dist = _CloudDist[id.xy];
+    int2 hi = int2(_Low.xy) - 1;
+    [unroll] for (int y = -1; y <= 1; y++) [unroll] for (int x = -1; x <= 1; x++) { int2 q = clamp(int2(id.xy) + int2(x, y), 0, hi); float4 s = _Cloud[q]; m1 += s; m2 += s * s; dist = max(dist, _CloudDist[q]); }
     m1 /= 9; m2 = sqrt(max(m2 / 9 - m1 * m1, 0));
+    if (m1.a > .9999 && m2.a < 1e-5) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
     float2 uv = PxToUv(id.xy, _Low); float3 ray = normalize(Ray(uv));
     float4 pc = mul(_Reproj, float4(ray * (dist > 0 ? dist : 50000), 1)); float2 pu = pc.xy / pc.w * .5 + .5;
     float w = pc.w > 0 && all(pu > 0) && all(pu < 1) ? _CloudB.y : 0;

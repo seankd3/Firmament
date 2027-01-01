@@ -4,8 +4,8 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: AssemblyVersion("0.9.57.0")]
-[assembly: KSPAssembly("Firmament", 0, 9, 57)]
+[assembly: AssemblyVersion("0.9.58.0")]
+[assembly: KSPAssembly("Firmament", 0, 9, 58)]
 
 namespace Firmament
 {
@@ -19,6 +19,7 @@ namespace Firmament
         public Material Stone { get; private set; }
         public Material Tree { get; private set; }
         AssetBundle bundle, raster; bool mapWas;
+        Camera[] camBuf = new Camera[16];
         /// <summary>Parallax already covers the ground, so ours stays bare while it is installed.</summary>
         public bool GroundTaken { get; private set; }
 
@@ -72,12 +73,13 @@ namespace Firmament
             if (HighLogic.LoadedScene != GameScenes.FLIGHT && HighLogic.LoadedScene != GameScenes.SPACECENTER) { ImagePass.Assign(null); return; }
             // In the cockpit the interior is drawn last, over the world, and both must share one exposure.
             Camera world = null, inside = null;
-            foreach (var cam in Camera.allCameras) { if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
+            int nCams = Camera.allCamerasCount; if (nCams > camBuf.Length) camBuf = new Camera[nCams + 4];
+            nCams = Camera.GetAllCameras(camBuf);
+            for (int i = 0; i < nCams; i++) { var cam = camBuf[i]; if (cam.name == "Camera 00") world = cam; else if (cam.name == "InternalCamera") inside = cam; }
             if (inside != null && inside.actualRenderingPath == RenderingPath.DeferredShading && inside.GetComponent<Cabin>() == null) inside.gameObject.AddComponent<Cabin>();
             ImagePass.Assign(map ? null : inside != null ? inside : world);
             if (world != null && HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel != null) SeeClose(world);
-            foreach (var cam in Camera.allCameras)
-                if (cam.name == "Camera 00" && cam.GetComponent<LocalView>() == null) cam.gameObject.AddComponent<LocalView>();
+            if (world != null && world.GetComponent<LocalView>() == null) world.gameObject.AddComponent<LocalView>();
         }
 
         // KSP draws nothing nearer than about 20 cm. With the camera down in the grass that slices the ground open and shows the

@@ -12,8 +12,8 @@
 #include "clouds.hlsl"
 #include "fx.hlsl"
 float4 _DetOrg[3]; float _DetailOn; // camera position inside each ground-detail tile, wrapped in double
-Texture2D<float4> _G0, _G1, _G2, _Color, _DirectTex, _GiTex, _GiHist, _EnvTex; Texture2D<float> _DepthTex, _Shadow, _ClassTex;
-RWTexture2D<float4> _Out; RWTexture2D<float4> _S0Out, _S1Out, _S2Out; RWTexture2D<float> _ShadeOut; Texture2D<float4> _S0, _S1, _S2; Texture2D<float> _ShadeTex; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
+Texture2D<float4> _G0, _G1, _G2, _Color, _DirectTex, _GiTex, _GiHist, _EnvTex; Texture2D<float> _DepthTex, _LowDepth, _Shadow, _ClassTex;
+RWTexture2D<float4> _Out; RWTexture2D<float4> _S0Out, _S1Out, _S2Out; RWTexture2D<float> _ShadeOut, _LowDepthOut; Texture2D<float4> _S0, _S1, _S2; Texture2D<float> _ShadeTex; RWStructuredBuffer<float4> _ShOut; StructuredBuffer<float4> _Sh;
 Texture2D<float> _TreeShadow, _SceneZ; float4x4 _TreeVP; float _TreeShadowOn; float4x4 _Reproj, _ViewRot; float2 _Proj; float _Reach, _Calm; /* how far the ground's colour is eased toward plain rock */ float4 _LightP; // GI strength, AO power, history, minimum ambient
 #define ENV 128
 
@@ -39,12 +39,14 @@ float3 OctDec(float2 f) { f = f * 2 - 1; float3 n = float3(f.x, 1 - abs(f.x) - a
     }
     _Out[id.xy] = float4(c, 1);
 }
-[numthreads(1,1,1)] void EnvSh(uint3 id : SV_DispatchThreadID) {
-    float4 s[4] = { (float4)0, (float4)0, (float4)0, (float4)0 };
-    for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { float2 uv = (float2(x, y) + .5) / 16; float3 d = OctDec(uv), c = _EnvTex.SampleLevel(sampler_PointClamp, uv, 3).rgb;
-        float2 e = uv * 2 - 1; float3 r = float3(e.x, 1 - abs(e.x) - abs(e.y), e.y); float w = pow(dot(r, r), -1.5); // octahedral texel solid angle
-        s[0] += float4(c, 1) * w; s[1] += float4(c * d.x, 0) * w; s[2] += float4(c * d.y, 0) * w; s[3] += float4(c * d.z, 0) * w; }
-    for (int i = 0; i < 4; i++) _ShOut[i] = s[i] / s[0].w;
+groupshared float4 gSh0[256], gSh1[256], gSh2[256], gSh3[256];
+[numthreads(16,16,1)] void EnvSh(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
+    float2 uv = (id.xy + .5) / 16.0; float3 d = OctDec(uv), c = _EnvTex.SampleLevel(sampler_PointClamp, uv, 3).rgb;
+    float2 e = uv * 2 - 1; float3 r = float3(e.x, 1 - abs(e.x) - abs(e.y), e.y); float w = pow(dot(r, r), -1.5);
+    gSh0[gi] = float4(c, 1) * w; gSh1[gi] = float4(c * d.x, 0) * w; gSh2[gi] = float4(c * d.y, 0) * w; gSh3[gi] = float4(c * d.z, 0) * w;
+    GroupMemoryBarrierWithGroupSync();
+    [unroll] for (uint k = 128; k > 0; k >>= 1) { if (gi < k) { gSh0[gi] += gSh0[gi + k]; gSh1[gi] += gSh1[gi + k]; gSh2[gi] += gSh2[gi + k]; gSh3[gi] += gSh3[gi + k]; } GroupMemoryBarrierWithGroupSync(); }
+    if (gi == 0) { float iw = 1 / gSh0[0].w; _ShOut[0] = gSh0[0] * iw; _ShOut[1] = gSh1[0] * iw; _ShOut[2] = gSh2[0] * iw; _ShOut[3] = gSh3[0] * iw; }
 }
 float3 ShIrr(float3 n) { return _LightP.w * (1 + 2.5 * smoothstep(-.08, -.22, dot(_SunDir, _Up))) * (.7 + .3 * dot(n, _Up)) * float3(.7, .9, 1.3) + max(_Sh[0].rgb + 2 * (_Sh[1].rgb * n.x + _Sh[2].rgb * n.y + _Sh[3].rgb * n.z), _Sh[0].rgb * .15); } // mean radiance over the hemisphere
 
@@ -65,18 +67,19 @@ float Grit(float3 b) { float3 q = b / 1.3 + _DetOrg[0].xyz; float a = _Detail.Sa
 float4 _Dune; float _GrassFar; // where the planet's wrapped grass cells begin, and how far real blades reach
 float _TreeReach; float4x4 _Ship; float _ShipR; // from camera-relative space to the ship's own axes, and how far the ship reaches
 struct Surf { float3 p, v, n, alb, f0; float rough, z, len, occ; };
-Surf Load(uint2 px, float2 uv, float z) {
+Surf Load(uint2 px, float2 uv, float z, float cl) {
     Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z;
     float4 a = _G0[px], b = _G1[px]; s.n = normalize(_G2[px].xyz * 2 - 1); s.occ = a.a; s.f0 = max(ToLin(b.rgb), .02);
     // The G-buffer's albedo already had its specular share removed, in gamma space: undo that, then conserve energy in linear.
-    float keep = 1 - max(b.r, max(b.g, b.b)); s.alb = ToLin(saturate(a.rgb / max(keep, .08))) * (1 - max(s.f0.r, max(s.f0.g, s.f0.b)));
+    float keep = 1 - max(b.r, max(b.g, b.b)); float3 raw = ToLin(saturate(a.rgb / max(keep, .08))); s.alb = raw * (1 - max(s.f0.r, max(s.f0.g, s.f0.b)));
     // KSP's shininess converts to very matte paint and metal, so tighten it on parts only; the ground should stay dull.
-    bool part = abs(_ClassTex[px] - .25) < .1; s.rough = pow(clamp(1 - b.a, .05, 1), part ? 1.8 : 1);
+    bool part = abs(cl - .25) < .1, terrain = abs(cl - .5) < .1, scenery = abs(cl - .75) < .1;
+    s.rough = pow(clamp(1 - b.a, .05, 1), part ? 1.8 : 1);
     if (part) {
         // KSP parts carry a highlight strength, not a material. Strong, colourless highlights mean bare metal, which takes
         // its colour from reflection; very dark and smooth paint is window glass.
         // The game's white paint is whiter than any real one, and in full sun lost all its shape.
-        float3 raw = ToLin(saturate(a.rgb / max(keep, .08))); float hi = Lum(s.f0), sat = (max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b))) / (max(raw.r, max(raw.g, raw.b)) + .02);
+        float hi = Lum(s.f0), sat = (max(raw.r, max(raw.g, raw.b)) - min(raw.r, min(raw.g, raw.b))) / (max(raw.r, max(raw.g, raw.b)) + .02);
         float metal = smoothstep(.09, .3, hi) * (1 - .6 * smoothstep(.2, .6, sat)), glass = smoothstep(.035, .008, Lum(raw)) * smoothstep(.45, .7, b.a);
         s.f0 = lerp(max(s.f0 * .5, .04), clamp(raw * 1.5 + .12, .1, .92), metal); s.alb = raw / (1 + .32 * raw) * (1 - metal) * (1 - max(s.f0.r, max(s.f0.g, s.f0.b))); s.f0 = lerp(s.f0, .06, glass); s.rough = lerp(s.rough, .07, glass);
         // Nothing that has been built, handled and fuelled is perfectly even: panels are a hair out of flat, metal is brushed, paint is a little chalky.
@@ -90,10 +93,11 @@ Surf Load(uint2 px, float2 uv, float z) {
         // Curved, detailed parts alias into sparkles: widen the highlight where neighbouring normals disagree.
         float3 nx = _G2[px + uint2(1, 0)].xyz * 2 - 1, ny = _G2[px + uint2(0, 1)].xyz * 2 - 1; float var = dot(nx - s.n, nx - s.n) + dot(ny - s.n, ny - s.n); float al = s.rough * s.rough; s.rough = sqrt(sqrt(saturate(al * al + min(var * .25, .04))));
     }
-    if (_Ocean > 0 && _DetailOn > 0 && abs(_ClassTex[px] - .5) < .1 && a.g > a.r * 1.04 && a.g > a.b * 1.35) s.alb *= lerp(.5, 1, smoothstep(18, 58, s.z)); // between the stems it is dark
-    if (_HasBody <= 0 && abs(_ClassTex[px] - .5) < .1) FromMap(s.n, s.alb, s.p, s.z);
-    if (_HasBody > 0 && _HasMap > 0 && _Ocean > 0 && s.z > 12000 && abs(_ClassTex[px] - .5) < .1) { // far off, the game paints beaches and rock in blobs kilometres wide: take the colour from the planet's map, its texels' edges frayed by noise
-        float3 d_ = normalize(mul((float3x3)_ToBody, s.p) + _BodyCam * (_R + _CamH)), b_ = d_ * _R, e_ = normalize(cross(float3(0, 1, 0), d_)), no_ = cross(d_, e_); float px_ = s.z * 2 / (_Proj.y * _Size.y), texel = 2 * PI * _R / max(_MapWidth, 1);
+    bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3;
+    if (_Ocean > 0 && _DetailOn > 0 && terrain && a.g > a.r * 1.04 && a.g > a.b * 1.35) s.alb *= lerp(.5, 1, smoothstep(18, 58, s.z)); // between the stems it is dark
+    if (_HasBody <= 0 && terrain) FromMap(s.n, s.alb, s.p, s.z);
+    if (_HasBody > 0 && _HasMap > 0 && _Ocean > 0 && s.z > 12000 && terrain) { // far off, the game paints beaches and rock in blobs kilometres wide: take the colour from the planet's map, its texels' edges frayed by noise
+        float3 d_ = normalize(mul((float3x3)_ToBody, s.p) + _BodyCam * (_R + _CamH)), b_ = d_ * _R; float px_ = s.z * 2 / (_Proj.y * _Size.y), texel = 2 * PI * _R / max(_MapWidth, 1);
         float2 fray = (_Base.SampleLevel(sampler_LinearRepeat, b_ / 9000, max(0, log2(px_ * 128 / 9000))).gb - .5) * 1.5 + (_Base.SampleLevel(sampler_LinearRepeat, b_.yzx / 2700 + .4, max(0, log2(px_ * 128 / 2700))).gb - .5) * .9 + (_Base.SampleLevel(sampler_LinearRepeat, b_.zxy / 1150 + .7, max(0, log2(px_ * 128 / 1150))).gb - .5) * 1.1;
         float2 m_ = float2(.25 - atan2(d_.z, d_.x) / (2 * PI), asin(d_.y) / PI + .5) + fray * texel / (2 * PI * _R) * float2(-1 / max(length(d_.xz), .1), 2); float2 dots = float2(_MapWidth, _MapWidth * .5), at_ = m_ * dots - .5, in_ = frac(at_); float crisp = saturate(1.3 - px_ / texel); in_ = lerp(in_, saturate((in_ - .5) * 1.9 + .5), crisp); float4 far_ = _PlanetTex.SampleLevel(sampler_LinearRepeat, (floor(at_) + .5 + in_) / dots, max(0, log2(px_ / texel))); /* shores change over half a texel, not a whole one; the fraying hides the squares */
         float take = smoothstep(12000, 32000, s.z); float3 land_ = ToLin(far_.rgb);
@@ -101,23 +105,22 @@ Surf Load(uint2 px, float2 uv, float z) {
         float steep_ = saturate((1 - dot(mul((float3x3)_ToBody, s.n), d_)) * 9 - .12 + (q1.g - .5) * .5), dry_ = smoothstep(.12, .3, far_.a); float mix_ = q2.r * .3 + q0.g * .4 + q1.r * .3 - .5, edge_ = .012 + px_ / 16000; float2 wood_ = float2(smoothstep(-edge_, edge_, mix_ - .02), smoothstep(-edge_, edge_, -.05 - mix_)) * k_.x; land_ *= lerp(1, clamp(1 + (q2.r - .5) * .7 + (q1.r - .5) * .7 * k_.y, .6, 1.5) * lerp(1, float3(.5, .6, .5), wood_.x) * lerp(1, float3(1.45, 1.32, 1.05), wood_.y), 1 - dry_); /* woods, fields and bare patches; water and beaches stay clean */ land_ = lerp(land_, Lum(land_) * .55 + float3(.05, .044, .04), steep_ * .7 * (1 - dry_)); // cliffs show their rock
         float3 bump_ = ((q0.rgb - .5) * .2 * k_.x + (q1.gba - .5) * .22 * k_.y) * (1 - dry_) * take; s.n = normalize(s.n + mul(bump_ - d_ * dot(bump_, d_), (float3x3)_ToBody)); s.alb = lerp(s.alb, land_, take); }
 
-    if (_Calm > 0 && abs(_ClassTex[px] - .5) < .1) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
-    bool green = a.g > a.r * 1.04 && a.g > a.b * 1.3; float cl = _ClassTex[px];
+    if (_Calm > 0 && terrain) s.alb = lerp(s.alb, Lum(s.alb) * float3(1.25, .93, .72), _Calm);
     // KSP paints its grassland the colour of straw. Where a green is that yellow, bring it to living grass; deeper greens, as on
     // trees, stay as they are, and it fades with distance so the land still meets the planet seen from orbit.
-    if (green && (abs(cl - .5) < .1 || abs(cl - .75) < .1 || cl > .9)) s.alb *= lerp(1, float3(.66, .85, .62), smoothstep(.66, .86, a.r / max(a.g, .01)) * smoothstep(16000, 3000, s.z));
-    if (_DetailOn > 0 && _HasBody > 0 && abs(cl - .5) < .1 && s.z > 40) { // weathered slopes
+    if (green && (terrain || scenery || cl > .9)) s.alb *= lerp(1, float3(.66, .85, .62), smoothstep(.66, .86, a.r / max(a.g, .01)) * smoothstep(16000, 3000, s.z));
+    if (_DetailOn > 0 && _HasBody > 0 && terrain && s.z > 40) { // weathered slopes
         float3 up_ = normalize(mul((float3x3)_ToBody, s.p) + _BodyCam * (_R + _CamH)), bn_ = mul((float3x3)_ToBody, s.n); float carve; float3 gn = Gullies(up_ * _R, bn_, up_, s.z * 2 / (_Proj.y * _Size.y) / max(dot(s.v, s.n), .2), s.z, carve);
         float3 plain_ = s.n; s.n = normalize(mul(gn, (float3x3)_ToBody)); float wet = _Ocean > 0 ? 1 : .4; /* dry worlds: old, dusty gullies */ s.n = normalize(lerp(plain_, s.n, lerp(.55, 1, wet))); s.alb *= clamp(1 + carve * .42 * wet, .6, 1.4) * lerp(1, green ? float3(.86, 1.02, .84) : float3(.93, .95, 1), saturate(-carve * 1.5) * wet); /* creases stay damp and dark */ s.occ *= saturate(1 + carve * .55 * wet); }
-    if (_DetailOn > 0 && s.z < 1500 && (abs(cl - .5) < .1 || (abs(cl - .75) < .1 && green))) {
+    if (_DetailOn > 0 && s.z < 1500 && (terrain || (scenery && green))) {
         float fine = saturate(1.4 - s.z / 45), mid = saturate(1.3 - s.z / 380); float3 bp = mul((float3x3)_ToBody, s.p), bn = mul((float3x3)_ToBody, s.n), ax = normalize(cross(bn, abs(bn.y) < .9 ? float3(0,1,0) : float3(1,0,0))), ay = cross(bn, ax);
         float e = fine > 0 ? .035 : mid > 0 ? .25 : 1.5, h = Relief(bp, fine, mid), hx = Relief(bp + ax * e, fine, mid), hy = Relief(bp + ay * e, fine, mid); float amt = lerp(1, .45, saturate(s.z / 700)) * saturate((1500 - s.z) / 700); /* gone before its reach ends, or a line crosses the fields */
         s.n = normalize(s.n - mul(ax * (hx - h) + ay * (hy - h), (float3x3)_ToBody) / e * (green ? .55 : .9) * amt); float v = h / .6 - .5; s.alb *= clamp(1 + v * 1.1 * amt, .45, 1.7); s.alb *= lerp(1, green ? float3(1.12, .98, .72) : float3(1.08, .98, .88), saturate(v * 1.6 + .2) * amt); s.occ *= lerp(1, saturate(.65 + h * .75), saturate((1500 - s.z) / 700));
-        [branch] if (!green && _HasBody > 0 && abs(cl - .5) < .1 && a.r > a.b * 1.2 && a.r > a.g * .98) { // sand
-            float3 bd = bp + _Dune.xyz, up_ = mul((float3x3)_ToBody, _Up); const float K = 2 * PI / 5570.56; float flat_ = smoothstep(.93, .985, dot(bn, up_));
-            // Wind ripples a hand or two apart, winding and forking, in wide patches between smooth sand.
-            float seen = saturate(1.5 - s.z / 26) * flat_; if (seen > 0) { float warp = 2.2 * sin(bd.x * K * 760 + 1.3 * sin(bd.y * K * 1130)) + 1.5 * sin(bd.z * K * 1490 + 2 * sin(bd.x * K * 610)) + 2.4 * (_Base.SampleLevel(sampler_LinearRepeat, bd / (5570.56 / 1024), 0).g - .5); float3 wv = float3(9300, 21700, 8100) * K; float ph = dot(bd, wv) + warp, patch_ = smoothstep(.3, .62, .5 + .5 * sin(bd.x * K * 171 + 2 * sin(bd.z * K * 133)) * sin(bd.y * K * 207 + 2 * sin(bd.x * K * 97)) + .12);
-                float3 tv = wv - bn * dot(wv, bn); tv /= max(length(tv), 1e-3); float am = seen * patch_; s.n = normalize(s.n - mul(tv, (float3x3)_ToBody) * cos(ph) * (1 + .45 * sin(ph)) * .2 * am); s.alb *= 1 + .1 * sin(ph) * am; s.occ *= 1 - .18 * saturate(-sin(ph)) * am; }
+        [branch] if (!green && _HasBody > 0 && terrain && a.r > a.b * 1.2 && a.r > a.g * .98) { // sand
+            float3 bd = bp + _Dune.xyz, up_ = _BodyUp; const float K = 2 * PI / 5570.56; float flat_ = smoothstep(.93, .985, dot(bn, up_));
+            // Wind ripples half a metre apart, winding and forking, in wide patches between smooth sand.
+            float seen = saturate(1.5 - s.z / 55) * flat_; if (seen > 0) { float warp = 3.6 * sin(dot(bd, float3(310, -240, 520)) * K + 1.7 * sin(bd.y * K * 210)) + 2.2 * sin(bd.x * K * 380 + 1.3 * sin(bd.y * K * 565)) + 1.5 * sin(bd.z * K * 745 + 2 * sin(bd.x * K * 305)) + 2.4 * (_Base.SampleLevel(sampler_LinearRepeat, bd / (5570.56 / 1024), 0).g - .5); float3 wv = float3(4100, 9500, 3600) * K; float ph = dot(bd, wv) + warp, patch_ = smoothstep(.22, .5, .5 + .5 * sin(bd.x * K * 171 + 2 * sin(bd.z * K * 133)) * sin(bd.y * K * 207 + 2 * sin(bd.x * K * 97)) + .12);
+                float3 tv = wv - bn * dot(wv, bn); tv /= max(length(tv), 1e-3); float am = seen * patch_; s.n = normalize(s.n - mul(tv, (float3x3)_ToBody) * cos(ph) * (1 + .45 * sin(ph)) * .34 * am); s.alb *= 1 + .14 * sin(ph) * am; s.occ *= 1 - .28 * saturate(-sin(ph)) * am; }
             // Beyond the last real blades the same dune grass is painted on, so cover does not end where drawing it does.
             [branch] if (_Dune.w > 0 && s.z > _GrassFar * .4) { float h_ = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), drift = saturate(sin(bd.x * 0.110536851 + 2 * sin(bd.z * 0.069931477)) * sin(bd.z * 0.129711611 + sin(bd.y * 0.090234164) * 2) * .7 + .28 + .4 * smoothstep(3, 14, h_)); float tuft = _Base.SampleLevel(sampler_LinearRepeat, bd / (5570.56 / 512), max(0, log2(s.z * .0009 * 12))).g * .5 + _Base.SampleLevel(sampler_LinearRepeat, bd.yzx / (5570.56 / 128), max(0, log2(s.z * .0009 * 3))).g * .5;
                 float share = saturate(drift * 2.3 - .72), cover = lerp(smoothstep(-.22, .22, share - 1 + saturate((tuft - .5) * 2.2 + .5)), share, smoothstep(250, 1200, s.z)) * smoothstep(1.5, 3, h_) * smoothstep(45, 32, h_) * smoothstep(_GrassFar * .38, _GrassFar * .8, s.z) * smoothstep(6000, 1500, s.z);
@@ -135,7 +138,7 @@ float3 Brdf(Surf s, float3 l, out float nl) {
 }
 float CloudShadow(float3 p, float h, float smu) {
     if (_CloudA.z <= 0 || h > _CloudA.y || smu < .02) return 1;
-    float3 sb = mul((float3x3)_ToBody, _SunDir), bp = _BodyCam * (_R + _CamH) + mul((float3x3)_ToBody, p); float od = 0, x; float2 a = HitSphere(h, smu, _CloudA.x), b = HitSphere(h, smu, _CloudA.y); float t0 = h < _CloudA.x ? a.y : 0, dt = min(b.y - t0, 26000) / 4;
+    float3 sb = _BodySun, bp = _BodyCam * (_R + _CamH) + mul((float3x3)_ToBody, p); float od = 0, x; float2 a = HitSphere(h, smu, _CloudA.x), b = HitSphere(h, smu, _CloudA.y); float t0 = h < _CloudA.x ? a.y : 0, dt = min(b.y - t0, 26000) / 4;
     for (int i = 0; i < 4; i++) { float t = t0 + dt * (i + .5); od += Density(bp + sb * t, HeightAt(h, smu, t), .15, false, x) * dt; }
     return lerp(.12, 1, exp(-od * .55));
 }
@@ -161,17 +164,19 @@ float TreeShade(float3 p, float3 n, float jit) {
 }
 [numthreads(8,8,1)] void Direct(uint3 id : SV_DispatchThreadID) {
     float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 e = ToLin(_Color[id.xy].rgb);
-    if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(e, 1); return; } // sky, or depth-only cutouts with no surface
+    if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(e, 1); _S1Out[id.xy] = 0; return; } // sky, or depth-only cutouts with no surface
     if (_SceneZ[id.xy] <= 0) e = 0; // a plant or stone of ours in front of open sky: what glowed there is now behind it
-    Surf s = Load(id.xy, uv, z); Keep(id.xy, s); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
+    float cl = _ClassTex[id.xy]; bool isTerr = abs(cl - .5) < .1;
+    Surf s = Load(id.xy, uv, z, cl); Keep(id.xy, s); float h = HeightAt(_CamH, -dot(s.v, _Up), s.z * s.len), smu = ((_R + _CamH) * dot(_SunDir, _Up) + dot(s.p, _SunDir)) / (_R + h), nl;
     float sh = _Shadow[id.xy]; float3 f = Brdf(s, _SunDir, nl);
-    if (_HasBody <= 0 && abs(_ClassTex[id.xy] - .5) < .1) { const float soft = .07; float at = dot(s.n, _SunDir); if (abs(at) < soft) nl = (at + soft) * (at + soft) / (4 * soft); } // where light just grazes, grains stop turning black one by one
-    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < _TreeReach) sh *= TreeShade(s.p, s.n, Ign(id.xy, _Frame)); float3 raw_ = _G0[id.xy].rgb; bool lawn = abs(_ClassTex[id.xy] - .5) < .1 && raw_.g > raw_.r * 1.04 && raw_.g > raw_.b * 1.35 && _Ocean > 0; /* grass stands on it and hides anything this small */
-        if (sh > .02 && s.z < 260 && _ClassTex[id.xy] < .9 && !lawn) sh *= lerp(1, Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)), saturate((260 - s.z) / 80)); /* farther off the shadow map and the bounce step already say it */ }
+    if (_HasBody <= 0 && isTerr) { const float soft = .07; float at = dot(s.n, _SunDir); if (abs(at) < soft) nl = (at + soft) * (at + soft) / (4 * soft); } // where light just grazes, grains stop turning black one by one
+    if (nl > 0 && sh > 0) { sh *= _ShadeTex.SampleLevel(sampler_LinearClamp, uv, 0); if (s.z < _TreeReach) sh *= TreeShade(s.p, s.n, Ign(id.xy, _Frame)); float3 raw_ = _G0[id.xy].rgb; bool lawn = isTerr && raw_.g > raw_.r * 1.04 && raw_.g > raw_.b * 1.35 && _Ocean > 0; /* grass stands on it and hides anything this small */
+        if (sh > .02 && s.z < 260 && cl < .9 && !lawn) sh *= lerp(1, Contact(s.p, s.n, s.z, Ign(id.xy, _Frame)), saturate((260 - s.z) / 80)); /* farther off the shadow map and the bounce step already say it */ }
     // Dust on airless worlds throws light back toward the sun, so a full Mun looks flat and bright to its edge.
-    if (_HasBody <= 0 && abs(_ClassTex[id.xy] - .5) < .1) { float mu0 = saturate(dot(s.n, _SunDir)), mu = saturate(dot(s.n, s.v)) + .02, g = dot(s.v, _SunDir); f = s.alb / PI * (2 / (mu0 + mu + .05) * .5 * (1 + .9 / (1 + tan(acos(clamp(g, -.999, 1)) * .5) / .06))); f = min(f, s.alb); }
-    float3 lit = e + f * nl * sh * SunTrans(max(h, 0), smu) * _SunE;
-    if (abs(_ClassTex[id.xy] - 1) < .1) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.88, .92, .46) * s.occ * s.occ * sh * SunTrans(max(h, 0), smu) * _SunE * lerp(.3, .05, smoothstep(60, 400, s.z)); // sun glowing through a leaf; a whole crown lets little by
+    if (_HasBody <= 0 && isTerr) { float mu0 = saturate(dot(s.n, _SunDir)), mu = saturate(dot(s.n, s.v)) + .02, g = clamp(dot(s.v, _SunDir), -.999, 1); f = s.alb / PI * (2 / (mu0 + mu + .05) * .5 * (1 + .9 / (1 + sqrt((1 - g) / (1 + g)) / .06))); f = min(f, s.alb); }
+    float3 sunTr = SunTrans(max(h, 0), smu) * _SunE;
+    float3 lit = e + f * nl * sh * sunTr;
+    if (cl > .9) lit += s.alb * saturate(dot(-s.v, _SunDir)) * pow(saturate(-dot(s.n, _SunDir) + .7), 2) * float3(.88, .92, .46) * s.occ * s.occ * sh * sunTr * lerp(.3, .05, smoothstep(60, 400, s.z)); // sun glowing through a leaf; a whole crown lets little by
     for (int i = 0; i < _PlumeCount; i++) for (int j = 0; j < 2; j++) { float3 at, li = PlumeLamp(_Plumes[i], j, at); float3 v = at - s.p; float d2 = dot(v, v) + _Plumes[i].radius * _Plumes[i].radius; if (d2 > 9e4 || max(li.r, max(li.g, li.b)) < d2 * .004) continue; /* too faint to see */ float pl; float3 b = Brdf(s, v / sqrt(d2), pl); lit += min(b, 4) * pl * li / d2; }
     if (_PlasmaB.w > .001) { float3 v = _PlasmaA.xyz - _PlasmaB.xyz * _PlasmaC.x * 1.4 - s.p; float d2 = dot(v, v) + _PlasmaA.w * _PlasmaA.w * .5, pl; float3 b = Brdf(s, normalize(v), pl); lit += min(b, 4) * pl * PlasmaColor(.4) * _PlasmaB.w * 1.2 * _PlasmaA.w * _PlasmaA.w / d2; }
     _Out[id.xy] = float4(lit, sh);
@@ -179,35 +184,72 @@ float TreeShade(float3 p, float3 n, float jit) {
 // Visibility-bitmask light transport: each slice tracks which 32nds of the hemisphere are covered, so thin parts
 // let light past, and newly covered sectors return the light of whatever covers them.
 [numthreads(8,8,1)] void Gi(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Low); int2 px = uv * _Size.xy; float dz = _DepthTex[px]; if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
-    float z = EyeDepth(dz); float3 p = float3((uv * 2 - 1) / _Proj, 1) * z, v = -normalize(p), n = mul((float3x3)_ViewRot, normalize(_G2[px].xyz * 2 - 1));
-    float rad = clamp(z * .14, _Reach, 400), thick = rad * .12; float2 rUv = rad * _Proj * .5 / z; rUv = min(rUv, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
+    float2 uv = PxToUv(id.xy, _Low); int2 px = uv * _Size.xy; float dz = _DepthTex[px];
+    if (dz <= 0) { _LowDepthOut[id.xy] = -(1.0 / _ZP.y); _Out[id.xy] = float4(0, 0, 0, 1); return; }
+    float z = EyeDepth(dz); _LowDepthOut[id.xy] = z;
+    float2 invProj = 1.0 / _Proj;
+    float3 p = float3((uv * 2 - 1) * invProj, 1) * z, v = -normalize(p), n = mul((float3x3)_ViewRot, normalize(_G2[px].xyz * 2 - 1));
+    float rad = clamp(z * .14, _Reach, 400), rad2 = rad * rad * 2.5, thick = rad * .12; float2 rUv = min(rad * _Proj * .5 / z, .22); float jit = Ign(id.xy, _Frame), j2 = Ign(id.yx + 37, _Frame * 1.7); float3 gi = 0; float vis = 0;
     int S = abs(_ClassTex[px] - 1) < .1 || z > 700 ? 1 : 2; for (int s = 0; s < S; s++) { // blades and leaves are too thin and busy to show a second slice, and far country is smooth enough without
-        float ph = (s + jit) * PI / S; float2 om = float2(cos(ph), sin(ph)); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * acos(cn); uint occ = 0;
+        float ph = (s + jit) * PI / S; float sn_, cs_; sincos(ph, sn_, cs_); float2 om = float2(cs_, sn_); float3 dv = float3(om, 0), od = dv - dot(dv, v) * v, ax = cross(dv, v), pn = n - ax * dot(n, ax) / dot(ax, ax); float pl = length(pn), sg = sign(dot(od, pn)), cn = saturate(dot(pn, v) / pl), na = sg * FastAcos(cn); uint occ = 0;
         for (int side = 0; side < 2; side++) { float dr = side ? 1 : -1;
-            for (int i = 0; i < 6; i++) { float f = (i + j2) / 6; f = f * f + .012; float2 q = uv + om * dr * f * rUv; if (any(q < 0) || any(q > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, q, 0); if (d <= 0) continue; float qz = EyeDepth(d); float3 sp = float3((q * 2 - 1) / _Proj, 1) * qz, dl = sp - p; float l2 = dot(dl, dl); if (l2 > rad * rad * 2.5) continue; float il = rsqrt(l2 + 1e-8);
-                float3 db = dl - v * thick; float2 ho = float2(dot(dl * il, v), dot(normalize(db), v)); ho = acos(clamp(ho, -1, 1)); ho = saturate((dr * -ho - na * -1 + PI * .5) / PI); ho = ho.x < ho.y ? ho : ho.yx;
+            for (int i = 0; i < 6; i++) { float f = (i + j2) / 6; f = f * f + .012; float2 q = uv + om * dr * f * rUv; if (any(q < 0) || any(q > 1)) break; float d = _DepthTex.SampleLevel(sampler_PointClamp, q, 0); if (d <= 0) continue; float qz = EyeDepth(d); float3 sp = float3((q * 2 - 1) * invProj, 1) * qz, dl = sp - p; float l2 = dot(dl, dl); if (l2 > rad2) continue; float il = rsqrt(l2 + 1e-8);
+                float3 db = dl - v * thick; float2 ho = float2(FastAcos(clamp(dot(dl * il, v), -1, 1)), FastAcos(clamp(dot(normalize(db), v), -1, 1))); ho = saturate((dr * -ho + na + PI * .5) / PI); ho = ho.x < ho.y ? ho : ho.yx;
                 uint a = (uint)(ho.x * 32), cnt = (uint)ceil((ho.y - ho.x) * 32); uint m = cnt > 0 ? (0xFFFFFFFFu >> (32 - min(cnt, 32))) << min(a, 31) : 0; uint nw = m & ~occ; occ |= m;
                 if (nw) { float3 sn = mul((float3x3)_ViewRot, _G2.SampleLevel(sampler_PointClamp, q, 0).xyz * 2 - 1); float3 c = min(_DirectTex.SampleLevel(sampler_LinearClamp, q, 0).rgb, 12); gi += c * (countbits(nw) / 32.0) * saturate(dot(n, dl * il)) * saturate(dot(sn, -dl * il) * 2 + .1); } } }
         vis += 1 - countbits(occ) / 32.0;
     }
     _Out[id.xy] = float4(gi * 2.2 / S, vis / S);
 }
-[numthreads(8,8,1)] void GiFilter(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Low); float dz = _DepthTex.SampleLevel(sampler_PointClamp, uv, 0); if (dz <= 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
-    float z = EyeDepth(dz); float3 n = _G2.SampleLevel(sampler_PointClamp, uv, 0).xyz * 2 - 1; float4 s = 0, m1 = 0, m2 = 0; float ws = 0, wn = 0;
-    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { if ((x + y) & 1) continue; /* checkerboard */ int2 q = clamp(int2(id.xy) + int2(x, y), 0, int2(_Low.xy) - 1); float2 qu = (q + .5) * _Low.zw; float qz = EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, qu, 0), 0)); float3 qn = _G2.SampleLevel(sampler_PointClamp, qu, 0).xyz * 2 - 1; float w = exp(-abs(qz - z) / (z * .012 + .02)) * pow(saturate(dot(n, qn)), 8) + 1e-5; float4 c = _GiTex[q]; s += c * w; ws += w; m1 += c; m2 += c * c; }
+groupshared float4 gGiTile[12][12];
+groupshared float4 gZnTile[12][12];
+[numthreads(8,8,1)] void GiFilter(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID, uint gi : SV_GroupIndex) {
+    int2 base = int2(gid.xy * 8) - 2, hi = int2(_Low.xy) - 1;
+    for (uint k = gi; k < 144; k += 64) {
+        int ty = k / 12, tx = k % 12; int2 q = clamp(base + int2(tx, ty), 0, hi);
+        gGiTile[ty][tx] = _GiTex[q];
+        float lz = _LowDepth[q];
+        float3 qn = _G2.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0).xyz * 2 - 1;
+        gZnTile[ty][tx] = float4(qn, lz);
+    }
+    GroupMemoryBarrierWithGroupSync();
+    int cx = gtid.x + 2, cy = gtid.y + 2;
+    float4 czn = gZnTile[cy][cx];
+    if (czn.w < 0) { _Out[id.xy] = float4(0, 0, 0, 1); return; }
+    float z = czn.w; float3 n = czn.xyz; float4 s = 0, m1 = 0, m2 = 0; float ws = 0;
+    float invDen = 1 / (z * .012 + .02);
+    [unroll] for (int y = -2; y <= 2; y++) [unroll] for (int x = -2; x <= 2; x++) {
+        if ((x + y) & 1) continue;
+        float4 zn = gZnTile[cy + y][cx + x]; float4 c = gGiTile[cy + y][cx + x];
+        float nd = saturate(dot(n, zn.xyz)), nd2 = nd * nd, nd4 = nd2 * nd2;
+        float w = exp(-abs(abs(zn.w) - z) * invDen) * (nd4 * nd4) + 1e-5;
+        s += c * w; ws += w; m1 += c; m2 += c * c;
+    }
+    float2 uv = PxToUv(id.xy, _Low);
     s /= ws; m1 /= 13; m2 = sqrt(max(m2 / 13 - m1 * m1, 0)); float4 pc = mul(_Reproj, float4(Ray(uv) * z, 1)); float2 pu = pc.xy / pc.w * .5 + .5; float w = pc.w > 0 && all(pu > 0) && all(pu < 1) ? _LightP.z : 0;
     float4 h = clamp(_GiHist.SampleLevel(sampler_LinearClamp, pu, 0), m1 - m2 * 1.5, m1 + m2 * 1.5); _Out[id.xy] = lerp(s, h, w);
 }
 float4 GiAt(float2 uv, float z, float3 n, bool plain) { // plain: open ground and leaves, where neighbours that lie as far away are the same surface, or too busy to tell apart
-    float2 p = uv * _Low.xy - .5; int2 b = floor(p); float2 f = p - b; float4 s = 0; float ws = 0;
-    for (int i = 0; i < 4; i++) { int2 o = int2(i & 1, i >> 1), q = clamp(b + o, 0, int2(_Low.xy) - 1); float2 qu = (q + .5) * _Low.zw; float qz = EyeDepth(max(_DepthTex.SampleLevel(sampler_PointClamp, qu, 0), 0)); float2 w2 = lerp(1 - f, f, o); float w = exp(-abs(qz - z) / (z * .01 + .01)); [branch] if (!plain) w *= pow(saturate(dot(n, _G2.SampleLevel(sampler_PointClamp, qu, 0).xyz * 2 - 1)), 8); w = (w2.x * w2.y + .01) * (w + 1e-4); s += _GiTex[q] * w; ws += w; }
-    return s / ws;
+    float2 p = uv * _Low.xy - .5; int2 b = floor(p), hi = int2(_Low.xy) - 1; float2 f = p - b;
+    float4 dz4 = abs(_LowDepth.GatherRed(sampler_PointClamp, (b + 1) * _Low.zw));
+    float4 qz4 = float4(dz4.w, dz4.z, dz4.x, dz4.y);
+    float4 w4 = exp(-abs(qz4 - z) / (z * .01 + .01));
+    [branch] if (!plain) {
+        [unroll] for (int i = 0; i < 4; i++) {
+            int2 q = clamp(b + int2(i & 1, i >> 1), 0, hi);
+            float nd = saturate(dot(n, _G2.SampleLevel(sampler_PointClamp, (q + .5) * _Low.zw, 0).xyz * 2 - 1)), nd2 = nd * nd, nd4 = nd2 * nd2;
+            w4[i] *= nd4 * nd4;
+        }
+    }
+    float4 b4 = float4((1 - f.x) * (1 - f.y), f.x * (1 - f.y), (1 - f.x) * f.y, f.x * f.y);
+    w4 = (b4 + .01) * (w4 + 1e-4);
+    float4 s = _GiTex[clamp(b, 0, hi)] * w4.x + _GiTex[clamp(b + int2(1, 0), 0, hi)] * w4.y + _GiTex[clamp(b + int2(0, 1), 0, hi)] * w4.z + _GiTex[clamp(b + int2(1, 1), 0, hi)] * w4.w;
+    return s / dot(w4, 1);
 }
 [numthreads(8,8,1)] void Combine(uint3 id : SV_DispatchThreadID) {
-    float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; if (z <= 0 || !any(_G2[id.xy].xyz)) { _Out[id.xy] = float4(ToGam(c), 1); return; }
-    Surf s = Kept(id.xy, uv, z); float4 g = GiAt(uv, s.z, s.n, _ClassTex[id.xy] > .9 || abs(_ClassTex[id.xy] - .5) < .1); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (_ClassTex[id.xy] > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
+    float2 uv = PxToUv(id.xy, _Size); float z = _DepthTex[id.xy]; float3 c = _DirectTex[id.xy].rgb; float4 s1 = _S1[id.xy]; if (z <= 0 || s1.a < .5) { _Out[id.xy] = float4(ToGam(c), 1); return; }
+    Surf s; float3 ray = Ray(uv); s.len = length(ray); s.v = -ray / s.len; s.z = EyeDepth(z); s.p = ray * s.z; float4 a = _S0[id.xy], c2 = _S2[id.xy]; s.alb = a.rgb * a.rgb; s.rough = a.a; s.n = normalize(s1.xyz * 2 - 1); s.f0 = c2.rgb * c2.rgb; s.occ = c2.a;
+    float cl = _ClassTex[id.xy]; float4 g = GiAt(uv, s.z, s.n, cl > .9 || abs(cl - .5) < .1); float ao = pow(saturate(g.a), _LightP.y) * s.occ, nv = saturate(dot(s.n, s.v)); if (cl > .9) ao = lerp(s.occ, ao, .35); // blades are too thin for screen-space occlusion to judge
     float3 multi = max(ao, ((ao * (2.0404 * s.alb - .3324) - 4.7951 * s.alb + .6417) * ao + 2.7552 * s.alb + .6903) * ao); // bounces brighten pale crevices
     c += s.alb * (ShIrr(s.n) * multi + g.rgb * _LightP.x);
     float3 r = reflect(-s.v, s.n); r = normalize(lerp(r, s.n, s.rough * s.rough * .6)); float lod = s.rough * (1.7 - .7 * s.rough) * 6; float3 env = _EnvTex.SampleLevel(sampler_LinearClamp, OctEnc(r), lod).rgb;
