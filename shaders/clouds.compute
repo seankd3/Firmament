@@ -134,14 +134,14 @@ float4 Veil(uint3 id, out float t) {
     float close = lerp(.5, _Detail.SampleLevel(sampler_LinearRepeat, q * float3(1, 4, 1) / 15000, 0).r, 1 - smoothstep(40000, 200000, t)), frayed = lerp(.5, _Base.SampleLevel(sampler_LinearRepeat, q.zyx * float3(1, 2.2, 1) / 17000 + .7, 0).r, 1 - smoothstep(250000, 900000, t));
     float crisp = lerp(.5, _Detail.SampleLevel(sampler_LinearRepeat, q.yxz * float3(1.8, 1, 1) / 11000 + .23, 0).r, 1 - smoothstep(200000, 600000, t));
     float fine = close * .34 + frayed * .36 + crisp * .5 - .1;
-    float body = smoothstep(.1, .8, w), thread = saturate((a * .42 + b * .32 + fine * .42 - lerp(.36, .42, smoothstep(22000, 90000, t)) - .16 * (1 - body)) * 3.4), od = _CloudB.z * body * thread * thread * (1 + thread) * lerp(1, .3, smoothstep(22000, 90000, t)); /* from space ice cloud is a gauze over the weather, not a blanket */
+    float above = smoothstep(22000, 70000, t) * saturate((_CamH - h) / 8000), body = smoothstep(.1, .8, w), thread = saturate((a * .42 + b * .32 + fine * .42 - lerp(.36, .42, smoothstep(22000, 90000, t)) - .16 * (1 - body)) * 3.4), od = _CloudB.z * body * thread * thread * (1 + thread) * lerp(1, .42, above); /* from space ice cloud lies over the weather without hiding it: */
     // Combed along the wind into threads a few kilometres wide and many times as long; without them the sheet looks like wool.
     float3 c = q * float3(1, 9, 1); float comb = _Base.SampleLevel(sampler_LinearRepeat, c / 58000 + .2, 0).r * .5 + _Detail.SampleLevel(sampler_LinearRepeat, c / 33000 + .55, 0).r * .3 + _Detail.SampleLevel(sampler_LinearRepeat, c.zyx / 13000, 0).g * .2 * (1 - smoothstep(150000, 500000, t)) + .1 * smoothstep(150000, 500000, t);
-    od *= lerp(.12, 1.7, smoothstep(.38, .72, comb));
+    od *= lerp(lerp(.12, .04, above), lerp(1.7, 4.2, above * smoothstep(.45, .85, w)), smoothstep(.38, .72, comb)); // solid white hearts with clear lanes between
     od /= max(abs(dot(db, n)), .22); float T = exp(-od); if (T > .998) { t = 0; return float4(0, 0, 0, 1); }
     float smu = dot((_Up * (_R + _CamH) + dir * t) / (_R + h), _SunDir), cs = dot(dir, _SunDir);
     float3 S = SunTrans(h, smu) * _SunE * Dusk(h, smu) * (PhaseHG(cs, .8) * .35 + .085) + lerp(_AmbHz, _AmbUp, .5) * .22, aL, aT; Scatter(dir, 0, t, 6, .5, aL, aT);
-    return float4(S * lerp(float3(1.16, 1.24, 1.34) * lerp(.8, 1, saturate(smu * 4)), float3(.96, 1.02, 1.05), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
+    return float4(S * lerp(float3(1.16, 1.24, 1.34) * lerp(.8, 1, saturate(smu * 4)), float3(.96, 1.02, 1.05) * lerp(1, 1.75, above * (1 - T)), smoothstep(22000, 58000, t)) * _CloudTint * (1 - T) * aT + aL * (1 - T), T);
 }
 [numthreads(8,8,1)] void March(uint3 id : SV_DispatchThreadID) {
     float dh, dv; float4 heaps = Heaps(id, dh), veil = Veil(id, dv);
