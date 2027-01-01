@@ -425,6 +425,9 @@ Flying at 250 to 2200 m/s, a frame in motion and the same view at rest look alik
 the planets are lost with it, even after the scene loads again. What starts it is not known. `src/SoundCamera.cs` notices, puts the last good view back and the worlds in their places, and says so in the log. Broken on purpose in five ways, it recovered each time, with every world in its place and the ship no warmer. Checked as installed: version, clean log in play (one error from the game's own windows at exit), cockpit, pad
 (3.29 ms for all our stages), launch, woods, orbits of Kerbin, Laythe and Eve, reentry, turning flicker 0.45%. Not raced.
 
+**A black gap across the Mun in one 0.9.56 picture.** It is the test camera, not the mod. Six visits with the camera's height measured: five stood 4.5 to 12 m above the land and were clean; one was 4.7 m under it and showed the gap, which went when the camera was lifted to 6 m (`docs/camera-under-ground-0.9.56.jpg`). `scripts/ground.sh` now raises a camera that ends up in a hill and prints its height.
+Retaken in the installed copy: `docs/mun-ground-0.9.56.jpg`. All ground views again beside Parallax with the free rivals (left): `docs/versus-parallax-ground-0.9.56.jpg`, no gaps; the left side's streaks come partly from how the tests jump about (see 0.9.54), its dark Laythe sea perhaps from this setup.
+
 **Flicker with the camera turning** (`scripts/turnhead.sh`, 0.8.8, game paused, 0.15 degrees a frame, turn undone before
 comparing): share of pixels changing visibly by themselves is 0.06% in the woods, 0.33% on the Mun (mostly stars; 0.27% without
 our rocks) and 0.15% on Duna (0.08% there with the mod off). "Pan" figures taken between 0.7.0 and 0.8.6 with
